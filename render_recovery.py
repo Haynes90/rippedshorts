@@ -287,8 +287,8 @@ def generate_preview(request_id,lane,index,source):
         done=_get(db,prefix+':success','preview_success')
         if done:
             return done['clip']  # no provider, FFmpeg or upload repeated after restart
-        if index>=MAX_PREVIEW_CANDIDATES:
-            raise RenderReviewRequired('Preview candidate limit reached; historical records are preserved')
+        if sum(kind==lane and review.get('status')=='rendered' for _,kind,review,_ in preview_items(request_id,state))>=MAX_PREVIEW_CANDIDATES:
+            raise RenderReviewRequired('Qualified preview output limit reached; historical records are preserved')
         held=_get(db,prefix+':hold','preview_hold')
         exported=_get(db,prefix+':export','preview_export')
         if held and not (exported and held['category'] in {'Timeout','ReadTimeout','ConnectTimeout',
@@ -306,6 +306,10 @@ def generate_preview(request_id,lane,index,source):
             prefix='preview:'+identity+':'+item['revision']
         prepared=(candidate if candidate.get('boundary_specification_id') else
             prepare_for_render(request_id,identity,candidate,source,state,aspect,item['approval_revisions'],purpose='preview'))
+        if not item['approval_revisions'] and any(kind==lane and identity!=other_id and review.get('status')=='rendered'
+               and prepared['start']<other['end'] and prepared['end']>other['start']
+               for other_id,kind,review,other in preview_items(request_id,state)):
+            raise RenderReviewRequired('Validated preview overlaps existing qualified media; preserve it and discover another passage')
         consume(source,prepared,aspect)
     except Exception as exc:
         with evidence.database() as db:
@@ -357,25 +361,27 @@ def generate_preview(request_id,lane,index,source):
         raise
 
 
-MAX_PREVIEW_CANDIDATES = 20
+MAX_PREVIEW_CANDIDATES = 20  # Existing public name; ceiling counts qualified outputs, not assessed proposals.
 
 
 def preview_lane(request_id,lane,source):
-    with evidence.database() as db:
-        _,state=_state(db,request_id)
+    """Fill qualified output capacity with saved selectors; assessment has its own budget."""
+    import os,time,math
+    from intelligence_workflow import replacement_candidates,discovery_scopes
     key,_=LANES[lane]
-    outcomes=[]
-    import time
-    budget_end=time.monotonic()+min(1800,max(60,int(__import__('os').getenv('RIPPED_DISCOVERY_PASS_SECONDS','900'))))
-    attempted=[]; seen=[]; cursor=0
-    for discovery_pass in range(3):  # initial pool plus two bounded discovery passes
+    budget_end=time.monotonic()+min(1800,max(60,int(os.getenv('RIPPED_DISCOVERY_PASS_SECONDS','900'))))
+    attempt_limit=min(1000,max(1,int(os.getenv('RIPPED_DISCOVERY_MAX_ATTEMPTS','200'))))
+    outcomes=[];attempted=[];seen=[];cursor=0;discovery_pass=0;scopes=None
+    stop_reason='';coverage=[]
+    while not stop_reason:
         with evidence.database() as db:
             _,state=_state(db,request_id)
         pool=(state.get(key) or {}).get('segments') or []
-        for index in range(cursor,min(len(pool),MAX_PREVIEW_CANDIDATES)):
-            # The deadline bounds replacement discovery, not already-admitted
-            # siblings. A slow held candidate must not strand the remaining
-            # finite pool; each attempt and the 20-candidate ceiling stay bounded.
+        for index in range(cursor,len(pool)):
+            if outcomes.count('verified')>=MAX_PREVIEW_CANDIDATES:
+                stop_reason='output_ceiling';break
+            if len(outcomes)>=attempt_limit:
+                stop_reason='candidate_budget';break
             proposal=pool[index]
             try:
                 generate_preview(request_id,lane,index,source);outcomes.append('verified')
@@ -384,55 +390,73 @@ def preview_lane(request_id,lane,source):
                 outcomes.append('held');reason=(getattr(exc,'diagnostics',{}) or {}).get('category',type(exc).__name__)
                 status=getattr(getattr(exc,'response',None),'status_code',None)
                 if status in {401,403} or getattr(exc,'errno',None) in {2,13,28} or reason.startswith('SOURCE_'):
-                    return outcomes  # shared essential failures cannot become replacement loops
+                    stop_reason='shared_essential_failure'
             attempted.append(dict(start=proposal.get('start'),end=proposal.get('end'),reason=reason))
             seen.append((proposal.get('start'),proposal.get('end')))
+            if stop_reason:break
         cursor=len(pool)
-        if (state.get('sentence_first_version')!=1 or 'held' not in outcomes
-                or len(pool)>=MAX_PREVIEW_CANDIDATES or discovery_pass==2 or time.monotonic()>budget_end):
-            break
-        from intelligence_workflow import replacement_candidates
-        state['discovery_operation_id']=request_id
+        if stop_reason:break
+        if outcomes.count('verified')>=MAX_PREVIEW_CANDIDATES:
+            stop_reason='output_ceiling';break
+        if state.get('sentence_first_version')!=1:
+            stop_reason='legacy_lane';break
+        if len(outcomes)>=attempt_limit:
+            stop_reason='candidate_budget';break
+        if time.monotonic()>budget_end:
+            stop_reason='discovery_time_budget';break
+        if any(state.get(k) for k in ('copy_review_completed_at','schedule_master','schedule_requested_at')):
+            stop_reason='batch_finalized';break
         try:
-            discovered=replacement_candidates(state,state['topic_source_segments'],source,lane,attempted,discovery_pass+1)
+            if scopes is None:scopes=discovery_scopes(state)
+            # Finite source coverage plus bounded full-source searches. This is
+            # an operational budget, never evidence that source content ran out.
+            if discovery_pass>=len(scopes)+MAX_PREVIEW_CANDIDATES:
+                stop_reason='discovery_call_budget';break
+            discovery_pass+=1
+            state['discovery_operation_id']=request_id
+            discovered=replacement_candidates(state,state['topic_source_segments'],source,lane,attempted,discovery_pass)
         except Exception as exc:
             with evidence.database() as db:
-                _put(db,'preview_discovery_hold','preview-discovery:'+request_id+':'+lane+':'+str(discovery_pass),
+                _put(db,'preview_discovery_hold','preview-discovery-v2:'+request_id+':'+lane+':'+str(discovery_pass),
                      dict(category=type(exc).__name__,diagnostics=getattr(exc,'diagnostics',{})))
-            break
-        additions=[]
-        existing_ids={c.get('candidate_id') for c in pool}
+            stop_reason='discovery_failure';break
+        scope=scopes[discovery_pass-1] if discovery_pass<=len(scopes) else {'id':'full-source'}
+        coverage.extend(member['id'] for member in scope.get('members',[scope]))
+        additions=[];existing_ids={c.get('candidate_id') for c in pool}
+        qualified=[(clip['start'],clip['end']) for _,kind,review,clip in preview_items(request_id,state)
+                   if kind==lane and review.get('status')=='rendered']
         for clip in discovered.get('segments') or []:
-            if len(pool)+len(additions)>=MAX_PREVIEW_CANDIDATES:
-                break
-            if clip.get('candidate_id') in existing_ids:
-                continue
+            if len(pool)+len(additions)>=attempt_limit:break
+            if clip.get('candidate_id') and clip['candidate_id'] in existing_ids:continue
             try:
                 a,b=float(clip['start']),float(clip['end'])
-                if not __import__('math').isfinite(a+b) or b<=a:
-                    raise ValueError()
-            except (ValueError,TypeError,KeyError):
-                continue  # invalid refs never repaired into candidates
-            if any(max(0,min(b,y)-max(a,x)) / min(b-a,y-x) >= .8 for x,y in seen if isinstance(x,(int,float)) and isinstance(y,(int,float)) and y>x):
-                continue
-            seen.append((a,b));existing_ids.add(clip.get("candidate_id"));additions.append(clip)
+                if not math.isfinite(a+b) or b<=a:raise ValueError()
+            except (ValueError,TypeError,KeyError):continue
+            if any(a<y and b>x for x,y in qualified):continue
+            if any(max(0,min(b,y)-max(a,x))/min(b-a,y-x)>=.8 for x,y in seen
+                   if isinstance(x,(int,float)) and isinstance(y,(int,float)) and y>x):continue
+            seen.append((a,b));existing_ids.add(clip.get('candidate_id'));additions.append(clip)
         if not additions:
-            if not discovered.get('segments'):
-                break
-            continue
+            if discovery_pass>len(scopes):
+                stop_reason='selector_empty' if not discovered.get('segments') else 'no_novel_candidates'
+            continue  # an empty topic must not skip later topics or cross-topic search
         with evidence.database() as db:
             db.execute('BEGIN IMMEDIATE')
             _,latest=_state(db,request_id)
-            if any(latest.get(k) for k in ('website_clip_reviews','schedule_master','schedule_requested_at')):
-                break  # never replace/reorder a pool already under owner review
-            remaining=max(0,MAX_PREVIEW_CANDIDATES-len(latest[key]['segments']))
-            additions=additions[:remaining]
+            if any(latest.get(k) for k in ('copy_review_completed_at','schedule_master','schedule_requested_at')):
+                stop_reason='batch_finalized';break
+            # Append only: stable positions/identities and all historical evidence survive.
             for clip in additions:
                 clip['candidate_number']=1+max((c.get('candidate_number',i+1) for i,c in enumerate(latest[key]['segments'])),default=0)
                 latest[key]['segments'].append(clip)
-            _put(db,'preview_discovery_append','preview-discovery-append:'+request_id+':'+lane+':'+str(discovery_pass),
+            _put(db,'preview_discovery_append','preview-discovery-append-v2:'+request_id+':'+lane+':'+str(discovery_pass)+':'+digest([c['candidate_id'] for c in additions]),
                  dict(candidate_ids=[c['candidate_id'] for c in additions],attempted=attempted))
             db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(latest),request_id))
+    evidence.record('preview_discovery_status','preview-discovery-status:'+request_id+':'+lane,
+        dict(request_id=request_id,lane=lane,stop_reason=stop_reason,content_exhausted=False,
+             assessed=len(outcomes),qualified=outcomes.count('verified'),output_ceiling=MAX_PREVIEW_CANDIDATES,
+             candidate_budget=attempt_limit,discovery_calls=discovery_pass,covered_scopes=coverage,
+             source_scope_count=sum(len(scope.get('members',[scope])) for scope in scopes or [])))
     __import__('review_navigation').notify_safely(request_id,'final','previews-'+lane)
     return outcomes
 

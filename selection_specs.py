@@ -62,3 +62,13 @@ def selector_result(response):
             'ai_score_available':score is not None,'original_ai_rank':rank,
             'reason':candidate.get('reason',candidate.get('why_it_will_work',''))})
     return result
+
+
+def short_framework_provenance(prompt):
+    """Describe the existing resolved Doc/fallback without another provider read."""
+    import telegram_intake as tg
+    live=getattr(tg,'_SHORT_FRAMEWORK_LIVE_CACHE','')
+    used=bool(live and live in prompt)
+    return {'source':'google_doc' if used else 'packaged_or_supplied_approved_rules',
+        'document_id':getattr(tg,'_SHORT_FRAMEWORK_LIVE_REFERENCE',None) if used else None,
+        'content_sha256':hashlib.sha256((live if used else prompt).encode()).hexdigest()}
