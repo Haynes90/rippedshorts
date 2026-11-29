@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import threading
+import time
 from collections import OrderedDict
 
 import clip_completion as speech
@@ -42,12 +43,13 @@ def construct_preview_candidate(request_id,lane,index,source):
     A claimed/interrupted construction never silently repeats provider work.
     """
     import json
-    from render_recovery import _state, preview_ticket
+    from render_recovery import _state, preview_ticket, preview_authority, PreviewStopped, PreviewConflict
     from clip_review_state import reviews
     current_reviews=reviews(request_id)  # read existing owner-review protection
     key,review_key=LANES[lane]
     with evidence.database() as db:
         db.execute('BEGIN IMMEDIATE')
+        preview_authority(db,request_id)
         _,state=_state(db,request_id)
         candidate=deepcopy(state[key]['segments'][index])
         identity=asset_id(request_id,lane,candidate,index)
@@ -131,6 +133,7 @@ def construct_preview_candidate(request_id,lane,index,source):
             seen.add(signature)
             with evidence.database() as db:
                 db.execute('BEGIN IMMEDIATE')
+                preview_authority(db,request_id)
                 _,latest=_state(db,request_id)
                 if (latest[key]['segments'][index]!=original_candidate or (latest.get(review_key) or {}).get(str(index)) or (latest.get('website_clip_reviews') or {}).get(identity)
                         or latest.get('schedule_master') or (db.execute("SELECT 1 FROM sqlite_master WHERE name='clip_review_revisions'").fetchone() and db.execute('SELECT 1 FROM clip_review_revisions WHERE request_id=? AND asset_id=?',(request_id,identity)).fetchone())):
@@ -153,6 +156,7 @@ def construct_preview_candidate(request_id,lane,index,source):
                 continue
             with evidence.database() as db:
                 db.execute('BEGIN IMMEDIATE')
+                preview_authority(db,request_id)
                 _,latest=_state(db,request_id)
                 if (latest[key]['segments'][index]!=original_candidate or (latest.get(review_key) or {}).get(str(index)) or (latest.get('website_clip_reviews') or {}).get(identity)
                         or latest.get('schedule_master') or (db.execute("SELECT 1 FROM sqlite_master WHERE name='clip_review_revisions'").fetchone() and db.execute('SELECT 1 FROM clip_review_revisions WHERE request_id=? AND asset_id=?',(request_id,identity)).fetchone())):
@@ -163,8 +167,11 @@ def construct_preview_candidate(request_id,lane,index,source):
                     revision=preview_ticket(request_id,latest,identity)['revision'],specification_id=prepared['boundary_specification_id']))
             return prepared
         raise BoundaryReviewRequired('CONSTRUCTION_UNRESOLVED',reasons=assessment['reasons'] if assessment else [])
+    except (PreviewStopped,PreviewConflict):
+        raise
     except Exception as exc:
         with evidence.database() as db:
+            preview_authority(db,request_id)
             _put(db,'candidate_construction_result',operation+':result',dict(status='HELD',category=type(exc).__name__,diagnostics=getattr(exc,'diagnostics',{})))
         raise
 
@@ -332,15 +339,18 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
     audio_key = 'source-passage-audio:v1:' + digest([source_sha,start,end,minimum_db])
     def verify_source_audio():
         from main import _assert_source_audio
+        started=time.monotonic()
         try:
             level = _assert_source_audio(source,start=start,duration=end-start,aspect=aspect)
         except RuntimeError as exc:
             raise BoundaryReviewRequired(getattr(exc,'audio_failure_category','PASSAGE_AUDIO_UNUSABLE'), error_type=type(exc).__name__) from None
         return dict(status='VERIFIED',source_sha256=source_sha,start=start,end=end,
-                    max_volume_db=level,minimum_db=minimum_db,basis='decoded_source_passage_and_validated_timed_speech')
+                    max_volume_db=level,minimum_db=minimum_db,basis='decoded_source_passage_and_validated_timed_speech',
+                    elapsed_seconds=round(time.monotonic()-started,3))
     source_audio = evidence.cached_analysis(audio_key, verify_source_audio)
 
     def analyze():
+        started=time.monotonic()
         context = dict(subject=candidate.get("title") or candidate.get("subject_description"),
             selection_reason=candidate.get("reason") or candidate.get("why_it_will_work"),
             intended_excerpt=candidate.get("transcript"), included_unit_indices=[first-left,last-left],
@@ -348,6 +358,12 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
         if editorial_contract:
             context['editorial_contract']=editorial_contract
         semantic = speech.review_thought(context_units, start, end, aspect, context=context)
+        semantic_seconds=time.monotonic()-started
+        # Retain the actual response before schema/reference validation. Invalid
+        # responses remain untrusted, but no longer disappear behind a hold code.
+        with evidence.database() as db:
+            _put(db,'boundary_semantic_response',key+':semantic-response',
+                 dict(binding=binding,response=semantic))
         if not isinstance(semantic, dict):
             raise BoundaryReviewRequired("SEMANTIC_RESPONSE_INVALID")
         a,b = semantic.get("first_word"), semantic.get("last_word")
@@ -384,7 +400,9 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
         chosen = context_units[a:b+1]
         if any(u["start"] < start or u["end"] > end for u in chosen):
             reasons.append("TIMED_SPEECH_EXTENDS_OUTSIDE_CUT")
+        acoustic_started=time.monotonic()
         edges = {edge:acoustic_edge(source, t, edge, duration) for edge,t in [("start",start),("end",end)]}
+        acoustic_seconds=time.monotonic()-acoustic_started
         # Silence is one form of evidence, not a compulsory edit requirement.
         # Reliable word-timed speech wholly inside the cut can support a natural
         # transition with background sound. Segment timestamps cannot do this.
@@ -399,6 +417,7 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
         if not all(v["measured_clear"] or v['timed_capture_supported'] for v in edges.values()):
             reasons.append("ACOUSTIC_EDGE_UNRESOLVED")
         return dict(version=VERSION, binding=binding, status="HELD" if reasons else "VALIDATED",
+            execution_timing={'semantic_seconds':round(semantic_seconds,3),'acoustic_seconds':round(acoustic_seconds,3)},
             reasons=reasons, semantic=semantic, acoustic=edges,
             included_segments=sorted({u["segment_index"] for u in units[first:last+1]}),
             speech_units=deepcopy(units[first:last+1]), context_references=[dict(segment_index=u["segment_index"],word_index=u["word_index"]) for u in context_units],

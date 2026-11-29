@@ -2471,6 +2471,8 @@ def _topic_break_suggestions(
     transcript_segments: list[dict], *, semantic_fallback: bool = False, intelligence_context: str = ""
 ) -> list[dict]:
     """Select semantic 16:9 highlights from the complete timestamped transcript."""
+    import time
+    started=time.monotonic()
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
         return []
@@ -2557,14 +2559,16 @@ def _topic_break_suggestions(
                 timeout=(15, timeout),
             )
             if response.status_code == 200:
-                data = response.json()["choices"][0]["message"]["content"].strip()
+                provider_response=response.json()
+                data = provider_response["choices"][0]["message"]["content"].strip()
                 if data.startswith("```"):
                     data = "\n".join(data.splitlines()[1:-1]).strip()
                 parsed = json.loads(data)
                 if not isinstance(parsed,dict) or not isinstance(parsed.get('segments'),list):
                     raise RuntimeError('Highlight response omitted its candidate array')
                 from production_intelligence import prompt_evidence
-                evidence = prompt_evidence(payload['model'], prompt, '16:9')
+                evidence = prompt_evidence(payload['model'], prompt, '16:9',usage=provider_response.get('usage'),
+                    elapsed_seconds=time.monotonic()-started,attempt=attempt)
                 for candidate in parsed['segments']:
                     candidate['selection_provenance'] = evidence
                 return parsed['segments']
@@ -5079,6 +5083,15 @@ def _resume_stale_jobs() -> int:
                     "RIPPED_JOB_WATCHDOG_RENDER_RECOVERY request_id=%s stage=%s attempt=%s",
                     row["request_id"], stage, attempts + 1,
                 )
+                continue
+
+            # Resume only new durable machine-discovery checkpoints, using the
+            # existing executor/lease. Never reopen historical holds or intake.
+            if state.get('preview_first_version')==1:
+                if now_value-updated.astimezone(timezone.utc)>=timedelta(minutes=30):
+                    from render_recovery import resume_preview_discovery
+                    if resume_preview_discovery(row['request_id'],state):
+                        resumed+=1
                 continue
 
             # Human-controlled waiting states are intentionally not auto-resumed.

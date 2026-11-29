@@ -230,6 +230,7 @@ def review_thought(words, start, end, aspect, *, context=None):
                 "If that range loses the promised recipe or answer, return false even if grammatical. "
                 "Uncertain editorial evidence must return false."
             )
+    started=time.monotonic()
     response = requests.post("https://api.openai.com/v1/chat/completions",
         headers={"Authorization": f"Bearer {os.getenv('OPENAI_API_KEY', '')}"},
         json={"model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
@@ -237,11 +238,17 @@ def review_thought(words, start, end, aspect, *, context=None):
                            {"role": "user", "content": prompt}],
               "response_format": {"type": "json_object"}}, timeout=(15, 600))
     response.raise_for_status()
-    result = json.loads(response.json()["choices"][0]["message"]["content"])
+    provider_response=response.json()
+    result = json.loads(provider_response["choices"][0]["message"]["content"])
     if context is not None and isinstance(result, dict):
         import hashlib
         result["provenance"] = dict(prompt_version="speech-context-editorial-v4" if context.get('editorial_contract') else "speech-context-v2", prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),
                                     provider="openai", model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"))
+        from production_intelligence import prompt_evidence
+        measured=prompt_evidence(os.getenv('OPENAI_MODEL','gpt-4o-mini'),prompt,aspect,
+            usage=provider_response.get('usage'),elapsed_seconds=time.monotonic()-started,attempt=1)
+        result['provenance'].update({k:v for k,v in measured.items()
+            if k in {'provider_usage','elapsed_seconds','provider_attempt'}})
     return result
 
 

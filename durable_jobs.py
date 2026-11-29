@@ -63,7 +63,8 @@ def _connect(db_path: Path) -> sqlite3.Connection:
     return db
 
 
-def claim(db_path: Path, job_id: str, action: str, lease_seconds: int = LEASE_SECONDS) -> bool:
+def claim(db_path: Path, job_id: str, action: str, lease_seconds: int = LEASE_SECONDS, *, owner: str | None = None) -> bool:
+    owner = owner or OWNER
     now = _utc_now()
     until = (now + timedelta(seconds=lease_seconds)).isoformat()
     with closing(_connect(db_path)) as db:
@@ -87,28 +88,43 @@ def claim(db_path: Path, job_id: str, action: str, lease_seconds: int = LEASE_SE
                 "UPDATE durable_job_leases SET owner=?, lease_until=?, "
                 "attempt_count=attempt_count+1, state='RUNNING', last_error='', updated_at=? "
                 "WHERE job_id=? AND action=?",
-                (OWNER, until, now.isoformat(), job_id, action),
+                (owner, until, now.isoformat(), job_id, action),
             )
         else:
             db.execute(
                 "INSERT INTO durable_job_leases "
                 "(job_id, action, owner, lease_until, attempt_count, state, updated_at) "
                 "VALUES (?, ?, ?, ?, 1, 'RUNNING', ?)",
-                (job_id, action, OWNER, until, now.isoformat()),
+                (job_id, action, owner, until, now.isoformat()),
             )
         db.execute("COMMIT")
     return True
 
 
-def finish(db_path: Path, job_id: str, action: str, error: str = "", *, complete: bool = False) -> None:
+def finish(db_path: Path, job_id: str, action: str, error: str = "", *, complete: bool = False, owner: str | None = None) -> None:
     now = _utc_now().isoformat()
     state = "RETRY_WAIT" if error else ("COMPLETE" if complete else "RELEASED")
     with closing(_connect(db_path)) as db:
+        fence=" AND state='RUNNING' AND lease_until>?" if owner is not None else ''
+        parameters=(state, now, error[:2000], now, job_id, action, owner or OWNER)+((now,) if owner is not None else ())
         db.execute(
             "UPDATE durable_job_leases SET state=?, lease_until=?, last_error=?, updated_at=? "
-            "WHERE job_id=? AND action=? AND owner=?",
-            (state, now, error[:2000], now, job_id, action, OWNER),
+            "WHERE job_id=? AND action=? AND owner=?"+fence, parameters,
         )
+
+
+def renew_owned(db: sqlite3.Connection, job_id: str, action: str, owner: str, lease_seconds: int = LEASE_SECONDS) -> bool:
+    """Fence and renew in the caller's write transaction; never revive expiration.
+
+    Opt-in callers use a unique token per claim, including on the same replica.
+    The existing owner column and schema suffice; legacy claim callers retain
+    their interface. Transaction ownership belongs to the protected operation.
+    """
+    now=_utc_now()
+    if not db.in_transaction:db.execute('BEGIN IMMEDIATE')
+    return bool(db.execute("UPDATE durable_job_leases SET lease_until=?,updated_at=? "
+        "WHERE job_id=? AND action=? AND owner=? AND state='RUNNING' AND lease_until>?",
+        ((now+timedelta(seconds=lease_seconds)).isoformat(),now.isoformat(),job_id,action,owner,now.isoformat())).rowcount)
 
 
 def durable_job(action: str, *, idempotent: bool = False):

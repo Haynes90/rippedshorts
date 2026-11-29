@@ -199,11 +199,12 @@ def test_discovery_dispatches_both_lanes_on_existing_bounded_executor_once(previ
     assert sorted(seen)==['highlight','short'] and not p['read']()['candidate_reviews']
 
 
-def test_provider_timeout_does_not_abandon_admitted_siblings_when_discovery_budget_expires(previews,monkeypatch):
+def test_provider_timeout_pauses_and_resumes_saved_sibling_without_repeating_work(previews,monkeypatch):
     import time,requests,intelligence_workflow as workflow
     p=previews;state=p['read']();state['sentence_first_version']=1;p['write'](state)
     clock=[0];seen=[]
     monkeypatch.setattr(time,'monotonic',lambda:clock[0])
+    monkeypatch.setenv('RIPPED_DISCOVERY_MAX_ATTEMPTS','2')
     def generate(rid,lane,index,source):
         seen.append(index)
         if index==0:
@@ -213,6 +214,13 @@ def test_provider_timeout_does_not_abandon_admitted_siblings_when_discovery_budg
     monkeypatch.setattr(recovery,'generate_preview',generate)
     discover=Mock(side_effect=AssertionError('Expired discovery budget must not request replacements'))
     monkeypatch.setattr(workflow,'replacement_candidates',discover)
+    # Saved proposals are not all admitted at once: stop before the next one,
+    # then safely resume it in a new execution without repeating the timeout.
+    assert recovery.preview_lane('request','short',p['source'])==['held']
+    assert seen==[0] and not discover.called
+    with recovery.evidence.database() as db:
+        paused=recovery._get(db,'preview-discovery-checkpoint:request:short','preview_discovery_checkpoint')
+    assert paused['cursor']==1 and paused['stop_reason']=='discovery_time_budget'
     assert recovery.preview_lane('request','short',p['source'])==['held','verified']
     assert seen==[0,1] and not discover.called
     assert p['read']()==state and not p['read']().get('schedule_master')
