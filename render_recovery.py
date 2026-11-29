@@ -16,10 +16,52 @@ LANES = {'short': ('result', 'candidate_reviews'), 'highlight': ('topic_result',
 SELECTED = {'approved', 'approve', 'queued', 'rendering', 'rendered', 'render_failed'}
 PROOF = ('media_duration', 'video_stream', 'audio_stream', 'format_valid', 'export_edges')
 _CURRENT = ContextVar('render_asset_ticket', default=None)
+_PREVIEW_LEASE = ContextVar('preview_discovery_lease', default=None)
 
 
 class RenderReviewRequired(ValueError):
     pass
+
+
+class PreviewStopped(RenderReviewRequired):
+    processing_paused=True
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason=reason
+
+
+class PreviewConflict(RenderReviewRequired):
+    def __init__(self, message, **details):
+        super().__init__(message)
+        self.diagnostics={'category':'RECONCILIATION_REQUIRED',**details}
+
+
+def preview_fence(db, request_id):
+    """Called in the same transaction as protected writes, never after a write."""
+    lease=_PREVIEW_LEASE.get()
+    if lease is None:return
+    from durable_jobs import renew_owned
+    if lease['request_id']!=request_id or not renew_owned(db,request_id,lease['action'],lease['owner'],7200):
+        raise PreviewStopped('lease_lost')
+
+
+def preview_authority(db, request_id, *, admission=False):
+    if not db.in_transaction:db.execute('BEGIN IMMEDIATE')
+    preview_fence(db,request_id)
+    _,state=_state(db,request_id)
+    lease=_PREVIEW_LEASE.get()
+    if lease and lease.get('source_binding') and lease['source_binding']!=preview_source_binding(state):
+        raise PreviewConflict('Discovery source/transcript changed; checkpoint requires reconciliation',
+            expected_fingerprint=lease['source_binding'],observed_fingerprint=preview_source_binding(state))
+    if any(state.get(k) for k in ('copy_review_completed_at','schedule_master','schedule_requested_at')):
+        raise PreviewStopped('batch_finalized')
+    if admission and lease and __import__('time').monotonic()>=lease.get('deadline',float('inf')):
+        raise PreviewStopped('discovery_time_budget')
+    return state
+
+
+def preview_source_binding(state):
+    return digest([state.get('source_validation'),state.get('source_intelligence'),state.get('topic_source_segments')])
 
 
 def digest(value):
@@ -296,6 +338,7 @@ def generate_preview(request_id,lane,index,source):
             failure=RenderReviewRequired('Preview is held; an explicit corrected revision is required')
             failure.diagnostics=deepcopy(held.get('diagnostics') or {})
             raise failure
+        preview_authority(db,request_id,admission=True)
     if item['approval_revisions']:
         candidate,_=__import__('clip_review_state').prepare_segment(request_id,identity,candidate)
     try:
@@ -313,8 +356,11 @@ def generate_preview(request_id,lane,index,source):
                for other_id,kind,review,other in preview_items(request_id,state)):
             raise RenderReviewRequired('Validated preview overlaps existing qualified media; preserve it and discover another passage')
         consume(source,prepared,aspect)
+    except (PreviewStopped,PreviewConflict):
+        raise  # Pause/fencing is not an editorial or technical candidate hold.
     except Exception as exc:
         with evidence.database() as db:
+            preview_authority(db,request_id)
             _,current=_state(db,request_id)
             item=preview_ticket(request_id,current,identity)
             prefix='preview:'+identity+':'+item['revision']
@@ -325,6 +371,7 @@ def generate_preview(request_id,lane,index,source):
     output.parent.mkdir(parents=True,exist_ok=True)
     with evidence.database() as db:
         db.execute('BEGIN IMMEDIATE')
+        preview_authority(db,request_id)
         exported=_get(db,prefix+':export','preview_export')
         intent=_get(db,prefix+':intent','preview_intent')
         if not exported:
@@ -342,21 +389,27 @@ def generate_preview(request_id,lane,index,source):
                       if lane=='short' else main.create_topic_segment_file)
             rendered=render_complete_clip(source,prepared,output,renderer,aspect)
             with evidence.database() as db:
+                preview_authority(db,request_id)
                 _put(db,'preview_export',prefix+':export',dict(clip=rendered,
                     sha256=hashlib.sha256(output.read_bytes()).hexdigest()))
+        with evidence.database() as db:preview_authority(db,request_id)
         retained=main.upload_clip_to_drive(output,digest(item)+'.mp4',
             vid_title=state.get('vid_title'),verified_clip=rendered)
         url=retained['clip_url']
         rendered={**rendered,'clip_url':url,'segment_url':url,'folder_id':retained['folder_id'],
                   'media_receipt_id':retained['media_receipt_id'], 'rendered_review_revisions':item['approval_revisions']}
         with evidence.database() as db:
+            preview_authority(db,request_id)
             _,current=_state(db,request_id)
             if preview_ticket(request_id,current,identity)!=item:
                 raise RenderReviewRequired('Candidate changed during preview; retained media requires reconciliation')
             _put(db,'preview_success',prefix+':success',dict(ticket=item,clip=rendered))
         return rendered
+    except (PreviewStopped,PreviewConflict):
+        raise
     except Exception as exc:
         with evidence.database() as db:
+            preview_authority(db,request_id)
             if not _get(db,prefix+':hold','preview_hold'):
                 _put(db,'preview_hold',prefix+':hold',dict(ticket=item,category=type(exc).__name__,
                     diagnostics=getattr(exc,'diagnostics',{}),retry_requires_review=True))
@@ -391,9 +444,13 @@ def resume_preview_discovery(request_id,state):
         return 0  # No acquisition fallback from a discovery continuation.
     ready=[]
     with evidence.database() as db:
+        from durable_jobs import ensure_schema,_utc_now
+        ensure_schema(db)
         for lane in LANES:
             saved=_get(db,'preview-discovery-checkpoint:'+request_id+':'+lane,'preview_discovery_checkpoint')
-            if saved and saved.get('stop_reason') in {'running','discovery_time_budget'}:
+            active=db.execute("SELECT 1 FROM durable_job_leases WHERE job_id=? AND action=? AND state='RUNNING' AND lease_until>?",
+                (request_id,'preview-discovery:'+lane,_utc_now().isoformat())).fetchone()
+            if saved and not active and saved.get('stop_reason') in {'running','discovery_time_budget'}:
                 ready.append(lane)
     for lane in ready:
         tg.RENDER_EXECUTOR.submit(preview_lane,request_id,lane,source)
@@ -405,12 +462,23 @@ def preview_lane(request_id,lane,source):
     from audio_master_handoff import DB_PATH
     from durable_jobs import claim,finish
     action='preview-discovery:'+lane
-    if not claim(DB_PATH,request_id,action,lease_seconds=7200):
+    owner=__import__('uuid').uuid4().hex
+    if not claim(DB_PATH,request_id,action,lease_seconds=7200,owner=owner):
         return []  # Another invocation owns this lane; never duplicate its work.
+    token=_PREVIEW_LEASE.set(dict(request_id=request_id,action=action,owner=owner))
     try:
         return _preview_lane(request_id,lane,source)
+    except PreviewConflict as exc:
+        with evidence.database() as db:
+            preview_fence(db,request_id)
+            key='preview-discovery-checkpoint:'+request_id+':'+lane
+            prior=_get(db,key,'preview_discovery_checkpoint') or {}
+            evidence.record('preview_discovery_checkpoint',key,{**prior,'stop_reason':'reconciliation_required',
+                'reconciliation':{'reason':str(exc),'diagnostics':exc.diagnostics}},db=db)
+        raise
     finally:
-        finish(DB_PATH,request_id,action)
+        _PREVIEW_LEASE.reset(token)
+        finish(DB_PATH,request_id,action,owner=owner)
 
 
 def _preview_lane(request_id,lane,source):
@@ -419,9 +487,13 @@ def _preview_lane(request_id,lane,source):
     from intelligence_workflow import replacement_candidates,discovery_scopes
     key,_=LANES[lane]
     budget_end=time.monotonic()+min(1800,max(60,int(os.getenv('RIPPED_DISCOVERY_PASS_SECONDS','900'))))
+    if _PREVIEW_LEASE.get() is None:
+        raise PreviewStopped('lease_required')
+    _PREVIEW_LEASE.get()['deadline']=budget_end
     attempt_limit=min(1000,max(1,int(os.getenv('RIPPED_DISCOVERY_MAX_ATTEMPTS','200'))))
     checkpoint_key='preview-discovery-checkpoint:'+request_id+':'+lane
     with evidence.database() as db:
+        preview_fence(db,request_id)
         _,initial=_state(db,request_id)
         saved=_get(db,checkpoint_key,'preview_discovery_checkpoint') or {}
         previous_status=_get(db,'preview-discovery-status:'+request_id+':'+lane,'preview_discovery_status') or {}
@@ -430,28 +502,40 @@ def _preview_lane(request_id,lane,source):
         # Reconcile media/hold receipts once, then continue the next saved scope.
         saved=dict(discovery_pass=previous_status.get('discovery_calls',0),
                    coverage=previous_status.get('covered_scopes') or [])
-    binding=digest([initial.get('source_validation'),initial.get('source_intelligence'),initial.get('topic_source_segments')])
+    binding=preview_source_binding(initial)
+    _PREVIEW_LEASE.get()['source_binding']=binding
+    def conflict(message,**details):
+        raise PreviewConflict(message,expected_fingerprint=saved.get('binding'),
+            observed_fingerprint=binding,**details)
     if saved.get('binding') and saved['binding']!=binding:
-        raise RenderReviewRequired('Discovery source/transcript changed; checkpoint requires reconciliation')
+        conflict('Discovery source/transcript changed; checkpoint requires reconciliation')
     outcomes=list(saved.get('outcomes') or []);attempted=list(saved.get('attempted') or [])
     seen=[tuple(interval) for interval in saved.get('seen') or []]
     cursor=saved.get('cursor',0);discovery_pass=saved.get('discovery_pass',0);scopes=None
+    initial_progress=(cursor,discovery_pass)
+    budget_stalls=saved.get('budget_stalls',0)
     coverage=list(saved.get('coverage') or []);stop_reason=''
     def pool_revision(state,count):
         return digest([{k:clip.get(k) for k in ('candidate_id','start','end','transcript','boundary_specification_id')}
             for clip in ((state.get(key) or {}).get('segments') or [])[:count]])
     if saved.get('pool_revision') and saved['pool_revision']!=pool_revision(initial,cursor):
-        raise RenderReviewRequired('Assessed candidate media changed; reconcile the discovery checkpoint')
+        conflict('Assessed candidate media changed; reconcile the discovery checkpoint',
+            expected_pool_revision=saved['pool_revision'],observed_pool_revision=pool_revision(initial,cursor))
     terminal=saved.get('stop_reason')
     if terminal and terminal not in {'discovery_time_budget','running'}:
         return outcomes
+    reconciliation=saved.get('reconciliation')
     def checkpoint(reason='running'):
         with evidence.database() as db:
+            preview_fence(db,request_id)
             _,latest=_state(db,request_id)
-        evidence.record('preview_discovery_checkpoint',checkpoint_key,
-            dict(binding=binding,cursor=cursor,discovery_pass=discovery_pass,
+            if reason!='reconciliation_required' and preview_source_binding(latest)!=binding:
+                raise PreviewConflict('Discovery source/transcript changed; checkpoint requires reconciliation',
+                    expected_fingerprint=binding,observed_fingerprint=preview_source_binding(latest))
+            evidence.record('preview_discovery_checkpoint',checkpoint_key,
+              dict(binding=binding,cursor=cursor,discovery_pass=discovery_pass,
                  outcomes=outcomes,attempted=attempted,seen=seen,coverage=coverage,stop_reason=reason,
-                 pool_revision=pool_revision(latest,cursor)))
+                 budget_stalls=budget_stalls,reconciliation=reconciliation,pool_revision=pool_revision(latest,cursor)),db=db)
     while not stop_reason:
         with evidence.database() as db:
             _,state=_state(db,request_id)
@@ -459,6 +543,13 @@ def _preview_lane(request_id,lane,source):
             stop_reason='batch_finalized';break
         pool=(state.get(key) or {}).get('segments') or []
         for index in range(cursor,len(pool)):
+            try:
+                with evidence.database() as db:preview_authority(db,request_id,admission=True)
+            except PreviewStopped as exc:
+                if exc.reason=='lease_lost':raise
+                stop_reason=exc.reason;break
+            except PreviewConflict:
+                raise
             if outcomes.count('verified')>=MAX_PREVIEW_CANDIDATES:
                 stop_reason='output_ceiling';break
             if len(outcomes)>=attempt_limit:
@@ -467,8 +558,13 @@ def _preview_lane(request_id,lane,source):
             try:
                 generate_preview(request_id,lane,index,source);outcomes.append('verified')
                 reason='verified'
+            except PreviewConflict:
+                raise
+            except PreviewStopped as exc:
+                if exc.reason=='lease_lost':raise
+                stop_reason=exc.reason;break
             except Exception as exc:
-                outcomes.append('held');reason=(getattr(exc,'diagnostics',{}) or {}).get('category',type(exc).__name__)
+                outcomes.append('held');reason=(getattr(exc,'diagnostics',{}) or {}).get('category') or type(exc).__name__
                 status=getattr(getattr(exc,'response',None),'status_code',None)
                 if status in {401,403} or getattr(exc,'errno',None) in {2,13,28} or reason.startswith('SOURCE_'):
                     stop_reason='shared_essential_failure'
@@ -499,8 +595,15 @@ def _preview_lane(request_id,lane,source):
             # reuses the same immutable analysis key, never skips a topic batch.
             next_pass=discovery_pass+1
             state['discovery_operation_id']=request_id
+            with evidence.database() as db:preview_authority(db,request_id,admission=True)
             checkpoint()
             discovered=replacement_candidates(state,state['topic_source_segments'],source,lane,attempted,next_pass)
+        except PreviewStopped as exc:
+            if exc.reason=='lease_lost':raise
+            stop_reason=exc.reason;break
+        except PreviewConflict as exc:
+            reconciliation={'reason':str(exc),'diagnostics':exc.diagnostics}
+            stop_reason='reconciliation_required';break
         except Exception as exc:
             with evidence.database() as db:
                 _put(db,'preview_discovery_hold','preview-discovery-v2:'+request_id+':'+lane+':'+str(discovery_pass),
@@ -534,9 +637,11 @@ def _preview_lane(request_id,lane,source):
             continue  # an empty topic must not skip later topics or cross-topic search
         with evidence.database() as db:
             db.execute('BEGIN IMMEDIATE')
+            preview_fence(db,request_id)
             _,latest=_state(db,request_id)
             if any(latest.get(k) for k in ('copy_review_completed_at','schedule_master','schedule_requested_at')):
                 stop_reason='batch_finalized';break
+            preview_authority(db,request_id)
             # Append only: stable positions/identities and all historical evidence survive.
             for clip in additions:
                 clip['candidate_number']=1+max((c.get('candidate_number',i+1) for i,c in enumerate(latest[key]['segments'])),default=0)
@@ -547,12 +652,21 @@ def _preview_lane(request_id,lane,source):
         discovery_pass=next_pass
         coverage.extend(member['id'] for member in scope.get('members',[scope]) if member['id'] not in coverage)
         checkpoint()
+    if stop_reason=='discovery_time_budget':
+        budget_stalls=budget_stalls+1 if (cursor,discovery_pass)==initial_progress else 0
+        if budget_stalls>=3:
+            stop_reason='reconciliation_required'
+            reconciliation={'reason':'Repeated execution budgets expired without checkpoint progress',
+                'diagnostics':{'category':'BUDGET_NO_PROGRESS','consecutive_windows':budget_stalls}}
     checkpoint(stop_reason)
-    evidence.record('preview_discovery_status','preview-discovery-status:'+request_id+':'+lane,
+    with evidence.database() as db:
+      preview_fence(db,request_id)
+      evidence.record('preview_discovery_status','preview-discovery-status:'+request_id+':'+lane,
         dict(request_id=request_id,lane=lane,stop_reason=stop_reason,content_exhausted=False,
              assessed=len(outcomes),qualified=outcomes.count('verified'),output_ceiling=MAX_PREVIEW_CANDIDATES,
              candidate_budget=attempt_limit,discovery_calls=discovery_pass,covered_scopes=coverage,
-             source_scope_count=sum(len(scope.get('members',[scope])) for scope in scopes or [])))
+             source_scope_count=(sum(len(scope.get('members',[scope])) for scope in scopes)
+                 if scopes is not None else previous_status.get('source_scope_count',0))),db=db)
     __import__('review_navigation').notify_safely(request_id,'final','previews-'+lane)
     return outcomes
 

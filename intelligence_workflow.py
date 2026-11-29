@@ -79,11 +79,15 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
     fingerprint=intelligence.identity(mapping['map_id'],scope,context_proof,specification,configuration,brand_context)
     with intelligence.database() as db:
         db.execute('BEGIN IMMEDIATE')
-        from render_recovery import _get,_put
+        from render_recovery import _get,_put,_PREVIEW_LEASE,preview_authority
+        if _PREVIEW_LEASE.get() is not None:
+            preview_authority(db,state['discovery_operation_id'],admission=True)
         frozen=_get(db,pass_binding,'discovery_pass_input')
         if frozen:
             if frozen['fingerprint']!=fingerprint:
-                raise ValueError('Discovery configuration changed; reconcile the saved pass before continuing')
+                from render_recovery import PreviewConflict
+                raise PreviewConflict('Discovery configuration changed; reconcile the saved pass before continuing',
+                    expected_fingerprint=frozen['fingerprint'],observed_fingerprint=fingerprint)
             learning=frozen['learning']
         else:
             _put(db,'discovery_pass_input',pass_binding,dict(fingerprint=fingerprint,learning=learning))
@@ -96,6 +100,10 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
     def analyze():
         import time
         started=time.monotonic()
+        from render_recovery import _PREVIEW_LEASE,preview_authority
+        if _PREVIEW_LEASE.get() is not None:
+            with intelligence.database() as db:
+                preview_authority(db,state['discovery_operation_id'],admission=True)
         if lane=='short':
             result=selector_result(main.call_openai_for_clips(selected_segments,context))
         else:

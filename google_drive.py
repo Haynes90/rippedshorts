@@ -179,11 +179,16 @@ def retain_verified_clip(service, path, metadata, clip, create):
     """
     import hashlib
     from production_intelligence import database
-    from render_recovery import _get, _put, digest, RenderReviewRequired, PROOF
+    from render_recovery import _get, _put, digest, RenderReviewRequired, PROOF, preview_authority, _PREVIEW_LEASE
     path = Path(path)
     with database() as db:
         spec = _get(db, clip.get('boundary_specification_id'), 'boundary_specification')
     binding = (spec or {}).get('binding') or {}
+    def check_write(db):
+        # Existing generic retained exports need not own a Telegram request.
+        # Only request-preview writes opt into the new batch/fencing contract.
+        if binding.get('purpose')=='preview' or _PREVIEW_LEASE.get() is not None:
+            preview_authority(db,binding['request_id'])
     if (not spec or spec.get('status') != 'VALIDATED'
             or digest(spec) != clip.get('boundary_specification_fingerprint')
             or clip.get('boundary_request_id') != binding.get('request_id')
@@ -228,6 +233,7 @@ def retain_verified_clip(service, path, metadata, clip, create):
                 if existing['remote']['clip_id'] != result['clip_id']:
                     raise RenderReviewRequired('Conflicting retained media receipt; review required')
                 return existing['remote']
+            check_write(db)
             _put(db, 'retained_media', key+':success', dict(expected=expected, remote=result))
         return result
 
@@ -253,6 +259,7 @@ def retain_verified_clip(service, path, metadata, clip, create):
         if late_receipt and late_receipt['expected'] != expected:
             raise RenderReviewRequired('Different output for this retained revision')
         if not late_receipt:
+            check_write(db)
             if _get(db, key+':intent', 'media_upload_intent'):
                 raise RenderReviewRequired('Prior upload outcome uncertain; review before another upload')
             _put(db, 'media_upload_intent', key+':intent', expected)
@@ -261,6 +268,7 @@ def retain_verified_clip(service, path, metadata, clip, create):
             fields=fields, supportsAllDrives=True).execute())
     # Intent survives timeout/interruption and receipt-write failure. Later calls
     # only reconcile; an empty listing is not proof an uncertain upload failed.
+    with database() as db:check_write(db)
     uploaded = create({**metadata, 'appProperties':{'ripped_media_receipt':token}})
     return verified(service.files().get(fileId=uploaded['id'], fields=fields,
                                         supportsAllDrives=True).execute())

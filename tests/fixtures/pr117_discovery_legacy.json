@@ -1,0 +1,425 @@
+{
+  "description": "Sanitized retained PR117 topology: 20 Shorts, six highlights, ten existing receipts; no owner text or media.",
+  "results": [
+    {
+      "asset_id": "request:short:1",
+      "format": "short",
+      "status": "rendered",
+      "bounds": [
+        223.33999633789062,
+        265.12
+      ],
+      "category": null,
+      "error": null
+    },
+    {
+      "asset_id": "request:short:2",
+      "format": "short",
+      "status": "rendered",
+      "bounds": [
+        649.3400001525879,
+        680.4929963569335
+      ],
+      "category": null,
+      "error": null
+    },
+    {
+      "asset_id": "request:short:3",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        1146.46,
+        1174.84
+      ],
+      "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:short:4",
+      "format": "short",
+      "status": "rendered",
+      "bounds": [
+        1294.566982779297,
+        1378.7035854414062
+      ],
+      "category": null,
+      "error": null
+    },
+    {
+      "asset_id": "request:short:5",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        2861.58,
+        2945.3
+      ],
+      "category": null,
+      "error": "ReadTimeout"
+    },
+    {
+      "asset_id": "request:short:6",
+      "format": "short",
+      "status": "rendered",
+      "bounds": [
+        3074.199996948242,
+        3082.4400024414062
+      ],
+      "category": null,
+      "error": null
+    },
+    {
+      "asset_id": "request:short:7",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        3703.42,
+        3772.06
+      ],
+      "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:short:8",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        2940.48,
+        2964.08
+      ],
+      "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:short:9",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        2445.54,
+        2490.98
+      ],
+      "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:short:10",
+      "format": "short",
+      "status": "rendered",
+      "bounds": [
+        3040.582948,
+        3056.9976652207033
+      ],
+      "category": null,
+      "error": null
+    },
+    {
+      "asset_id": "request:short:11",
+      "format": "short",
+      "status": "rendered",
+      "bounds": [
+        1839.062653,
+        1854.060001373291
+      ],
+      "category": null,
+      "error": null
+    },
+    {
+      "asset_id": "request:short:12",
+      "format": "short",
+      "status": "rendered",
+      "bounds": [
+        2257.476054,
+        2322.72
+      ],
+      "category": null,
+      "error": null
+    },
+    {
+      "asset_id": "request:short:13",
+      "format": "short",
+      "status": "rendered",
+      "bounds": [
+        128.1199951171875,
+        180.21909055859376
+      ],
+      "category": null,
+      "error": null
+    },
+    {
+      "asset_id": "request:short:14",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        1175.12,
+        1245.36
+      ],
+      "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:short:15",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        2616.88,
+        2643.5
+      ],
+      "category": "SEMANTIC_EVIDENCE_REFERENCE_INVALID",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:short:16",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        1253.06,
+        1280.8
+      ],
+      "category": "CONSTRUCTION_UNRESOLVED",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:short:17",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        884.08,
+        948.96
+      ],
+      "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:short:18",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        1800.0,
+        1827.24
+      ],
+      "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:short:19",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        2992.02,
+        3004.38
+      ],
+      "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:short:20",
+      "format": "short",
+      "status": "preview_held",
+      "bounds": [
+        3209.34,
+        3237.62
+      ],
+      "category": "EDITORIAL_EVIDENCE_MISSING",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:highlight:1",
+      "format": "highlight",
+      "status": "preview_held",
+      "bounds": [
+        295.78,
+        681.62
+      ],
+      "category": "CONSTRUCTION_HELD_OR_CHANGED",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:highlight:2",
+      "format": "highlight",
+      "status": "preview_held",
+      "bounds": [
+        689.12,
+        1280.8
+      ],
+      "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:highlight:3",
+      "format": "highlight",
+      "status": "preview_held",
+      "bounds": [
+        2341.9600219726562,
+        2730.5799865722656
+      ],
+      "category": "EXPORTED_AUDIO_DIFFERS_FROM_SOURCE",
+      "error": "BoundaryReviewRequired"
+    },
+    {
+      "asset_id": "request:highlight:4",
+      "format": "highlight",
+      "status": "rendered",
+      "bounds": [
+        2810.14,
+        3066.680363
+      ],
+      "category": null,
+      "error": null
+    },
+    {
+      "asset_id": "request:highlight:5",
+      "format": "highlight",
+      "status": "rendered",
+      "bounds": [
+        3074.199996948242,
+        3292.3200073242188
+      ],
+      "category": null,
+      "error": null
+    },
+    {
+      "asset_id": "request:highlight:6",
+      "format": "highlight",
+      "status": "preview_held",
+      "bounds": [
+        1054.76,
+        1386.48
+      ],
+      "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+      "error": "BoundaryReviewRequired"
+    }
+  ],
+  "discovery_status": {
+    "short": {
+      "stop_reason": "discovery_time_budget",
+      "discovery_calls": 4,
+      "covered_scopes": [
+        "scope-0",
+        "scope-1",
+        "scope-2",
+        "scope-3",
+        "scope-4",
+        "scope-5",
+        "scope-6",
+        "scope-7",
+        "scope-8",
+        "scope-9",
+        "scope-10",
+        "scope-11",
+        "scope-12",
+        "scope-13",
+        "scope-14",
+        "scope-15",
+        "scope-16",
+        "scope-17",
+        "scope-18",
+        "scope-19",
+        "scope-20",
+        "scope-21",
+        "scope-22",
+        "scope-23",
+        "scope-24",
+        "scope-25",
+        "scope-26",
+        "scope-27",
+        "scope-28",
+        "scope-29",
+        "scope-30",
+        "scope-31",
+        "scope-32",
+        "scope-33",
+        "scope-34",
+        "scope-35",
+        "scope-36",
+        "scope-37",
+        "scope-38",
+        "scope-39",
+        "scope-40",
+        "scope-41",
+        "scope-42",
+        "scope-43",
+        "scope-44",
+        "scope-45",
+        "scope-46",
+        "scope-47",
+        "scope-48",
+        "scope-49",
+        "scope-50",
+        "scope-51",
+        "scope-52",
+        "scope-53",
+        "scope-54",
+        "scope-55",
+        "scope-56",
+        "scope-57",
+        "scope-58",
+        "scope-59",
+        "scope-60",
+        "scope-61",
+        "scope-62",
+        "scope-63",
+        "scope-64",
+        "scope-65",
+        "scope-66",
+        "scope-67",
+        "scope-68",
+        "scope-69",
+        "scope-70",
+        "scope-71",
+        "scope-72",
+        "scope-73",
+        "scope-74",
+        "scope-75",
+        "scope-76",
+        "scope-77",
+        "scope-78",
+        "scope-79"
+      ]
+    },
+    "highlight": {
+      "stop_reason": "discovery_time_budget",
+      "discovery_calls": 2,
+      "covered_scopes": [
+        "scope-0",
+        "scope-1",
+        "scope-2",
+        "scope-3",
+        "scope-4",
+        "scope-5",
+        "scope-6",
+        "scope-7",
+        "scope-8",
+        "scope-9",
+        "scope-10",
+        "scope-11",
+        "scope-12",
+        "scope-13",
+        "scope-14",
+        "scope-15",
+        "scope-16",
+        "scope-17",
+        "scope-18",
+        "scope-19",
+        "scope-20",
+        "scope-21",
+        "scope-22",
+        "scope-23",
+        "scope-24",
+        "scope-25",
+        "scope-26",
+        "scope-27",
+        "scope-28",
+        "scope-29",
+        "scope-30",
+        "scope-31",
+        "scope-32",
+        "scope-33",
+        "scope-34",
+        "scope-35",
+        "scope-36",
+        "scope-37",
+        "scope-38",
+        "scope-39"
+      ]
+    }
+  }
+}

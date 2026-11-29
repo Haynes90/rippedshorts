@@ -43,12 +43,13 @@ def construct_preview_candidate(request_id,lane,index,source):
     A claimed/interrupted construction never silently repeats provider work.
     """
     import json
-    from render_recovery import _state, preview_ticket
+    from render_recovery import _state, preview_ticket, preview_authority, PreviewStopped, PreviewConflict
     from clip_review_state import reviews
     current_reviews=reviews(request_id)  # read existing owner-review protection
     key,review_key=LANES[lane]
     with evidence.database() as db:
         db.execute('BEGIN IMMEDIATE')
+        preview_authority(db,request_id)
         _,state=_state(db,request_id)
         candidate=deepcopy(state[key]['segments'][index])
         identity=asset_id(request_id,lane,candidate,index)
@@ -132,6 +133,7 @@ def construct_preview_candidate(request_id,lane,index,source):
             seen.add(signature)
             with evidence.database() as db:
                 db.execute('BEGIN IMMEDIATE')
+                preview_authority(db,request_id)
                 _,latest=_state(db,request_id)
                 if (latest[key]['segments'][index]!=original_candidate or (latest.get(review_key) or {}).get(str(index)) or (latest.get('website_clip_reviews') or {}).get(identity)
                         or latest.get('schedule_master') or (db.execute("SELECT 1 FROM sqlite_master WHERE name='clip_review_revisions'").fetchone() and db.execute('SELECT 1 FROM clip_review_revisions WHERE request_id=? AND asset_id=?',(request_id,identity)).fetchone())):
@@ -154,6 +156,7 @@ def construct_preview_candidate(request_id,lane,index,source):
                 continue
             with evidence.database() as db:
                 db.execute('BEGIN IMMEDIATE')
+                preview_authority(db,request_id)
                 _,latest=_state(db,request_id)
                 if (latest[key]['segments'][index]!=original_candidate or (latest.get(review_key) or {}).get(str(index)) or (latest.get('website_clip_reviews') or {}).get(identity)
                         or latest.get('schedule_master') or (db.execute("SELECT 1 FROM sqlite_master WHERE name='clip_review_revisions'").fetchone() and db.execute('SELECT 1 FROM clip_review_revisions WHERE request_id=? AND asset_id=?',(request_id,identity)).fetchone())):
@@ -164,8 +167,11 @@ def construct_preview_candidate(request_id,lane,index,source):
                     revision=preview_ticket(request_id,latest,identity)['revision'],specification_id=prepared['boundary_specification_id']))
             return prepared
         raise BoundaryReviewRequired('CONSTRUCTION_UNRESOLVED',reasons=assessment['reasons'] if assessment else [])
+    except (PreviewStopped,PreviewConflict):
+        raise
     except Exception as exc:
         with evidence.database() as db:
+            preview_authority(db,request_id)
             _put(db,'candidate_construction_result',operation+':result',dict(status='HELD',category=type(exc).__name__,diagnostics=getattr(exc,'diagnostics',{})))
         raise
 
