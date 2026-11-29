@@ -86,6 +86,7 @@ def test_failed_candidate_gets_distinct_replacement_and_siblings_survive(preview
         calls.append(n)
         return {'segments':[proposed]} if n==1 else {'segments':[]}
     monkeypatch.setattr(workflow,'replacement_candidates',discover)
+    monkeypatch.setattr(workflow,'discovery_scopes',lambda state:[])
     monkeypatch.setattr(__import__('review_navigation'),'notify_safely',lambda *a:None)
     result=recovery.preview_lane('request','short',p['source'])
     assert result.count('held')==1 and result.count('verified')==2

@@ -2258,7 +2258,7 @@ def _configured_short_framework_prompt() -> str:
     return packaged
 
 
-def _brand_short_prompt(state: dict[str, Any]) -> str:
+def _brand_short_prompt(state: dict[str, Any], include_clip_rules: bool = True) -> str:
     show_id = str(state.get("show_id") or "").strip().upper()
     common = (
         "CONVERSATIONAL CLIP RULES\n"
@@ -2267,6 +2267,8 @@ def _brand_short_prompt(state: dict[str, Any]) -> str:
         "setup when the answer would otherwise be unclear. The final clip must still "
         "open cleanly, make sense to a new viewer, and reach the speaker's complete payoff."
     )
+    if not include_clip_rules:
+        common = ""  # Horizontal selectors reuse brand identity, not Shorts-specific instructions.
     if show_id == "TCB":
         return (
             common

@@ -136,3 +136,53 @@ def test_website_feedback_saves_hold_and_favorite_without_replacing_copy(tmp_pat
     draft=saved['copy_drafts'][0]
     assert draft['social_caption']=='Owner exact wording' and draft['editorial_hold'] and draft['favorite']
     assert draft['selection_feedback']=='More useful seed-saving explanations.'
+
+
+@pytest.mark.parametrize('brand,expected,forbidden',[
+    ('AGAPE_CHURCH','theological context','TCB SOURCE CONTEXT'),
+    ('TDOG','The Dirt on Gardening','TCB SOURCE CONTEXT'),
+    ('OTHER_SHOW','Configured show name','TCB SOURCE CONTEXT')])
+def test_highlight_uses_existing_brand_context_without_tcb_default(integrated,monkeypatch,brand,expected,forbidden):
+    main,tg,state,timeline=integrated
+    import selection_specs
+    monkeypatch.setattr(selection_specs,'highlight_framework',lambda:'EXISTING EDITABLE HIGHLIGHT RUBRIC')
+    mapping=workflow.prepare(state,timeline)
+    # Exercise the analyzer's context contract without activating another brand's intake gate.
+    mapping['source'].update(brand_id=brand,show_id=brand,show_name='Configured show name',workflow_type='configured workflow')
+    prompts=[]
+    def selector(*args,**kwargs):
+        prompts.append(kwargs['intelligence_context'])
+        return [{'start':0.,'end':240.,'score':85}]
+    monkeypatch.setattr(tg,'_topic_break_suggestions',selector)
+    result=workflow.analyze_highlights(mapping,timeline,'retained.mp4',drafts=True)
+    assert expected in prompts[0] and forbidden not in prompts[0]
+    assert 'first-class Short candidate' not in prompts[0]
+    assert 'Configured show name' in prompts[0] and 'EXISTING EDITABLE HIGHLIGHT RUBRIC' in prompts[0]
+    proof=result['segments'][0]['selection_provenance']
+    assert proof['configuration']['show_id']==brand and proof['configuration_sha256']
+    assert proof['learning_scope']['brand_id']==brand
+
+
+def test_topic_discovery_reuses_learning_spec_and_cache_beyond_old_pass_limit(integrated,monkeypatch):
+    main,tg,state,timeline=integrated
+    state['sentence_first_version']=1
+    mapping=workflow.prepare(state,timeline)
+    state['source_intelligence']={'map_id':mapping['map_id']}
+    state['discovery_operation_id']='existing-request'
+    monkeypatch.setattr(tg,'_configured_short_framework_prompt',lambda:'EXISTING EDITABLE SHORT RUBRIC')
+    for brand in ('TCB','AGAPE_CHURCH'):
+        pi.record('feedback','prior-'+brand,{'candidate_id':brand,'brand_id':brand,'show_id':brand,
+            'format':'9:16','decision':'approved','category':'education','feedback':'preference-'+brand})
+    prompts=[]
+    def provider(segments,prompt):
+        assert segments==timeline
+        prompts.append(prompt)
+        return {'segments':[{'start':0.,'end':30.,'score':80,'category':'education'}]}
+    monkeypatch.setattr(main,'call_openai_for_clips',provider)
+    first=workflow.replacement_candidates(state,timeline,'retained.mp4','short',[],5)
+    assert workflow.replacement_candidates(state,timeline,'retained.mp4','short',[],5)==first
+    assert len(prompts)==1 and 'preference-TCB' in prompts[0] and 'preference-AGAPE_CHURCH' not in prompts[0]
+    proof=first['segments'][0]['selection_provenance']
+    assert proof['learning_evidence_ids']==['prior-TCB'] and proof['configuration_sha256']
+    assert proof['specification'] and proof['rubric_sha256']
+    assert first['segments'][0]['learning_influence']['score_adjustment']>0

@@ -112,7 +112,7 @@ def test_twenty_preview_admissions_preserve_excess_historical_proposals(previews
 
 
 @pytest.mark.parametrize('lane',['short','highlight'])
-def test_replacement_admission_cannot_exceed_twenty(previews,monkeypatch,lane):
+def test_failed_admissions_leave_room_for_twenty_successful_outputs(previews,monkeypatch,lane):
     p=previews;state=p['read']();key,_=recovery.LANES[lane];template=state[key]['segments'][0]
     state[key]['segments']=[{**template,'candidate_id':'existing-'+str(i),'candidate_number':i+1,'start':i*250,'end':i*250+200} for i in range(19)]
     state['sentence_first_version']=1;p['write'](state);seen=[]
@@ -122,8 +122,9 @@ def test_replacement_admission_cannot_exceed_twenty(previews,monkeypatch,lane):
     monkeypatch.setattr(recovery,'generate_preview',render)
     replacement=Mock(return_value={'segments':[{**template,'candidate_id':'replacement-'+str(i),'start':10000+i*250,'end':10200+i*250} for i in range(5)]})
     monkeypatch.setattr(workflow,'replacement_candidates',replacement)
+    monkeypatch.setattr(workflow,'discovery_scopes',lambda state:[])
     recovery.preview_lane('request',lane,p['source'])
-    assert len(p['read']()[key]['segments'])==20 and seen==list(range(20))
+    assert len(p['read']()[key]['segments'])==24 and seen==list(range(21))
     assert replacement.call_count==1
 
 

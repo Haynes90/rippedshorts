@@ -8,10 +8,14 @@ import render_recovery as recovery
 from boundary_specification import BoundaryReviewRequired
 
 
-def test_three_ready_two_held_one_deferred_gallery_and_counts(previews):
+def test_three_ready_two_held_one_deferred_gallery_and_counts(previews,monkeypatch):
     p=previews;s=p['read']();s['result']['segments']=s['result']['segments'][:1]
     template=s['topic_result']['segments'][0]
     s['topic_result']['segments']=[{**copy.deepcopy(template),'candidate_id':'highlight-'+str(i),'title':'Highlight '+str(i)} for i in range(5)]
+    # Distinct valid highlights, rather than two duplicate exports of one passage.
+    s['topic_result']['segments'][1].update(start=330,end=530)
+    s['topic_source_segments'].append(dict(start=330.2,end=529.8,text=template['transcript']))
+    monkeypatch.setattr(__import__('clip_completion'),'media_duration',lambda source:600.)
     for i in (2,3):s['topic_result']['segments'][i].update(start=230,end=30)
     s['copy_drafts']=[];s['acceptance_demo']=True;p['write'](s)
     for lane,index in [('short',0),('highlight',0),('highlight',1)]:
