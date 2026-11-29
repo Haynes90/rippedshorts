@@ -80,3 +80,120 @@ def test_capture_size_limit_returns_error_instead_of_missing_fragments(database,
     path,_=database;monkeypatch.setattr(capture,'export',lambda *a:{'phase':'complete','data':'x'*2500000})
     stream=io.StringIO();assert capture.main(['approved-sha','request','source','service'],data_root=path.parent,stream=stream)==1
     assert decode(stream)['category']=='EXPORT_TOO_LARGE'
+
+def expand(value,pool):
+    if isinstance(value,dict):
+        if set(value)=={'$evidence_ref'}:return expand(pool[value['$evidence_ref']],pool)
+        return {k:expand(v,pool) for k,v in value.items() if k!='evidence_pool'}
+    if isinstance(value,list):return [expand(v,pool) for v in value]
+    return value
+
+
+def test_scoped_oversized_selector_and_complete_construction_evidence(database):
+    path,state=database
+    common='Exact retained setup and payoff. '*100
+    with closing(sqlite3.connect(path)) as db:
+        # More than the supported transport budget, almost entirely unrelated candidates.
+        selector={'segments':[{'candidate_id':'unrelated-'+str(i),'transcript':str(i)+'z'*200000} for i in range(20)],
+                  'execution_evidence':{'elapsed_seconds':861.499}}
+        selector['segments'] += state['result']['segments'][13:20]
+        db.execute('INSERT INTO source_analyses VALUES(?,?,?,?)',('sentence-discovery-v3:exact','COMPLETE',json.dumps(selector),None))
+        for n in range(14,21):
+            asset='request:short:'+str(n);assessment='boundary-assessment:exact-'+str(n)
+            candidate={**state['result']['segments'][n-1],'transcript':common,
+                'selection_provenance':{'discovery_id':'sentence-discovery-v3:exact'}}
+            rows=[('candidate-construction:v1:'+asset+':intent','candidate_construction_intent',{'candidate':candidate}),
+                ('candidate-construction:v1:'+asset+':0','candidate_construction_step',{'before':candidate,'after':{**candidate,'start':n,'end':n+10}}),
+                ('candidate-construction:v1:'+asset+':result','candidate_construction_result',{'status':'HELD','diagnostics':{'assessment_id':assessment}}),
+                (assessment,'boundary_assessment',{'binding':{'asset_id':asset},'reasons':['CONTEXT_REQUIRES_EXPLICIT_EDIT'],
+                    'context_references':[{'segment_index':n,'word_index':2}],'intended_transcript':common}),
+                (assessment+':semantic-response','boundary_semantic_response',{'binding':{'asset_id':asset},
+                    'response':{'setup_units':[0],'payoff_units':[3],'complete_thought':False,'reason':common}})]
+            for key,kind,payload in rows:db.execute('INSERT INTO intelligence_records VALUES(?,?,?,?)',(key,kind,json.dumps(payload),'retained'))
+        # Prefix collisions and another request must never enter the scope.
+        for asset in ['request:short:140','other-request:short:14']:
+            db.execute('INSERT INTO intelligence_records VALUES(?,?,?,?)',('candidate-construction:v1:'+asset+':intent','candidate_construction_intent',json.dumps({'candidate':{'candidate_id':'unrelated'}}),'retained'))
+        db.commit()
+    before=path.read_bytes();payload=capture.export(path,'request','source');restored=expand(payload,payload['evidence_pool'])
+    assert payload['requested_candidates']==list(range(14,21))
+    assert len(restored['candidates'])==7
+    assert len(restored['analyses'][0]['result']['segments'])==7
+    assert 'unrelated' not in json.dumps(restored)
+    assert len([r for r in restored['records'] if r['kind']=='candidate_construction_step'])==7
+    assessment=next(r['payload'] for r in restored['records'] if r['record_id']=='boundary-assessment:exact-14')
+    assert assessment['reasons']==['CONTEXT_REQUIRES_EXPLICIT_EDIT']
+    assert assessment['context_references']==[{'segment_index':14,'word_index':2}]
+    assert assessment['intended_transcript']==common
+    semantic=next(r['payload']['response'] for r in restored['records'] if r['record_id']=='boundary-assessment:exact-14:semantic-response')
+    assert semantic['reason']==common and semantic['setup_units']==[0]
+    size=capture.receipt_size(payload)
+    print('Representative scoped receipt:',json.dumps(size),'original selector bytes:',len(json.dumps(selector).encode()))
+    assert size['encoded_characters']<size['max_encoded_characters']
+    assert size['payload_bytes']<50000
+    assert path.read_bytes()==before
+    stream=io.StringIO();capture.emit(payload,stream)
+    # The same existing fragment/checksum decoder still works.
+    assert decode(io.StringIO('VCX_DIAGNOSTICS_MARKER {}\n'+stream.getvalue()))==payload
+
+
+def test_missing_candidates_and_records_explicit_not_reconstructed(database):
+    path,state=database
+    state['result']['segments']=state['result']['segments'][:14]
+    with closing(sqlite3.connect(path)) as db:
+        db.execute('UPDATE telegram_requests SET state_json=?',(json.dumps(state),));db.commit()
+    result=capture.export(path,'request','source')
+    assert len(result['evidence_availability'])==7
+    missing=result['evidence_availability'][-1]
+    assert missing['candidate_number']==20 and not missing['candidate_present']
+    assert 'boundary_semantic_response' in missing['missing_record_types']
+    assert all(c['candidate_number']!=20 for c in result['candidates'])
+
+
+def test_candidate_receipt_preserves_limit_and_reports_oversize(database,monkeypatch):
+    path,_=database
+    assert capture.main(['approved-sha','request','source','service','14'],data_root=path.parent,stream=io.StringIO())==0
+    single=capture.export(path,'request','source',14)
+    assert single['requested_candidates']==[14] and len(single['candidates'])==1
+    assert all(r['candidate_number']==14 for r in single['evidence_availability'])
+    assert capture.MAX_PARTS==350 and capture.CHUNK_CHARACTERS==7000
+    monkeypatch.setattr(capture,'export',lambda *a:{'phase':'complete','data':'x'*2500000})
+    stream=io.StringIO()
+    assert capture.main(['approved-sha','request','source','service','14'],data_root=path.parent,stream=stream)==1
+    result=decode(stream)
+    assert result['category']=='EXPORT_TOO_LARGE' and result['candidate_scope']==14
+    assert result['size']['encoded_characters']>result['size']['max_encoded_characters']
+    assert len([s for s in stream.getvalue().splitlines() if s.startswith('VCX_DIAGNOSTICS_PART ')])==1
+
+
+def test_repeated_payloads_losslessly_shared():
+    reason={'reason':'Meaningful evidence. '*1000,'references':[{'segment_index':10,'word_index':2}]}
+    original={'phase':'complete','records':[reason,reason],'candidate':{'transcript':'retained speech '*500},
+              'step':{'before':{'transcript':'retained speech '*500},'after':{'transcript':'retained speech '*500}}}
+    packed=capture.compact(original)
+    assert expand(packed,packed['evidence_pool'])=={**original,'projection_version':2}
+    assert len(capture.row_body(packed))<len(capture.row_body(original))
+
+
+def test_explicit_assessment_links_without_bindings_and_partial_selector_failure(database):
+    path,state=database
+    with closing(sqlite3.connect(path)) as db:
+        records=[('candidate-construction:v1:request:short:14:result','candidate_construction_result',
+                  {'status':'HELD','diagnostics':{'assessment_id':'boundary-assessment:unbound'}}),
+                 ('boundary-assessment:unbound','boundary_assessment',{'reasons':['ACTUAL_RETAINED_REASON']}),
+                 ('boundary-assessment:unbound:semantic-response','boundary_semantic_response',{'response':{'complete_thought':False}})]
+        for key,kind,payload in records:db.execute('INSERT INTO intelligence_records VALUES(?,?,?,?)',(key,kind,json.dumps(payload),'retained'))
+        db.execute('INSERT INTO source_analyses VALUES(?,?,?,?)',('boundary-assessment:unbound','FAILED',None,'Retained technical failure'))
+        db.commit()
+    result=capture.export(path,'request','source',14)
+    available=result['evidence_availability'][0]
+    assert 'boundary_assessment' not in available['missing_record_types']
+    assert 'boundary_semantic_response' not in available['missing_record_types']
+    assert result['analyses'][0]['status']=='FAILED'
+    assert result['analyses'][0]['error']=='Retained technical failure'
+
+
+@pytest.mark.parametrize('number',['13','21','bad'])
+def test_invalid_candidate_scope_cannot_expand_capture(database,number):
+    path,_=database;stream=io.StringIO()
+    assert capture.main(['approved-sha','request','source','service',number],data_root=path.parent,stream=stream)==1
+    assert decode(stream)['stage']=='identity'
