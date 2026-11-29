@@ -4,6 +4,7 @@ No selection, boundary-edit approval, retry, upload or scheduling operations her
 Unresolved evidence produces an immutable assessment/hold, never repaired references.
 """
 from copy import deepcopy
+from decimal import Decimal, ROUND_HALF_EVEN, ROUND_FLOOR
 import hashlib
 import math
 import os
@@ -78,9 +79,10 @@ def construct_preview_candidate(request_id,lane,index,source):
         ('title','subject_description','reason','why_it_will_work','hook','summary','payoff','score','score_total')}
     original_editorial.update(bounds=[candidate['start'],candidate['end']],
         transcript=' '.join(units[i]['word'] for i in original_units))
-    seen=set(); assessment=None
+    seen=set(); assessment=None; sample_rate=None
 
     def resolve(bounds, intended_units=None):
+        nonlocal sample_rate
         start,end=map(float,bounds)
         if not math.isfinite(start+end) or not 0<=start<end<=duration:
             raise BoundaryReviewRequired('DRAFT_REFERENCE_INVALID')
@@ -95,15 +97,30 @@ def construct_preview_candidate(request_id,lane,index,source):
         start,end=min(start,first),max(end,last)
         for edge,anchor in [('start',start),('end',end)]:
             measured=acoustic_edge(source,anchor,edge,duration)
+            sample_rate=measured.get('source_sample_rate') or sample_rate
             choices=[]
             for left,right in measured['quiet_intervals']:
                 # Resolve a measured acoustic margin around the intended speech.
                 # Adjacent ASR segments often share a timestamp; that is not
                 # evidence that the real silence between them has zero length.
-                low=max(left+.02,0. if edge=='start' else last)
-                high=min(right-.02,first if edge=='start' else duration)
+                low=max(Decimal(str(left))+ACOUSTIC_UNCERTAINTY,
+                        Decimal(str(0. if edge=='start' else last)))
+                high=min(Decimal(str(right))-ACOUSTIC_UNCERTAINTY,
+                         Decimal(str(first if edge=='start' else duration)))
+                if edge=='end':
+                    # Select inside the existing format contract as well as
+                    # measured quiet; a wide silence must not create an
+                    # otherwise avoidable duration hold.
+                    if aspect=='9:16':high=min(high,Decimal(str(start))+90)
+                    else:low=max(low,Decimal(str(start))+180)
                 if low<=high:
-                    choices.append(min(max(anchor,low),high))
+                    # An already safe interior anchor stays unchanged. When an
+                    # edge must move, use the measured feasible interval's
+                    # midpoint, not exactly the validator's uncertainty limit.
+                    at=Decimal(str(anchor))
+                    quiet_low=Decimal(str(left))+ACOUSTIC_UNCERTAINTY
+                    quiet_high=Decimal(str(right))-ACOUSTIC_UNCERTAINTY
+                    choices.append(float(at if low<=at<=high and quiet_low<at<quiet_high else (low+high)/2))
             if choices:
                 cut=min(choices,key=lambda t:abs(t-anchor))
                 if edge=='start': start=cut
@@ -116,6 +133,7 @@ def construct_preview_candidate(request_id,lane,index,source):
             'construction_provenance':dict(version='sentence-first-v2',
                 source_segments=sorted({u['segment_index'] for u in included}),
                 timing_precision=sorted({u['timing_basis'] for u in included}),
+                construction_timing=dict(source_sample_rate=sample_rate,seek_time_base=FFMPEG_TIME_BASE),
                 original_proposal=[original_candidate['start'],original_candidate['end']],
                 editorial_origin=original_editorial,
                 editorial_validation_required=True,
@@ -127,7 +145,7 @@ def construct_preview_candidate(request_id,lane,index,source):
     try:
         for step in range(3):
             draft=resolve(bounds,intended_units)
-            signature=digest([draft['start'],draft['end'],draft['transcript']])
+            signature=construction_signature(draft,sample_rate)
             if signature in seen:
                 raise BoundaryReviewRequired('NO_EVIDENCE_SUPPORTED_PROGRESS')
             seen.add(signature)
@@ -226,19 +244,50 @@ def transcript_units(transcript, duration):
     return units
 
 
+# FFmpeg duration/seek arguments use AV_TIME_BASE (microseconds). Source audio
+# samples, when reported by the existing acoustic decode, are the source-media
+# authority for construction progress; never snap approved cuts to video frames.
+FFMPEG_TIME_BASE = 1_000_000
+ACOUSTIC_UNCERTAINTY = Decimal('0.02')
+
+
+def construction_signature(candidate, sample_rate=None):
+    """Internal progress identity only; frozen revisions/bounds are untouched.
+
+    Same decoded-sample positions and intended speech are not new evidence.
+    Missing sample metadata uses the strict FFmpeg seek time base, not an
+    invented frame rate or a relaxed acoustic tolerance.
+    """
+    rate=sample_rate or FFMPEG_TIME_BASE
+    ticks=[int((Decimal(str(candidate[k]))*rate).to_integral_value(rounding=ROUND_HALF_EVEN))
+           for k in ('start','end')]
+    return digest([rate,ticks,candidate.get('transcript'),
+        (candidate.get('construction_provenance') or {}).get('intended_unit_range')])
+
+
+def _quiet_spans(left, right, cut):
+    return (Decimal(str(left))+ACOUSTIC_UNCERTAINTY <= Decimal(str(cut)) <=
+            Decimal(str(right))-ACOUSTIC_UNCERTAINTY)
+
+
 def acoustic_edge(source, cut, edge, duration):
     """Measure nearby quiet and propose its nearest midpoint, never fixed padding.
 
     The bounded scan window is evidence context, not a crop/padding instruction.
     Quiet must span the actual chosen cut; a proposal never alters approved bounds.
     """
-    origin, ceiling = max(0., cut-1.5), min(duration, cut+1.5)
+    # Rebase from the exact seek value sent to FFmpeg, not an unrepresentable
+    # binary float that its microsecond time parser must round independently.
+    origin=float(f'{max(0.,cut-1.5):.6f}')
+    span=(Decimal(str(min(duration,cut+1.5)))-Decimal(str(origin))).quantize(
+        Decimal('0.000001'),rounding=ROUND_FLOOR)
+    ceiling=float(Decimal(str(origin))+span)
     result = speech._run([os.getenv("FFMPEG_BINARY", "ffmpeg"), "-hide_banner", "-nostats",
-        "-ss", str(origin), "-i", str(source), "-t", str(ceiling-origin), "-vn", "-af",
+        "-ss", f"{origin:.6f}", "-i", str(source), "-t", str(span), "-vn", "-af",
         "silencedetect=noise=-35dB:d=0.08", "-f", "null", "-"])
     opened, intervals = None, []
     for kind, value in re.findall(r"silence_(start|end): ([0-9.]+)", result.stderr):
-        value = origin + float(value)
+        value = float(Decimal(str(origin))+Decimal(value))
         if kind == "start":
             opened = value
         elif opened is not None:
@@ -247,12 +296,15 @@ def acoustic_edge(source, cut, edge, duration):
     if opened is not None:
         intervals.append([opened, ceiling])
     # 20ms is measurement uncertainty at the cut, not automatic silence padding.
-    clean = [r for r in intervals if r[1]-r[0] >= .08]
-    spanning = [r for r in clean if r[0]+.02 <= cut <= r[1]-.02]
+    clean = [r for r in intervals if Decimal(str(r[1]))-Decimal(str(r[0])) >= Decimal('0.08')]
+    spanning = [r for r in clean if _quiet_spans(r[0],r[1],cut)]
     options = [r for r in clean if (r[1] <= cut if edge == "start" else r[0] >= cut)]
     proposed = min(options, key=lambda r:abs(sum(r)/2-cut)) if options else None
+    rates=re.findall(r'Audio: [^\n]*?([0-9]+) Hz',result.stderr)
+    sample_rate=int(rates[-1]) if rates else None  # selected decoded output stream
     return dict(edge=edge, cut=cut, scan=[origin, ceiling], quiet_intervals=clean,
-                measured_clear=bool(spanning), resolution_uncertainty_seconds=.02,
+                source_sample_rate=sample_rate,seek_time_base=FFMPEG_TIME_BASE,
+                measured_clear=bool(spanning), resolution_uncertainty_seconds=float(ACOUSTIC_UNCERTAINTY),
                 suggested_cut=cut if spanning else sum(proposed)/2 if proposed else None,
                 automatic_adjustment=False)
 

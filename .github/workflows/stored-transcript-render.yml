@@ -12,6 +12,8 @@ on:
       - 'tests/test_retained_preview_upload.py'
       - 'tests/test_preview_vertical_slice.py'
       - 'tests/test_sentence_first_construction.py'
+      - 'tests/test_construction_timing.py'
+      - 'tests/fixtures/construction_timing_retained.json'
       - 'tests/test_preview_playback_contract.py'
       - 'tests/test_preview_ready_gallery.py'
       - 'tests/test_review_copy_save.py'

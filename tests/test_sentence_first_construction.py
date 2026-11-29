@@ -19,9 +19,11 @@ def test_early_ending_is_constructed_at_measured_transition_before_freezing(prev
         return dict(edge=side,cut=t,quiet_intervals=intervals,measured_clear=any(a+.02<=t<=b-.02 for a,b in intervals))
     monkeypatch.setattr(boundary,'acoustic_edge',edge)
     clip=recovery.generate_preview('request','short',0,p['source'])
-    assert clip['end']==pytest.approx(15.87)
+    # Choose an interior point of measured quiet rather than its exact 20ms edge.
+    assert clip['end']==pytest.approx(16.025)
+    assert 15.85+.02<clip['end']<16.2-.02
     assert clip['boundary_specification_id']
-    assert p['calls']==[('9:16',10.,15.87)]
+    assert p['calls']==[('9:16',10.,16.025)]
     assert not p['read']()['candidate_reviews']
     assert recovery.generate_preview('request','short',0,p['source'])==clip
     assert len(p['calls'])==1 and p['files'].create.call_count==1
