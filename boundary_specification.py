@@ -107,6 +107,12 @@ def construct_preview_candidate(request_id,lane,index,source):
                         Decimal(str(0. if edge=='start' else last)))
                 high=min(Decimal(str(right))-ACOUSTIC_UNCERTAINTY,
                          Decimal(str(first if edge=='start' else duration)))
+                if edge=='end':
+                    # Select inside the existing format contract as well as
+                    # measured quiet; a wide silence must not create an
+                    # otherwise avoidable duration hold.
+                    if aspect=='9:16':high=min(high,Decimal(str(start))+90)
+                    else:low=max(low,Decimal(str(start))+180)
                 if low<=high:
                     # An already safe interior anchor stays unchanged. When an
                     # edge must move, use the measured feasible interval's

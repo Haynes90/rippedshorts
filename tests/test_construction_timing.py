@@ -177,3 +177,20 @@ def test_repeated_and_nonconvergent_meaningful_drafts_still_stop(passage,monkeyp
     with pytest.raises(boundary.BoundaryReviewRequired,match='CONSTRUCTION_UNRESOLVED'):
         boundary.construct_preview_candidate('request','short',0,p['source'])
     assert spy.call_count==3 and p['read']()==before
+
+
+@pytest.mark.parametrize('lane,length,quiet',[('short',89.8,[99.8,101.0]),('highlight',180.1,[189.7,190.1])])
+def test_interior_quiet_selection_preserves_existing_format_duration_contract(passage,monkeypatch,lane,length,quiet):
+    p=passage;start=10.;end=start+length;last=end if lane=='short' else start+179.8
+    draft_fixture(p,monkeypatch,lane=lane,start=start,end=end,speech_end=last)
+    def edge(source,t,side,duration):
+        intervals=[[9.8,10.2]] if side=='start' else [quiet]
+        return dict(quiet_intervals=intervals,source_sample_rate=48000,
+            measured_clear=any(a+.02<=t<=b-.02 for a,b in intervals))
+    monkeypatch.setattr(boundary,'acoustic_edge',edge)
+    # Force construction to move the end, rather than retain an already safe anchor.
+    if lane=='highlight':
+        s=p['read']();s['topic_result']['segments'][0]['end']=190.19;p['write'](s)
+    clip=boundary.construct_preview_candidate('request',lane,0,p['source'])
+    assert clip['end']>=last
+    assert clip['duration']<=90 if lane=='short' else clip['duration']>=180
