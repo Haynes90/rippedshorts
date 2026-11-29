@@ -281,7 +281,9 @@ def real_source(tmp_path,monkeypatch):
 
 def test_actual_source_acoustics_and_export_audio_match_without_asr(real_source):
     source,ffmpeg,tmp=real_source;out=tmp/"verified.mp4"
-    assert boundary.acoustic_edge(source,.9,"start",6.)["measured_clear"]
+    measured=boundary.acoustic_edge(source,.9,"start",6.)
+    assert measured["measured_clear"]
+    assert measured["source_sample_rate"]==16000 and measured["seek_time_base"]==1_000_000
     assert boundary.acoustic_edge(source,4.1,"end",6.)["measured_clear"]
     assert not boundary.acoustic_edge(source,2.,"start",6.)["measured_clear"]
     subprocess.run([ffmpeg,"-v","error","-y","-ss","0.9","-i",str(source),"-t","3.2","-c:v","libx264","-c:a","aac","-b:a","192k",str(out)],check=True)

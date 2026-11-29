@@ -1,0 +1,1218 @@
+{
+  "receipt_sha256": "45d8e06a90eeafc5b81bd47a498d8bada39339742e9ae92319aa26acbd1bfb1e",
+  "description": "Read-only diagnostic projection; original timing, reasons and references retained. No media, owner copy, credentials or decisions. Missing raw failures are not reconstructed.",
+  "candidates": [
+    {
+      "number": 14,
+      "hold": {
+        "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+        "stage": "pre_render_boundaries",
+        "version": "pre-render-boundaries-v1"
+      },
+      "steps": [
+        {
+          "bounds": [
+            1175.1199951171875,
+            1245.4157146103516
+          ],
+          "units": [
+            3381,
+            3636
+          ]
+        }
+      ],
+      "assessments": [
+        {
+          "reasons": [
+            "ACOUSTIC_EDGE_UNRESOLVED"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.05571400000007998,
+              "cut": 1245.4157146103516,
+              "edge": "end",
+              "measured_clear": false,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1245.3957376103517,
+                  1245.6324716103516
+                ],
+                [
+                  1246.7995466103516,
+                  1246.9157146103516
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1243.9157146103516,
+                1246.9157146103516
+              ],
+              "suggested_cut": 1246.8576306103516,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.0,
+              "cut": 1175.1199951171875,
+              "edge": "start",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1173.6199951171875,
+                  1174.0192011171875
+                ],
+                [
+                  1174.0619001171874,
+                  1174.2488611171875
+                ],
+                [
+                  1174.7187251171874,
+                  1174.8551201171874
+                ],
+                [
+                  1174.9009021171876,
+                  1175.1542131171875
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1173.6199951171875,
+                1176.6199951171875
+              ],
+              "suggested_cut": 1175.1199951171875,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            3381,
+            3636
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "This passage preserves the speaker's vivid anecdote and practical warning. Hook (opening with a surprising image of a 10-foot banana in the corner) is attention-getting and is fulfilled by the story. The clip includes the full setup (friend notice, phone comment, inspection) and the payoff (discovering spider mites, how they were introduced, the banana lost, and the humorous/unfortunate social payoff). Using the supplied rubric: hook (22/30) \u2014 engaging personal detail but not an immediate rhetorical question; completeness (25/25) \u2014 full narrative arc present; impact (18/20) \u2014 emotionally and practically resonant; shareability (12/15) \u2014 memorable anecdote with a lesson; variety (8/10) \u2014 humor + warning. Overall the excerpt matches the editorial playbook requirements for a standalone short-form clip.",
+            "score": 85
+          },
+          "context_reference_count": 322,
+          "context_edge_references": [
+            {
+              "segment_index": 401,
+              "word_index": 0
+            },
+            {
+              "segment_index": 440,
+              "word_index": 13
+            }
+          ]
+        }
+      ],
+      "raw_semantic_response_available": false
+    },
+    {
+      "number": 15,
+      "hold": {
+        "category": "SEMANTIC_EVIDENCE_REFERENCE_INVALID",
+        "field": "payoff_units",
+        "stage": "pre_render_boundaries",
+        "version": "pre-render-boundaries-v1"
+      },
+      "steps": [
+        {
+          "bounds": [
+            2616.88,
+            2643.5
+          ],
+          "units": [
+            7823,
+            7904
+          ]
+        }
+      ],
+      "assessments": [],
+      "raw_semantic_response_available": false
+    },
+    {
+      "number": 16,
+      "hold": {
+        "category": "CONSTRUCTION_UNRESOLVED",
+        "reasons": [
+          "CONTEXT_REQUIRES_EXPLICIT_EDIT"
+        ],
+        "stage": "pre_render_boundaries",
+        "version": "pre-render-boundaries-v1"
+      },
+      "steps": [
+        {
+          "bounds": [
+            1252.2669149318847,
+            1280.8000030517578
+          ],
+          "units": [
+            3656,
+            3755
+          ]
+        },
+        {
+          "bounds": [
+            1252.2200012207031,
+            1280.8000030517578
+          ],
+          "units": [
+            3655,
+            3755
+          ]
+        },
+        {
+          "bounds": [
+            1250.277640931885,
+            1280.8000030517578
+          ],
+          "units": [
+            3652,
+            3755
+          ]
+        }
+      ],
+      "assessments": [
+        {
+          "reasons": [
+            "CONTEXT_REQUIRES_EXPLICIT_EDIT",
+            "TIMED_SPEECH_EXTENDS_OUTSIDE_CUT"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.0,
+              "cut": 1280.8000030517578,
+              "edge": "end",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1279.9785740517577,
+                  1280.0778260517577
+                ],
+                [
+                  1280.5137440517578,
+                  1281.1885290517578
+                ],
+                [
+                  1281.3667150517579,
+                  1281.949686051758
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1279.3000030517578,
+                1282.3000030517578
+              ],
+              "suggested_cut": 1280.8000030517578,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": -0.04691371118155985,
+              "cut": 1252.2669149318847,
+              "edge": "start",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": true,
+              "quiet_intervals": [
+                [
+                  1250.7824251318848,
+                  1250.9233099318847
+                ],
+                [
+                  1251.9044889318848,
+                  1252.2869379318847
+                ],
+                [
+                  1252.8628109318847,
+                  1253.2327649318847
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1250.7669149318847,
+                1253.7669149318847
+              ],
+              "suggested_cut": 1252.2669149318847,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            3655,
+            3755
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "This unit range preserves the speaker's core claim and useful payoff: hook ('that's why the plants...we need to be able to hear them') is present and fulfilled by a concrete troubleshooting checklist and a directive conclusion ('And then figure it out'). Hook strength is high for a general audience interested in plant care; the clip contains clear setup, concrete examples/questions, and a satisfying finish. Scores (by playbook): hook 25/30, completeness 23/25, impact 17/20, shareability 13/15, variety 9/10 => total 87/100.",
+            "score": 87
+          },
+          "context_reference_count": 178,
+          "context_edge_references": [
+            {
+              "segment_index": 435,
+              "word_index": 0
+            },
+            {
+              "segment_index": 459,
+              "word_index": 2
+            }
+          ]
+        },
+        {
+          "reasons": [
+            "CONTEXT_REQUIRES_EXPLICIT_EDIT",
+            "TIMED_SPEECH_EXTENDS_OUTSIDE_CUT"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.0,
+              "cut": 1280.8000030517578,
+              "edge": "end",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1279.9785740517577,
+                  1280.0778260517577
+                ],
+                [
+                  1280.5137440517578,
+                  1281.1885290517578
+                ],
+                [
+                  1281.3667150517579,
+                  1281.949686051758
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1279.3000030517578,
+                1282.3000030517578
+              ],
+              "suggested_cut": 1280.8000030517578,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": -1.6000022888183594,
+              "cut": 1252.2200012207031,
+              "edge": "start",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1250.782404820703,
+                  1250.923289220703
+                ],
+                [
+                  1251.9044682207032,
+                  1252.2869172207031
+                ],
+                [
+                  1252.8627902207031,
+                  1253.2327452207032
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1250.7200012207031,
+                1253.7200012207031
+              ],
+              "suggested_cut": 1252.2200012207031,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            3652,
+            3755
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "The passage (words 31\u2013134) preserves the speaker's compact troubleshooting mindset: it gives the explanatory setup ('the plants... we need to be able to hear them'), then enumerates concrete diagnostic questions (water, light, pests, fungus, water quality) and closes with an actionable payoff ('And then figure it out'). Hook strength is slightly reduced by the discourse marker 'That being said' at the very start, but the immediate claim that plants 'speak' is attention-getting. The clip is complete, truthful to the speaker, and delivers a usable checklist and directive\u2014high completeness and practical impact.",
+            "score": 77
+          },
+          "context_reference_count": 178,
+          "context_edge_references": [
+            {
+              "segment_index": 435,
+              "word_index": 0
+            },
+            {
+              "segment_index": 459,
+              "word_index": 2
+            }
+          ]
+        },
+        {
+          "reasons": [
+            "CONTEXT_REQUIRES_EXPLICIT_EDIT"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.0,
+              "cut": 1280.8000030517578,
+              "edge": "end",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1279.9785740517577,
+                  1280.0778260517577
+                ],
+                [
+                  1280.5137440517578,
+                  1281.1885290517578
+                ],
+                [
+                  1281.3667150517579,
+                  1281.949686051758
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1279.3000030517578,
+                1282.3000030517578
+              ],
+              "suggested_cut": 1280.8000030517578,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 2.7823604414061265,
+              "cut": 1250.277640931885,
+              "edge": "start",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1249.3215639318848,
+                  1249.7122439318848
+                ],
+                [
+                  1250.009522931885,
+                  1250.2976409318849
+                ],
+                [
+                  1250.782402931885,
+                  1250.9232869318848
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1248.777640931885,
+                1251.777640931885
+              ],
+              "suggested_cut": 1250.277640931885,
+              "timed_capture_supported": true,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            3657,
+            3755
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "The selected range (words 36\u2013134) preserves the intended compact troubleshooting passage: it opens with the memorable hook ('The plants they speak...'), includes the concrete, enumerated diagnostic questions (water, light, pests, fungus, water quality), and ends with the clear payoff/command ('And then figure it out'). The clip is concise for 9:16 (\u224827s) and meets the playbook requirement to include necessary setup and the conclusion without adding unrelated material.",
+            "score": 85
+          },
+          "context_reference_count": 178,
+          "context_edge_references": [
+            {
+              "segment_index": 435,
+              "word_index": 0
+            },
+            {
+              "segment_index": 459,
+              "word_index": 2
+            }
+          ]
+        }
+      ],
+      "raw_semantic_response_available": false
+    },
+    {
+      "number": 17,
+      "hold": {
+        "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+        "stage": "pre_render_boundaries",
+        "version": "pre-render-boundaries-v1"
+      },
+      "steps": [
+        {
+          "bounds": [
+            884.0799865722656,
+            949.3284130000001
+          ],
+          "units": [
+            2579,
+            2759
+          ]
+        },
+        {
+          "bounds": [
+            879.6088914414063,
+            949.3284044550782
+          ],
+          "units": [
+            2572,
+            2759
+          ]
+        }
+      ],
+      "assessments": [
+        {
+          "reasons": [
+            "CONTEXT_REQUIRES_EXPLICIT_EDIT",
+            "TIMED_SPEECH_EXTENDS_OUTSIDE_CUT",
+            "ACOUSTIC_EDGE_UNRESOLVED"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.3684215449219437,
+              "cut": 949.3284130000001,
+              "edge": "end",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": true,
+              "quiet_intervals": [
+                [
+                  947.943787,
+                  948.3768940000001
+                ],
+                [
+                  949.30839,
+                  949.5207710000001
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                947.8284130000001,
+                950.8284130000001
+              ],
+              "suggested_cut": 949.3284130000001,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": -3.139984130859375,
+              "cut": 884.0799865722656,
+              "edge": "start",
+              "measured_clear": false,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                882.5799865722656,
+                885.5799865722656
+              ],
+              "suggested_cut": null,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            2572,
+            2759
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "The passage from word 17 ('As') through word 204 ('nature') preserves the original foraging anecdote: it opens with a strong, attention-getting setup (speeding down Knightdale and noticing something), carries the vivid descriptive payoff (phallus/stinkhorn/penis mushrooms waving at him), and ends with the jokey, self-aware resolution (harvested them, allegedly, because you shouldn't pull things from nature). Hook strength, completeness, and shareable surprise are intact; tone and humor are preserved. Duration (\u224867s) fits the 9:16 90-second constraint.",
+            "score": 85
+          },
+          "context_reference_count": 236,
+          "context_edge_references": [
+            {
+              "segment_index": 273,
+              "word_index": 0
+            },
+            {
+              "segment_index": 314,
+              "word_index": 4
+            }
+          ]
+        },
+        {
+          "reasons": [
+            "ACOUSTIC_EDGE_UNRESOLVED"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.3684130000000323,
+              "cut": 949.3284044550782,
+              "edge": "end",
+              "measured_clear": false,
+              "neighboring_timing_crosses_cut": true,
+              "quiet_intervals": [
+                [
+                  947.9438244550781,
+                  948.3769304550782
+                ],
+                [
+                  949.3084274550781,
+                  949.5208084550782
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                947.8284044550782,
+                950.8284044550782
+              ],
+              "suggested_cut": null,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 1.3311109999999644,
+              "cut": 879.6088914414063,
+              "edge": "start",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": true,
+              "quiet_intervals": [
+                [
+                  879.5447644414063,
+                  879.6288914414063
+                ],
+                [
+                  880.9316804414063,
+                  881.0564874414063
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                878.1088914414063,
+                881.1088914414063
+              ],
+              "suggested_cut": 879.6088914414063,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            2572,
+            2759
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "This passage opens with an immediate, curiosity-driving hook ('As I'm speeding down Knightdale...'), contains necessary setup (spotting something, turning around, pulling over), develops vivid, quotable imagery (phallus/Stinkhorn/penis mushrooms waving 'hey Derek look at me'), and ends with a clear payoff and humorous aside ('allegedly because you shouldn't pull things from nature'). Hook strength, completeness, and shareability are high; the clip preserves the speaker's intent and delivers a satisfying, self-contained anecdote.",
+            "score": 88
+          },
+          "context_reference_count": 241,
+          "context_edge_references": [
+            {
+              "segment_index": 272,
+              "word_index": 0
+            },
+            {
+              "segment_index": 314,
+              "word_index": 4
+            }
+          ]
+        }
+      ],
+      "raw_semantic_response_available": false
+    },
+    {
+      "number": 18,
+      "hold": {
+        "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+        "stage": "pre_render_boundaries",
+        "version": "pre-render-boundaries-v1"
+      },
+      "steps": [
+        {
+          "bounds": [
+            1800.0,
+            1827.3999996185303
+          ],
+          "units": [
+            5423,
+            5523
+          ]
+        },
+        {
+          "bounds": [
+            1800.0,
+            1842.9847831689453
+          ],
+          "units": [
+            5423,
+            5576
+          ]
+        }
+      ],
+      "assessments": [
+        {
+          "reasons": [
+            "CONTEXT_REQUIRES_EXPLICIT_EDIT",
+            "TIMED_SPEECH_EXTENDS_OUTSIDE_CUT",
+            "ACOUSTIC_EDGE_UNRESOLVED"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": -15.519998550415039,
+              "cut": 1827.3999996185303,
+              "edge": "end",
+              "measured_clear": false,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1826.0776416185304,
+                  1826.2231286185304
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1825.8999996185303,
+                1828.8999996185303
+              ],
+              "suggested_cut": null,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.0,
+              "cut": 1800.0,
+              "edge": "start",
+              "measured_clear": false,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1800.541202,
+                  1800.631905
+                ],
+                [
+                  1800.697937,
+                  1801.1461
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1798.5,
+                1801.5
+              ],
+              "suggested_cut": null,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            5423,
+            5576
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "This passage (words 34\u2013187) preserves the original anecdote and rationale: the unsolicited rebrand suggestion, the concerns raised (insensitivity / 'crazy' connotation), the speaker's reflection, and the adoption of the new brand name with a concise justification. Using the playbook rubric: hook (24/30) \u2014 personal anecdote opens curiosity though not an explosive one; completeness (23/25) \u2014 contains necessary setup and satisfying payoff; impact (18/20) \u2014 emotionally resonant and humanizing; shareability (13/15) \u2014 concise lesson/story with a clear brand moment; variety (8/10) \u2014 personal origin story with cultural specificity. Total = 86. The selection is conservative (minimal extension) and keeps the speaker's intent intact.",
+            "score": 86
+          },
+          "context_reference_count": 188,
+          "context_edge_references": [
+            {
+              "segment_index": 619,
+              "word_index": 0
+            },
+            {
+              "segment_index": 635,
+              "word_index": 3
+            }
+          ]
+        },
+        {
+          "reasons": [
+            "ACOUSTIC_EDGE_UNRESOLVED"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.06478500000002896,
+              "cut": 1842.9847831689453,
+              "edge": "end",
+              "measured_clear": false,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1842.7449421689453,
+                  1842.8436721689454
+                ],
+                [
+                  1842.9648061689454,
+                  1843.1825381689453
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1841.4847831689453,
+                1844.4847831689453
+              ],
+              "suggested_cut": null,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.0,
+              "cut": 1800.0,
+              "edge": "start",
+              "measured_clear": false,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  1800.541202,
+                  1800.631905
+                ],
+                [
+                  1800.697937,
+                  1801.1461
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                1798.5,
+                1801.5
+              ],
+              "suggested_cut": null,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            5423,
+            5576
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "This passage preserves the speaker's story arc: a listener recommends rebranding from 'crazy botanist' to 'chocolate botanist' for sensitivity reasons, the speaker reflects and ultimately adopts the new name, and presents the payoff\u2014embracing and showcasing Blackness. The hook (unexpected rebrand suggestion) is present and resolved; the anecdote and conclusion remain intact, making the clip suitable for a 9:16 short.",
+            "score": 84
+          },
+          "context_reference_count": 236,
+          "context_edge_references": [
+            {
+              "segment_index": 619,
+              "word_index": 0
+            },
+            {
+              "segment_index": 639,
+              "word_index": 11
+            }
+          ]
+        }
+      ],
+      "raw_semantic_response_available": false
+    },
+    {
+      "number": 19,
+      "hold": {
+        "category": "NO_EVIDENCE_SUPPORTED_PROGRESS",
+        "stage": "pre_render_boundaries",
+        "version": "pre-render-boundaries-v1"
+      },
+      "steps": [
+        {
+          "bounds": [
+            2991.8400268554688,
+            3004.397302114441
+          ],
+          "units": [
+            8996,
+            9034
+          ]
+        },
+        {
+          "bounds": [
+            2992.02001953125,
+            3004.397302114441
+          ],
+          "units": [
+            8997,
+            9035
+          ]
+        }
+      ],
+      "assessments": [
+        {
+          "reasons": [
+            "CONTEXT_REQUIRES_EXPLICIT_EDIT"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.01730200000019977,
+              "cut": 3004.397302114441,
+              "edge": "end",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  3003.751134114441,
+                  3003.9773701144413
+                ],
+                [
+                  3004.090567114441,
+                  3004.326576114441
+                ],
+                [
+                  3004.377279114441,
+                  3004.830454114441
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                3002.897302114441,
+                3005.897302114441
+              ],
+              "suggested_cut": 3004.397302114441,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.17999267578125,
+              "cut": 2991.8400268554688,
+              "edge": "start",
+              "measured_clear": false,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  2993.1321128554687,
+                  2993.3400268554688
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                2990.3400268554688,
+                2993.3400268554688
+              ],
+              "suggested_cut": null,
+              "timed_capture_supported": true,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            8997,
+            9035
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "Units 39\u201377 present a single, self-contained directive: after stating purpose ('We have to come to a true statement' etc.), the speaker gives the actionable payoff ('We have to give it the audience it deserves'). The passage is concise (\u224812s), fits 9:16 short-form limits, preserves the speaker's intent, and offers a clear, shareable instruction for communicators.",
+            "score": 83
+          },
+          "context_reference_count": 106,
+          "context_edge_references": [
+            {
+              "segment_index": 975,
+              "word_index": 0
+            },
+            {
+              "segment_index": 988,
+              "word_index": 5
+            }
+          ]
+        },
+        {
+          "reasons": [
+            "ACOUSTIC_EDGE_UNRESOLVED"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.01730200000019977,
+              "cut": 3004.397302114441,
+              "edge": "end",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  3003.751134114441,
+                  3003.9773701144413
+                ],
+                [
+                  3004.090567114441,
+                  3004.326576114441
+                ],
+                [
+                  3004.377279114441,
+                  3004.830454114441
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                3002.897302114441,
+                3005.897302114441
+              ],
+              "suggested_cut": 3004.397302114441,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.0,
+              "cut": 2992.02001953125,
+              "edge": "start",
+              "measured_clear": false,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  2993.13215153125,
+                  2993.41620953125
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                2990.52001953125,
+                2993.52001953125
+              ],
+              "suggested_cut": null,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            8997,
+            9035
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "This unit range preserves Derek Haynes' concise tactical call: it starts at a clear directive, includes the repeated imperative framing ('We have to...'), and ends on a concrete payoff (awareness, validity, audience). Hook is solid though not sensational (20/30); completeness is full (25/25); impact is high (18/20) because it's actionable; shareability is strong (12/15) for communicators; variety is acceptable (8/10). Total = 83/100.",
+            "score": 83
+          },
+          "context_reference_count": 97,
+          "context_edge_references": [
+            {
+              "segment_index": 976,
+              "word_index": 0
+            },
+            {
+              "segment_index": 988,
+              "word_index": 5
+            }
+          ]
+        }
+      ],
+      "raw_semantic_response_available": false
+    },
+    {
+      "number": 20,
+      "hold": {
+        "category": "EDITORIAL_EVIDENCE_MISSING",
+        "stage": "pre_render_boundaries",
+        "version": "pre-render-boundaries-v1"
+      },
+      "steps": [
+        {
+          "bounds": [
+            3209.3399963378906,
+            3237.62
+          ],
+          "units": [
+            9617,
+            9702
+          ]
+        },
+        {
+          "bounds": [
+            3209.3399963378906,
+            3237.6199951171875
+          ],
+          "units": [
+            9617,
+            9702
+          ]
+        }
+      ],
+      "assessments": [
+        {
+          "reasons": [
+            "ACOUSTIC_EDGE_UNRESOLVED"
+          ],
+          "acoustic": {
+            "end": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 4.882812390860636e-06,
+              "cut": 3237.62,
+              "edge": "end",
+              "measured_clear": false,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                3236.12,
+                3239.12
+              ],
+              "suggested_cut": null,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            },
+            "start": {
+              "automatic_adjustment": false,
+              "captured_margin_seconds": 0.0,
+              "cut": 3209.3399963378906,
+              "edge": "start",
+              "measured_clear": true,
+              "neighboring_timing_crosses_cut": false,
+              "quiet_intervals": [
+                [
+                  3207.9573203378905,
+                  3208.2065273378907
+                ],
+                [
+                  3208.2070033378905,
+                  3208.389225337891
+                ],
+                [
+                  3209.0181593378907,
+                  3209.4961643378906
+                ]
+              ],
+              "resolution_uncertainty_seconds": 0.02,
+              "scan": [
+                3207.8399963378906,
+                3210.8399963378906
+              ],
+              "suggested_cut": 3209.3399963378906,
+              "timed_capture_supported": false,
+              "timing_allowance_seconds": 0.1
+            }
+          },
+          "suggested_units": [
+            9617,
+            9702
+          ],
+          "semantic_flags": {
+            "complete_start": true,
+            "complete_end": true,
+            "complete_thought": true,
+            "context_sufficient": true
+          },
+          "editorial": {
+            "eligible": true,
+            "hook_fulfilled": true,
+            "original_message_preserved": true,
+            "payoff_preserved": true,
+            "reason": "Strong, shareable hook (personal act of resistance) plus a historically grounded explanatory thread (anti-forage laws targeting Black and Brown people) and a clear takeaway (respect these plants). Hook (27/30), completeness (23/25), impact (18/20), shareability (13/15), variety (9/10) \u2014 total 90. The selected unit range preserves the promised example, explanation, and payoff without introducing new unrelated material.",
+            "score": 90
+          },
+          "context_reference_count": 140,
+          "context_edge_references": [
+            {
+              "segment_index": 1065,
+              "word_index": 0
+            },
+            {
+              "segment_index": 1083,
+              "word_index": 11
+            }
+          ]
+        }
+      ],
+      "raw_semantic_response_available": false
+    }
+  ]
+}
