@@ -293,7 +293,9 @@ def generate_preview(request_id,lane,index,source):
         exported=_get(db,prefix+':export','preview_export')
         if held and not (exported and held['category'] in {'Timeout','ReadTimeout','ConnectTimeout',
                 'ConnectionError','TimeoutError','OSError','OperationalError','HttpError'}):
-            raise RenderReviewRequired('Preview is held; an explicit corrected revision is required')
+            failure=RenderReviewRequired('Preview is held; an explicit corrected revision is required')
+            failure.diagnostics=deepcopy(held.get('diagnostics') or {})
+            raise failure
     if item['approval_revisions']:
         candidate,_=__import__('clip_review_state').prepare_segment(request_id,identity,candidate)
     try:
@@ -362,20 +364,99 @@ def generate_preview(request_id,lane,index,source):
 
 
 MAX_PREVIEW_CANDIDATES = 20  # Existing public name; ceiling counts qualified outputs, not assessed proposals.
+TECHNICAL_PROPOSAL_FAILURES = frozenset({'SEMANTIC_RESPONSE_INVALID','SEMANTIC_REFERENCE_INVALID',
+    'SEMANTIC_EVIDENCE_REFERENCE_INVALID','EDITORIAL_EVIDENCE_MISSING','EDITORIAL_EVIDENCE_INVALID'})
+
+
+def _same_passage(a,b,x,y):
+    return (all(isinstance(v,(int,float)) for v in (a,b,x,y)) and b>a and y>x and
+            max(0,min(b,y)-max(a,x))/min(b-a,y-x)>=.8)
+
+
+def resume_preview_discovery(request_id,state):
+    """Existing watchdog/executor resumes only checkpoints created by this recipe.
+
+    Historical holds and owner-bounded recoveries remain explicit operations.
+    Cumulative pass/assessment limits survive every subsequent worker run.
+    """
+    from pathlib import Path
+    import telegram_intake as tg
+    if state.get('preview_first_version')!=1 or any(state.get(k) for k in
+            ('copy_review_completed_at','schedule_requested_at','schedule_master')):
+        return 0
+    if (state.get('analysis_recovery') or {}).get('mode')=='owner_bounded':
+        return 0
+    source=Path(state.get('video_path') or '')
+    if not source.is_file():
+        return 0  # No acquisition fallback from a discovery continuation.
+    ready=[]
+    with evidence.database() as db:
+        for lane in LANES:
+            saved=_get(db,'preview-discovery-checkpoint:'+request_id+':'+lane,'preview_discovery_checkpoint')
+            if saved and saved.get('stop_reason') in {'running','discovery_time_budget'}:
+                ready.append(lane)
+    for lane in ready:
+        tg.RENDER_EXECUTOR.submit(preview_lane,request_id,lane,source)
+    return len(ready)
 
 
 def preview_lane(request_id,lane,source):
+    """Reuse the existing SQLite lease to serialize continuation of each lane."""
+    from audio_master_handoff import DB_PATH
+    from durable_jobs import claim,finish
+    action='preview-discovery:'+lane
+    if not claim(DB_PATH,request_id,action,lease_seconds=7200):
+        return []  # Another invocation owns this lane; never duplicate its work.
+    try:
+        return _preview_lane(request_id,lane,source)
+    finally:
+        finish(DB_PATH,request_id,action)
+
+
+def _preview_lane(request_id,lane,source):
     """Fill qualified output capacity with saved selectors; assessment has its own budget."""
     import os,time,math
     from intelligence_workflow import replacement_candidates,discovery_scopes
     key,_=LANES[lane]
     budget_end=time.monotonic()+min(1800,max(60,int(os.getenv('RIPPED_DISCOVERY_PASS_SECONDS','900'))))
     attempt_limit=min(1000,max(1,int(os.getenv('RIPPED_DISCOVERY_MAX_ATTEMPTS','200'))))
-    outcomes=[];attempted=[];seen=[];cursor=0;discovery_pass=0;scopes=None
-    stop_reason='';coverage=[]
+    checkpoint_key='preview-discovery-checkpoint:'+request_id+':'+lane
+    with evidence.database() as db:
+        _,initial=_state(db,request_id)
+        saved=_get(db,checkpoint_key,'preview_discovery_checkpoint') or {}
+        previous_status=_get(db,'preview-discovery-status:'+request_id+':'+lane,'preview_discovery_status') or {}
+    if not saved and previous_status.get('stop_reason')=='discovery_time_budget':
+        # Older releases retained the completed pass/coverage without a cursor.
+        # Reconcile media/hold receipts once, then continue the next saved scope.
+        saved=dict(discovery_pass=previous_status.get('discovery_calls',0),
+                   coverage=previous_status.get('covered_scopes') or [])
+    binding=digest([initial.get('source_validation'),initial.get('source_intelligence'),initial.get('topic_source_segments')])
+    if saved.get('binding') and saved['binding']!=binding:
+        raise RenderReviewRequired('Discovery source/transcript changed; checkpoint requires reconciliation')
+    outcomes=list(saved.get('outcomes') or []);attempted=list(saved.get('attempted') or [])
+    seen=[tuple(interval) for interval in saved.get('seen') or []]
+    cursor=saved.get('cursor',0);discovery_pass=saved.get('discovery_pass',0);scopes=None
+    coverage=list(saved.get('coverage') or []);stop_reason=''
+    def pool_revision(state,count):
+        return digest([{k:clip.get(k) for k in ('candidate_id','start','end','transcript','boundary_specification_id')}
+            for clip in ((state.get(key) or {}).get('segments') or [])[:count]])
+    if saved.get('pool_revision') and saved['pool_revision']!=pool_revision(initial,cursor):
+        raise RenderReviewRequired('Assessed candidate media changed; reconcile the discovery checkpoint')
+    terminal=saved.get('stop_reason')
+    if terminal and terminal not in {'discovery_time_budget','running'}:
+        return outcomes
+    def checkpoint(reason='running'):
+        with evidence.database() as db:
+            _,latest=_state(db,request_id)
+        evidence.record('preview_discovery_checkpoint',checkpoint_key,
+            dict(binding=binding,cursor=cursor,discovery_pass=discovery_pass,
+                 outcomes=outcomes,attempted=attempted,seen=seen,coverage=coverage,stop_reason=reason,
+                 pool_revision=pool_revision(latest,cursor)))
     while not stop_reason:
         with evidence.database() as db:
             _,state=_state(db,request_id)
+        if any(state.get(k) for k in ('copy_review_completed_at','schedule_master','schedule_requested_at')):
+            stop_reason='batch_finalized';break
         pool=(state.get(key) or {}).get('segments') or []
         for index in range(cursor,len(pool)):
             if outcomes.count('verified')>=MAX_PREVIEW_CANDIDATES:
@@ -392,9 +473,11 @@ def preview_lane(request_id,lane,source):
                 if status in {401,403} or getattr(exc,'errno',None) in {2,13,28} or reason.startswith('SOURCE_'):
                     stop_reason='shared_essential_failure'
             attempted.append(dict(start=proposal.get('start'),end=proposal.get('end'),reason=reason))
-            seen.append((proposal.get('start'),proposal.get('end')))
+            seen=[(item.get('start'),item.get('end')) for item in attempted
+                  if item.get('reason') not in TECHNICAL_PROPOSAL_FAILURES]
+            cursor=index+1
+            checkpoint()
             if stop_reason:break
-        cursor=len(pool)
         if stop_reason:break
         if outcomes.count('verified')>=MAX_PREVIEW_CANDIDATES:
             stop_reason='output_ceiling';break
@@ -412,16 +495,18 @@ def preview_lane(request_id,lane,source):
             # an operational budget, never evidence that source content ran out.
             if discovery_pass>=len(scopes)+MAX_PREVIEW_CANDIDATES:
                 stop_reason='discovery_call_budget';break
-            discovery_pass+=1
+            # Advance only after the cached analysis and append commit. A crash
+            # reuses the same immutable analysis key, never skips a topic batch.
+            next_pass=discovery_pass+1
             state['discovery_operation_id']=request_id
-            discovered=replacement_candidates(state,state['topic_source_segments'],source,lane,attempted,discovery_pass)
+            checkpoint()
+            discovered=replacement_candidates(state,state['topic_source_segments'],source,lane,attempted,next_pass)
         except Exception as exc:
             with evidence.database() as db:
                 _put(db,'preview_discovery_hold','preview-discovery-v2:'+request_id+':'+lane+':'+str(discovery_pass),
                      dict(category=type(exc).__name__,diagnostics=getattr(exc,'diagnostics',{})))
             stop_reason='discovery_failure';break
-        scope=scopes[discovery_pass-1] if discovery_pass<=len(scopes) else {'id':'full-source'}
-        coverage.extend(member['id'] for member in scope.get('members',[scope]))
+        scope=scopes[next_pass-1] if next_pass<=len(scopes) else {'id':'full-source'}
         additions=[];existing_ids={c.get('candidate_id') for c in pool}
         qualified=[(clip['start'],clip['end']) for _,kind,review,clip in preview_items(request_id,state)
                    if kind==lane and review.get('status')=='rendered']
@@ -433,10 +518,17 @@ def preview_lane(request_id,lane,source):
                 if not math.isfinite(a+b) or b<=a:raise ValueError()
             except (ValueError,TypeError,KeyError):continue
             if any(a<y and b>x for x,y in qualified):continue
-            if any(max(0,min(b,y)-max(a,x))/min(b-a,y-x)>=.8 for x,y in seen
-                   if isinstance(x,(int,float)) and isinstance(y,(int,float)) and y>x):continue
+            if any(_same_passage(a,b,x,y) for x,y in seen):continue
+            # At most one independently validated corrected proposal for a
+            # malformed technical response. Never retry cached held assets or
+            # reinterpret genuine editorial rejection as a technical failure.
+            if sum(_same_passage(a,b,t.get('start'),t.get('end')) for t in attempted
+                   if t.get('reason') in TECHNICAL_PROPOSAL_FAILURES)>=2:continue
             seen.append((a,b));existing_ids.add(clip.get('candidate_id'));additions.append(clip)
         if not additions:
+            discovery_pass=next_pass
+            coverage.extend(member['id'] for member in scope.get('members',[scope]) if member['id'] not in coverage)
+            checkpoint()
             if discovery_pass>len(scopes):
                 stop_reason='selector_empty' if not discovered.get('segments') else 'no_novel_candidates'
             continue  # an empty topic must not skip later topics or cross-topic search
@@ -449,9 +541,13 @@ def preview_lane(request_id,lane,source):
             for clip in additions:
                 clip['candidate_number']=1+max((c.get('candidate_number',i+1) for i,c in enumerate(latest[key]['segments'])),default=0)
                 latest[key]['segments'].append(clip)
-            _put(db,'preview_discovery_append','preview-discovery-append-v2:'+request_id+':'+lane+':'+str(discovery_pass)+':'+digest([c['candidate_id'] for c in additions]),
+            _put(db,'preview_discovery_append','preview-discovery-append-v2:'+request_id+':'+lane+':'+str(next_pass)+':'+digest([c['candidate_id'] for c in additions]),
                  dict(candidate_ids=[c['candidate_id'] for c in additions],attempted=attempted))
             db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(latest),request_id))
+        discovery_pass=next_pass
+        coverage.extend(member['id'] for member in scope.get('members',[scope]) if member['id'] not in coverage)
+        checkpoint()
+    checkpoint(stop_reason)
     evidence.record('preview_discovery_status','preview-discovery-status:'+request_id+':'+lane,
         dict(request_id=request_id,lane=lane,stop_reason=stop_reason,content_exhausted=False,
              assessed=len(outcomes),qualified=outcomes.count('verified'),output_ceiling=MAX_PREVIEW_CANDIDATES,

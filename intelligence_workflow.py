@@ -25,6 +25,36 @@ def discovery_scopes(state):
              'members':scopes[i:i+20]} for i in range(0,len(scopes),20)]
 
 
+def discovery_context(segments, scope):
+    """Keep original timed units/words and adjacent speech; never rebase timestamps.
+
+    Unknown references fall back to the complete retained transcript. The final
+    cross-topic pass always sees the complete source. No new editorial limits.
+    """
+    if scope.get('kind') != 'coverage-batch':
+        return segments, {'source_segment_indices':list(range(len(segments))), 'full_source':True}
+    selected=set()
+    for member in scope.get('members',[]):
+        first,last=member.get('first_segment'),member.get('last_segment')
+        if type(first) is int and type(last) is int and 0<=first<=last<len(segments):
+            matches=list(range(first,last+1))
+        elif isinstance(member.get('start'),(int,float)) and isinstance(member.get('end'),(int,float)):
+            a,b=member['start'],member['end']
+            matches=[i for i,s in enumerate(segments) if float(s['start'])<b and
+                     float(s.get('end',float(s['start'])+float(s.get('duration',0))))>a]
+        else:
+            matches=[]
+        if not matches:
+            return segments, {'source_segment_indices':list(range(len(segments))), 'full_source':True}
+        # Adjacent retained units give the selector question/answer context;
+        # sentence construction still uses the entire source for expansion.
+        selected.update(range(max(0,min(matches)-2),min(len(segments),max(matches)+3)))
+    indices=sorted(selected)
+    if not indices:
+        return segments, {'source_segment_indices':list(range(len(segments))), 'full_source':True}
+    return [segments[i] for i in indices], {'source_segment_indices':indices,'full_source':False}
+
+
 def replacement_candidates(state,segments,video,lane,attempted,pass_number):
     """Bounded independent discovery with existing selectors/rubrics/map/learning.
 
@@ -38,32 +68,68 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
     specification=tg._configured_short_framework_prompt() if lane=='short' else highlight_framework()
     scopes=discovery_scopes(state)
     scope=scopes[pass_number-1] if pass_number<=len(scopes) else {'id':'full-source','kind':'cross-topic'}
+    selected_segments,context_proof=discovery_context(segments,scope)
+    selected_map=(mapping if context_proof['full_source'] else
+        {k:mapping[k] for k in ('map_id','source','analysis_version') if k in mapping} |
+        {'coverage':scope,'source_segment_indices':context_proof['source_segment_indices']})
     brand_context=tg._brand_short_prompt(state,lane=='short')
     configuration={k:state.get(k) for k in ('show_id','show_name','workflow_type','youtube_channel_id')}
     provenance={'configuration_sha256':intelligence.identity(configuration),'configuration':configuration}
+    pass_binding='discovery-pass-input:'+intelligence.identity(state['discovery_operation_id'],lane,pass_number)
+    fingerprint=intelligence.identity(mapping['map_id'],scope,context_proof,specification,configuration,brand_context)
+    with intelligence.database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        from render_recovery import _get,_put
+        frozen=_get(db,pass_binding,'discovery_pass_input')
+        if frozen:
+            if frozen['fingerprint']!=fingerprint:
+                raise ValueError('Discovery configuration changed; reconcile the saved pass before continuing')
+            learning=frozen['learning']
+        else:
+            _put(db,'discovery_pass_input',pass_binding,dict(fingerprint=fingerprint,learning=learning))
     context=(specification+'\nCURRENT OWNER WORKFLOW: Analyze both formats concurrently; only presentation and approval wait for Shorts confirmation. Retain all editorial and timing requirements from the specification.\nCONFIGURED SOURCE CONTEXT:\n'+intelligence.encoded(configuration)+'\n'+brand_context
         +'\nCOVERAGE FOCUS (context may extend outside this scope; do not require highlight eligibility):\n'+intelligence.encoded(scope)
-        +'\nSHARED VERIFIED SOURCE MAP:\n'+intelligence.encoded(mapping)
+        +'\nSHARED VERIFIED SOURCE MAP:\n'+intelligence.encoded(selected_map)
         +intelligence.learning_prompt(learning)+'\nMACHINE ATTEMPTS (not owner rejections):\n'+intelligence.encoded(attempted)
-        +'\nFind other worthwhile complete spoken passages across the full recording. Include necessary questions, setup, responses and payoffs. Returning subjects are allowed; substantially identical attempted intervals are not. Quality over silence and quantity. No quota. Timestamps are provisional until sentence/context/acoustic construction validates them. Never invent speech or timing. Return no suggestions if none meet the approved rubric.')
-    key='sentence-discovery-v2:'+intelligence.identity(state['discovery_operation_id'],mapping['map_id'],aspect,pass_number,scope,specification,configuration,brand_context,intelligence.identity(learning))
+        +'\nFind other worthwhile complete spoken passages in the supplied coverage. Disjoint transcript ranges are separate excerpts, never adjacent speech. Include necessary questions, setup, responses and payoffs. Returning subjects are allowed; do not duplicate successful or editorially rejected passages. Technical holds are not editorial rejection. Quality over silence and quantity. No quota. Timestamps are provisional until sentence/context/acoustic construction validates them. Never invent speech or timing. Return no suggestions if none meet the approved rubric.')
+    key='sentence-discovery-v3:'+intelligence.identity(state['discovery_operation_id'],mapping['map_id'],aspect,pass_number,scope,context_proof,specification,configuration,brand_context,intelligence.identity(learning))
     def analyze():
+        import time
+        started=time.monotonic()
         if lane=='short':
-            result=selector_result(main.call_openai_for_clips(segments,context))
+            result=selector_result(main.call_openai_for_clips(selected_segments,context))
         else:
-            suggestions=tg._topic_break_suggestions(segments,intelligence_context=context)
-            result={'segments':tg._build_contiguous_topic_segments(segments,suggestions,minimum_seconds=180)}
+            suggestions=tg._topic_break_suggestions(selected_segments,intelligence_context=context)
+            result={'segments':tg._build_contiguous_topic_segments(selected_segments,suggestions,minimum_seconds=180)}
+        if not context_proof['full_source']:
+            supplied=set(context_proof['source_segment_indices']);valid=[];outside=[]
+            for clip in result.get('segments') or []:
+                included={i for i,s in enumerate(segments) if float(s['start'])<float(clip['end']) and
+                    float(s.get('end',float(s['start'])+float(s.get('duration',0))))>float(clip['start'])}
+                if included and included<=supplied:
+                    valid.append(clip)
+                else:
+                    outside.append({'candidate':clip,'category':'OUTSIDE_SUPPLIED_DISCOVERY_CONTEXT'})
+            result['segments']=valid
+            result['context_holds']=outside  # Retained cache evidence, never owner rejection.
         from source_ingestion import select_non_overlapping
         result['segments']=select_non_overlapping(result['segments'],limit=len(result['segments']),allow_overlap=False)
         result=intelligence.rank_with_evidence(result,learning)
         for clip in result.get('segments') or []:
             clip['candidate_id']='sentence-'+intelligence.identity(key,clip.get('candidate_id'),clip['start'],clip['end'])
             clip['selection_provenance']={**(clip.get('selection_provenance') or {}),
-                'discovery_recipe':'sentence-first-v2','discovery_id':key,'coverage_scope':scope,**provenance,
+                'discovery_recipe':'sentence-first-v3','discovery_id':key,'coverage_scope':scope,'transcript_context':context_proof,**provenance,
                 'map_id':mapping['map_id'],'rubric_sha256':__import__('hashlib').sha256(specification.encode()).hexdigest(),
                 'specification':(__import__('selection_specs').short_framework_provenance(specification) if lane=='short' else __import__('selection_specs').framework_provenance()),
                 'attempted_intervals':len(attempted),'learning_examples':len(learning.get('examples') or [])}
-        return intelligence.candidate_records(mapping,aspect,result,learning)
+        result=intelligence.candidate_records(mapping,aspect,result,learning)
+        result['execution_evidence']={'elapsed_seconds':round(time.monotonic()-started,3),
+            'source_segments':len(segments),'supplied_segments':len(selected_segments),
+            'context_characters':len(context),'scope_id':scope['id'],
+            'provider_usage':(result.get('selection_provenance') or {}).get('provider_usage') or
+                next(((c.get('selection_provenance') or {}).get('provider_usage')
+                     for c in result.get('segments',[]) if (c.get('selection_provenance') or {}).get('provider_usage')),None)}
+        return result
     return intelligence.cached_analysis(key,analyze)
 
 
@@ -137,7 +203,8 @@ def start(state, segments, video, short_prompt):
                 raise  # authentication/provider failures must not be disguised as editorial rejection
             result = (selector_result(response) if sentence_first(state) else
                       tg.validate_complete_candidates(selector_result(response), segments, maximum=None))
-            result['selection_provenance'] = intelligence.prompt_evidence(main.OPENAI_MODEL, main.openai_clip_prompt(segments,prompt), '9:16')
+            result['selection_provenance'] = {**(result.get('selection_provenance') or {}),
+                **intelligence.prompt_evidence(main.OPENAI_MODEL, main.openai_clip_prompt(segments,prompt), '9:16')}
             result['selection_provenance']['specification_sha256'] = __import__('hashlib').sha256(short_prompt.encode()).hexdigest()
             from selection_specs import short_framework_provenance
             result['selection_provenance'].update(specification=short_framework_provenance(short_prompt),

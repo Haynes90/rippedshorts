@@ -446,9 +446,15 @@ def model_topic_map(timeline):
 model_topic_map.analysis_recipe = TOPIC_RECIPE
 
 
-def prompt_evidence(model, prompt, lane):
-    return {'prompt_version':'complete-excerpt-v2', 'prompt_sha256':hashlib.sha256(prompt.encode()).hexdigest(),
-            'model':model, 'format':lane, 'source':'actual_selector_request'}
+def prompt_evidence(model, prompt, lane, *, usage=None, elapsed_seconds=None, attempt=None):
+    evidence={'prompt_version':'complete-excerpt-v2', 'prompt_sha256':hashlib.sha256(prompt.encode()).hexdigest(),
+              'model':model, 'format':lane, 'source':'actual_selector_request'}
+    if isinstance(usage,dict):
+        evidence['provider_usage']={k:v for k,v in usage.items()
+            if k in {'prompt_tokens','completion_tokens','total_tokens'} and type(v) is int and v>=0}
+    if elapsed_seconds is not None:evidence['elapsed_seconds']=round(elapsed_seconds,3)
+    if attempt is not None:evidence['provider_attempt']=attempt
+    return evidence
 
 
 def candidate_records(mapping, lane, result, context):

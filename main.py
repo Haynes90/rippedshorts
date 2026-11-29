@@ -1506,6 +1506,7 @@ def openai_clip_prompt(transcript_segments: List[dict], prompt_override: Optiona
 
 
 def call_openai_for_clips(transcript_segments: List[dict], prompt_override: Optional[str]) -> dict:
+    started=time.monotonic()
     if not OPENAI_API_KEY:
         raise RuntimeError("OPENAI_API_KEY not configured")
 
@@ -1570,16 +1571,23 @@ def call_openai_for_clips(transcript_segments: List[dict], prompt_override: Opti
         if len(lines) >= 2:
             raw_content = "\n".join(lines[1:-1]).strip()
     try:
-        return json.loads(raw_content)
+        result=json.loads(raw_content)
     except json.JSONDecodeError:
         start = raw_content.find("{")
         end = raw_content.rfind("}")
         if start != -1 and end != -1 and end > start:
             try:
-                return json.loads(raw_content[start : end + 1])
+                result=json.loads(raw_content[start : end + 1])
             except json.JSONDecodeError as exc:
                 raise RuntimeError(f"OpenAI response was not valid JSON: {raw_content}") from exc
-        raise RuntimeError(f"OpenAI response was not valid JSON: {raw_content}")
+        else:
+            raise RuntimeError(f"OpenAI response was not valid JSON: {raw_content}")
+    if isinstance(result,dict):
+        from production_intelligence import prompt_evidence
+        result['selection_provenance']={**(result.get('selection_provenance') or {}),
+            **prompt_evidence(OPENAI_MODEL,prompt,'9:16',usage=data.get('usage'),
+                elapsed_seconds=time.monotonic()-started,attempt=attempt)}
+    return result
 
 
 def write_clips_to_sheet(

@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import threading
+import time
 from collections import OrderedDict
 
 import clip_completion as speech
@@ -332,15 +333,18 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
     audio_key = 'source-passage-audio:v1:' + digest([source_sha,start,end,minimum_db])
     def verify_source_audio():
         from main import _assert_source_audio
+        started=time.monotonic()
         try:
             level = _assert_source_audio(source,start=start,duration=end-start,aspect=aspect)
         except RuntimeError as exc:
             raise BoundaryReviewRequired(getattr(exc,'audio_failure_category','PASSAGE_AUDIO_UNUSABLE'), error_type=type(exc).__name__) from None
         return dict(status='VERIFIED',source_sha256=source_sha,start=start,end=end,
-                    max_volume_db=level,minimum_db=minimum_db,basis='decoded_source_passage_and_validated_timed_speech')
+                    max_volume_db=level,minimum_db=minimum_db,basis='decoded_source_passage_and_validated_timed_speech',
+                    elapsed_seconds=round(time.monotonic()-started,3))
     source_audio = evidence.cached_analysis(audio_key, verify_source_audio)
 
     def analyze():
+        started=time.monotonic()
         context = dict(subject=candidate.get("title") or candidate.get("subject_description"),
             selection_reason=candidate.get("reason") or candidate.get("why_it_will_work"),
             intended_excerpt=candidate.get("transcript"), included_unit_indices=[first-left,last-left],
@@ -348,6 +352,12 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
         if editorial_contract:
             context['editorial_contract']=editorial_contract
         semantic = speech.review_thought(context_units, start, end, aspect, context=context)
+        semantic_seconds=time.monotonic()-started
+        # Retain the actual response before schema/reference validation. Invalid
+        # responses remain untrusted, but no longer disappear behind a hold code.
+        with evidence.database() as db:
+            _put(db,'boundary_semantic_response',key+':semantic-response',
+                 dict(binding=binding,response=semantic))
         if not isinstance(semantic, dict):
             raise BoundaryReviewRequired("SEMANTIC_RESPONSE_INVALID")
         a,b = semantic.get("first_word"), semantic.get("last_word")
@@ -384,7 +394,9 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
         chosen = context_units[a:b+1]
         if any(u["start"] < start or u["end"] > end for u in chosen):
             reasons.append("TIMED_SPEECH_EXTENDS_OUTSIDE_CUT")
+        acoustic_started=time.monotonic()
         edges = {edge:acoustic_edge(source, t, edge, duration) for edge,t in [("start",start),("end",end)]}
+        acoustic_seconds=time.monotonic()-acoustic_started
         # Silence is one form of evidence, not a compulsory edit requirement.
         # Reliable word-timed speech wholly inside the cut can support a natural
         # transition with background sound. Segment timestamps cannot do this.
@@ -399,6 +411,7 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
         if not all(v["measured_clear"] or v['timed_capture_supported'] for v in edges.values()):
             reasons.append("ACOUSTIC_EDGE_UNRESOLVED")
         return dict(version=VERSION, binding=binding, status="HELD" if reasons else "VALIDATED",
+            execution_timing={'semantic_seconds':round(semantic_seconds,3),'acoustic_seconds':round(acoustic_seconds,3)},
             reasons=reasons, semantic=semantic, acoustic=edges,
             included_segments=sorted({u["segment_index"] for u in units[first:last+1]}),
             speech_units=deepcopy(units[first:last+1]), context_references=[dict(segment_index=u["segment_index"],word_index=u["word_index"]) for u in context_units],
