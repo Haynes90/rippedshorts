@@ -42,7 +42,14 @@ function updateClipControls(p){
  p.card.querySelectorAll('input,select,textarea').forEach(e=>e.disabled=busy||p.card.dataset.frozen==='1'||p.card.dataset.mediaChanged==='1');
  p.card.querySelectorAll('[data-clip-action]').forEach(b=>b.disabled=busy||!!clipRequirements(p,b.dataset.clipAction));
  const ready=p.video&&!p.video.error&&p.video.readyState>=2,player=p.card.querySelector('[data-player-status]');
- if(player)player.textContent=p.video.error?'Preview could not load. Refresh or report access; do not rerender.':ready?'Preview ready to watch.':'Loading verified preview...';
+ if(player){
+  const errors={1:'Playback was interrupted.',2:'A network error interrupted the preview.',3:'The browser could not decode this preview.',4:'The browser could not load this media format or source.'};
+  player.textContent=p.card.dataset.playerMessage||(p.video.error?
+   'Media error '+p.video.error.code+': '+(errors[p.video.error.code]||'Preview could not load.')+' Use Reload preview from start or report the failure; your work is preserved.':
+   p.card.dataset.playerState==='waiting'||p.card.dataset.playerState==='stalled'?'Preview is buffering. If it stays here, use Reload preview from start.':
+   ready?(p.video.paused?'Preview loaded. Tap Play to watch and hear it.':'Playing preview — this does not approve it.'):
+   'Loading preview. On iPhone, tap the video Play control; if it does not start, use Reload preview from start.');
+ }
  p.card.querySelector('[data-clip-requirements]').textContent=[clipRequirements(p,'approve'),clipRequirements(p,'reject'),clipRequirements(p,'request_adjustment')].filter(Boolean).join(' ')||'Your review inputs are ready. Choose an action to save.';
 }
 function sameClipDecision(saved,intent,unchanged=false){
@@ -128,7 +135,9 @@ function initializeClipReviews(){
   if(draft.error){p.card.dataset.saveError='1';p.status.setAttribute('role','alert');p.status.textContent=draft.error+' Your inputs are retained; no review action will be resubmitted automatically.';}
   card.addEventListener('input',()=>{rememberClip(p);updateClipControls(p);});
   card.addEventListener('change',()=>{rememberClip(p);updateClipControls(p);});
-  if(p.video)['loadeddata','canplay','seeked','playing','error','emptied'].forEach(event=>p.video.addEventListener(event,()=>updateClipControls(p)));
+  if(p.video)['loadeddata','canplay','seeked','playing','pause','ended','waiting','stalled','error','emptied'].forEach(event=>p.video.addEventListener(event,()=>{
+   p.card.dataset.playerState=event;if(event==='playing'||event==='error')p.card.dataset.playerMessage='';updateClipControls(p);
+  }));
   updateClipControls(p);
   if(draft.pending)p.status.textContent='Previous save needs verification. Your inputs are retained; choose an action to check saved state before another submission.';
  });
@@ -238,18 +247,20 @@ def preview_status_sections(items):
                 continue
             label=html.escape(item['label']);reason=html.escape(item['explanation'])
             start,end=item.get('bounds') or [None,None]
-            result.append(f'<article class="preview-status" data-preview-status="{html.escape(asset,quote=True)}"><h3>Clip {item["number"]}: {title}</h3><p role="status">{label}. {reason}</p><p>Proposed source boundaries: {html.escape(str(start))}–{html.escape(str(end))} seconds.</p><details><summary>Intended transcript</summary><p style="white-space:pre-wrap">{html.escape(item.get("transcript") or "Transcript not available.")}</p></details></article>')
+            result.append(f'<article class="preview-status" id="preview-status-{html.escape(asset.replace(":","-"),quote=True)}" data-preview-status="{html.escape(asset,quote=True)}"><h3>Clip {item["number"]}: {title}</h3><p role="status">{label}. {reason}</p><p>Proposed source boundaries: {html.escape(str(start))}–{html.escape(str(end))} seconds.</p><details><summary>Intended transcript</summary><p style="white-space:pre-wrap">{html.escape(item.get("transcript") or "Transcript not available.")}</p></details></article>')
         result.append('</section>')
     return ''.join(result)
 
 
-def finished_cards(items, token):
+def finished_cards(items, token, *, statuses=()):
     from urllib.parse import quote
     cards = []
+    card_keys = []
     reasons = [('poor_topic','Poor topic choice'),('weak_hook','Weak hook'),('incomplete_thought','Incomplete thought'),('unnecessary_length','Unnecessary length'),('inaccurate_transcript','Inaccurate transcript'),('unsuitable_framing','Unsuitable framing'),('bad_audio','Bad audio')]
     for item in items:
         if item.get('preview') and not item['finished']:
             continue  # Optional failures remain in backend evidence, never selectable cards.
+        card_keys.append((item['format'],int(item['number'])))
         asset = item['asset_id']; key = asset.replace(':','-'); decision = item['decision']
         video = '<p role="status">Finished video unavailable — '+html.escape(str(item.get('error') or item['render_status']))+'. No source preview is presented as a final export.</p>'
         if item['finished']:
@@ -258,7 +269,9 @@ def finished_cards(items, token):
         unused = f'<button type="button" data-clip-action="unused" {disabled} onclick="clipDecision(\'{asset}\',\'unused\')">Leave unused</button>' if item.get('preview') else ''
         framing = f'<label><input type="checkbox" id="clip-framing-{key}" style="width:auto"> I approve this preview framing</label>' if item.get('preview') else ''
         approve_disabled = 'disabled'  # enable only after this exact player decodes media
-        player_status = '<p data-player-status role="status">Loading verified preview...</p>' if item['finished'] else ''
+        player_status = (f'<p data-player-status role="status">Loading preview. Tap Play to watch and hear it.</p>'
+            f'<button type="button" data-restart-preview onclick="restartReviewPreview(\'{asset}\')">Reload preview from start</button>'
+            f'<button type="button" data-resume-preview hidden onclick="resumeReviewPreview(\'{asset}\')">Resume saved position</button>') if item['finished'] else ''
         why = item.get('reason') or 'No selection explanation was saved for this legacy candidate.'
         try:
             seconds = max(0., float(item['bounds'][1])-float(item['bounds'][0]))
@@ -285,6 +298,17 @@ def finished_cards(items, token):
 {unused}<button type="button" class="secondary" onclick="document.getElementById('editing-workflow').open=true;document.getElementById('editing-workflow').scrollIntoView()">Edit / compare alternatives</button>
 <p id="clip-status-{key}" role="status">Saved clip decision: {html.escape(saved_status)}</p>
 <p class="meta">Clip approval does not approve copy, invite collaborators or start scheduling.</p></article>''')
+    if statuses:
+        ordered=dict(zip(card_keys,cards))
+        for item in statuses:
+            if item['finished']:continue
+            asset=item['asset_id'];key=html.escape(asset.replace(':','-'),quote=True)
+            label='Short' if item['format']=='9:16' else 'Highlight'
+            ordered[(item['format'],int(item['number']))]=(f'<article class="gallery-held" id="held-{key}">'
+                f'<span class="pill">{html.escape(item["format"])}</span><h3>{label} {html.escape(str(item["number"]))}: {html.escape(str(item.get("title") or "Untitled candidate"))}</h3>'
+                f'<p role="status">{html.escape(item["label"])} — not a rendered preview. {html.escape(item["explanation"])}</p>'
+                f'<a href="#preview-status-{key}">View proposed transcript and hold details</a></article>')
+        cards=[ordered[k] for k in sorted(ordered,key=lambda k:(k[0]!='9:16',k[1]))]
     return ''.join(cards) + FINISHED_REVIEW_SCRIPT
 
 

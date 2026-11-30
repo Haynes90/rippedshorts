@@ -39,6 +39,31 @@ Who's Featured, copy approval and final handoff remain unchanged.
 Validation: isolated API tests and JavaScript interaction/parse tests. Physical Safari
 and deployed browser acceptance are still required; isolated tests do not establish them.
 
+## Owner-session playback and acceptance
+
+Test the exact owner-facing URL, including its query/stage and persistent browser
+state. A clean technical token does not exercise saved owner playback positions.
+Saved positions remain scoped to token, asset and media revision, but are offered
+through an explicit Resume control rather than forcing a seek during metadata
+loading. Metadata availability is not proof of a usable seek range. Resume waits
+for an available range; Reload preview from start reloads the same authenticated
+media after a user gesture and cannot change reviews, captions or approvals.
+Buffering, browser restrictions and media errors must remain actionable and must
+not be called successful playback. There are no automatic download/render retries.
+
+Held candidates appear inline in the numbered gallery without a player or decision
+controls, with a link to their existing transcript/hold details. Stable candidate
+numbers are not renumbered to hide unsuccessful construction. Playable counts
+and approval gates remain based only on verified completed media.
+
+For each intended player retain availability/range results, actual playback
+progression, audio evidence, seeking and pause/resume results, browser/device,
+session purpose and test URL. Record owner-session and clean-session observations
+separately. HTTP success, full decode, a Safari User-Agent and a mobile viewport
+are not physical iOS Safari verification. Keep final acceptance FAILED/OPEN or
+PENDING OWNER DEVICE VERIFICATION when the reported device failure is unresolved;
+never overwrite an owner-reported failure with a desktop-only pass.
+
 ## One authoritative review interface
 
 Telegram accepts source submissions and retains essential processing/failure notifications.

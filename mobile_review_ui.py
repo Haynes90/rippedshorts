@@ -6,6 +6,7 @@ def toolbar():
     .review-navigation{position:sticky;top:0;z-index:4;background:#0b202c;display:flex;gap:.5rem;padding:.5rem;flex-wrap:wrap}
     .review-navigation button{min-height:44px;flex:1}.clip-card{scroll-margin-top:5rem}
     .clip-card video{width:100%;max-height:65svh;object-fit:contain;background:#000}
+    .gallery-held{border:1px dashed #315163;border-radius:16px;padding:14px;margin:16px 0}
     .copy-editor video{display:none}@media(max-width:600px){input,select,textarea{font-size:16px}.review-navigation button{padding:.5rem}}
     </style><nav class="review-navigation" aria-label="Clip navigation">
     <button type="button" onclick="navigateReview(-1)">Previous Clip</button>
@@ -15,6 +16,33 @@ def toolbar():
 
 SCRIPT = r'''<script>
 let activeReviewAsset='',portalInitialized=false;const navigationSaves=new Map();
+function previewPositionKey(card){return 'ripped-position:'+TOKEN+':'+card.dataset.asset+':'+card.dataset.mediaRevision;}
+function savedPreviewPosition(card){try{return Number(localStorage.getItem(previewPositionKey(card)));}catch(_){return 0;}}
+async function playReviewPreview(p){
+ try{await p.video.play();}
+ catch(error){p.card.dataset.playerMessage=error.name==='NotAllowedError'?
+  'Your browser requires a direct tap on the video Play control to allow playback and audio.':
+  'Playback did not start. Try Reload preview from start; your review and caption are preserved.';
+  updateClipControls(p);}
+}
+async function restartReviewPreview(asset){
+ const p=clipParts(asset);if(!p.video)return;
+ p.video.pause();p.card.dataset.playerMessage='';
+ try{localStorage.setItem(previewPositionKey(p.card),'0');}catch(_){}
+ p.video.load(); // Existing authenticated media only; no render or decision request.
+ await playReviewPreview(p);
+}
+async function resumeReviewPreview(asset){
+ const p=clipParts(asset);if(!p.video)return;const t=savedPreviewPosition(p.card);
+ let available=false;const ranges=p.video.seekable;
+ if(ranges)for(let i=0;i<ranges.length;i++)if(t>=ranges.start(i)&&t<ranges.end(i))available=true;
+ if(!Number.isFinite(t)||t<=0||!available){
+  p.card.dataset.playerMessage='Tap Play to load the preview, then use Resume saved position. Your saved position is retained.';
+  updateClipControls(p);return;
+ }
+ try{p.video.currentTime=t;p.card.dataset.playerMessage='';await playReviewPreview(p);}
+ catch(_){p.card.dataset.playerMessage='The saved position is not seekable yet. Play from the beginning or try Resume after loading.';updateClipControls(p);}
+}
 function reviewCard(asset){return document.getElementById('clip-'+asset.replaceAll(':','-'));}
 function rememberReview(card){activeReviewAsset=card.dataset.asset;try{localStorage.setItem('ripped-last:'+TOKEN,activeReviewAsset);}catch(_){} }
 function navigateReview(delta){
@@ -60,14 +88,18 @@ function initializeMobileReview(){
   if(card&&!editor.closest('.clip-card')){editor.classList.add('copy-editor');editor.querySelector('video')?.remove();card.append(editor);}
  });
  document.querySelectorAll('.clip-card').forEach(card=>{
+  document.getElementById('held-'+card.dataset.asset.replaceAll(':','-'))?.remove();
   if(card.dataset.mobileInitialized)return;card.dataset.mobileInitialized='1';
   card.addEventListener('focusin',()=>rememberReview(card));card.addEventListener('pointerdown',()=>rememberReview(card));
   card.querySelectorAll('video').forEach(video=>{
-   const key='ripped-position:'+TOKEN+':'+card.dataset.asset+':'+card.dataset.mediaRevision;let lastSaved=0;
+   const key=previewPositionKey(card);let lastSaved=0;
    video.addEventListener('play',()=>{rememberReview(card);document.querySelectorAll('video').forEach(other=>{if(other!==video)other.pause();});});
    const retain=()=>{try{localStorage.setItem(key,String(video.currentTime));}catch(_){} };
    video.addEventListener('pause',retain);video.addEventListener('timeupdate',()=>{if(Date.now()-lastSaved>5000){lastSaved=Date.now();retain();}});
-   const restore=()=>{try{const t=Number(localStorage.getItem(key));if(Number.isFinite(t)&&t>0&&t<video.duration)video.currentTime=t;}catch(_){} };
+   // Metadata is not proof of a seekable range, especially on iOS. Retain the
+   // old position but seek only through an explicit owner gesture after loading.
+   const restore=()=>{const t=savedPreviewPosition(card),button=card.querySelector('[data-resume-preview]');
+    if(button){button.hidden=!(Number.isFinite(t)&&t>0&&t<video.duration);if(!button.hidden)button.textContent='Resume saved position ('+Math.floor(t)+'s)';}};
    if(video.readyState>=1)restore();else video.addEventListener('loadedmetadata',restore,{once:true});
   });
  });

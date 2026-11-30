@@ -476,7 +476,7 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
   </div>
 
   {__import__('mobile_review_ui').toolbar()}
-  <section id="finished-clips"><h2>{'Watch previews, then choose clips' if payload.get('preview_first') else 'Review finished clips'}</h2>{__import__('clip_review_ui').finished_cards(payload.get('clips', []), token)}</section>
+  <section id="finished-clips"><h2>{'Watch previews, then choose clips' if payload.get('preview_first') else 'Review finished clips'}</h2>{__import__('clip_review_ui').finished_cards(payload.get('clips', []), token, statuses=payload.get('preview_statuses', []))}</section>
   <details id="editing-workflow" {'open' if payload.get('stage') in {'editorial','framing'} else ''}><summary>Edit boundaries or framing / compare alternatives</summary>
   {__import__('clip_review_ui').sections(payload.get('comparisons', []), token)}
   </details>
