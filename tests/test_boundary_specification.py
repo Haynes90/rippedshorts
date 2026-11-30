@@ -58,6 +58,7 @@ def passage(tmp_path, monkeypatch):
         a,b=context["included_unit_indices"]
         response=dict(complete_start=True,complete_end=True,complete_thought=True,first_word=a,last_word=b,
                     context_sufficient=True,setup_units=[a],payoff_units=[b],reason="The answer identifies its subject and finishes.",
+                    diversity={'distinct':True,'duplicate_asset_ids':[],'reason':'Different complete thought in isolated fixture'},
                     provenance={"provider":"isolated-fixture","prompt_version":"fixture"})
         if context.get('editorial_contract'):
             response['editorial']=dict(eligible=True,original_message_preserved=True,hook_fulfilled=True,

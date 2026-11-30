@@ -14,6 +14,24 @@ _disabled=False
 _provenance={}
 
 
+class SelectorValidationError(ValueError):
+    """Structured, non-secret evidence for the existing failed-analysis ledger."""
+    validation_held = True
+
+    def __init__(self, stage, *, field=None, position=None, value=None, **evidence):
+        super().__init__('Selector response requires review: '+stage)
+        self.diagnostics = {'category':'SELECTOR_RESPONSE_INVALID','stage':stage,
+            'field':field,'position':position,'observed_type':type(value).__name__,**evidence}
+
+
+def source_map_context(mapping):
+    """Preserve the complete semantic map; omit operational/receipt duplication."""
+    result={k:v for k,v in mapping.items() if k not in {'provenance','stage_evidence','metadata_failures'}}
+    result['topics']=[{k:v for k,v in t.items() if k not in {'candidate_ids','provenance'}}
+                      for t in mapping.get('topics',[])]
+    return result
+
+
 def highlight_framework():
     global _cache,_at,_disabled,_provenance
     with _lock:

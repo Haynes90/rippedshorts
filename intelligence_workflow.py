@@ -61,7 +61,7 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
     Rejections are machine evidence, never misattributed as owner preferences.
     """
     import main, telegram_intake as tg
-    from selection_specs import selector_result, highlight_framework
+    from selection_specs import selector_result, highlight_framework, source_map_context
     mapping=saved_mapping(state)
     aspect='9:16' if lane=='short' else '16:9'
     learning=intelligence.learning_context(mapping['source'],aspect,mapping['topics'])
@@ -69,7 +69,7 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
     scopes=discovery_scopes(state)
     scope=scopes[pass_number-1] if pass_number<=len(scopes) else {'id':'full-source','kind':'cross-topic'}
     selected_segments,context_proof=discovery_context(segments,scope)
-    selected_map=(mapping if context_proof['full_source'] else
+    selected_map=(source_map_context(mapping) if context_proof['full_source'] else
         {k:mapping[k] for k in ('map_id','source','analysis_version') if k in mapping} |
         {'coverage':scope,'source_segment_indices':context_proof['source_segment_indices']})
     brand_context=tg._brand_short_prompt(state,lane=='short')
@@ -89,14 +89,23 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
                 raise PreviewConflict('Discovery configuration changed; reconcile the saved pass before continuing',
                     expected_fingerprint=frozen['fingerprint'],observed_fingerprint=fingerprint)
             learning=frozen['learning']
+            peers=frozen.get('qualified_passages',[])
+            recipe=frozen.get('recipe','sentence-first-v3')
         else:
-            _put(db,'discovery_pass_input',pass_binding,dict(fingerprint=fingerprint,learning=learning))
+            from render_recovery import editorial_peers
+            peers=editorial_peers(state['discovery_operation_id'],state,lane)
+            recipe='sentence-first-diversity-v4'
+            _put(db,'discovery_pass_input',pass_binding,dict(fingerprint=fingerprint,learning=learning,
+                qualified_passages=peers,recipe=recipe))
     context=(specification+'\nCURRENT OWNER WORKFLOW: Analyze both formats concurrently; only presentation and approval wait for Shorts confirmation. Retain all editorial and timing requirements from the specification.\nCONFIGURED SOURCE CONTEXT:\n'+intelligence.encoded(configuration)+'\n'+brand_context
         +'\nCOVERAGE FOCUS (context may extend outside this scope; do not require highlight eligibility):\n'+intelligence.encoded(scope)
         +'\nSHARED VERIFIED SOURCE MAP:\n'+intelligence.encoded(selected_map)
         +intelligence.learning_prompt(learning)+'\nMACHINE ATTEMPTS (not owner rejections):\n'+intelligence.encoded(attempted)
+        +'\nEXISTING VERIFIED SAME-FORMAT PASSAGES (final media, not approvals):\n'+intelligence.encoded(peers)
         +'\nFind other worthwhile complete spoken passages in the supplied coverage. Disjoint transcript ranges are separate excerpts, never adjacent speech. Include necessary questions, setup, responses and payoffs. Returning subjects are allowed; do not duplicate successful or editorially rejected passages. Technical holds are not editorial rejection. Quality over silence and quantity. No quota. Timestamps are provisional until sentence/context/acoustic construction validates them. Never invent speech or timing. Return no suggestions if none meet the approved rubric.')
     key='sentence-discovery-v3:'+intelligence.identity(state['discovery_operation_id'],mapping['map_id'],aspect,pass_number,scope,context_proof,specification,configuration,brand_context,intelligence.identity(learning))
+    if recipe=='sentence-first-diversity-v4':
+        key='sentence-discovery-v4:'+intelligence.identity(key,peers)
     def analyze():
         import time
         started=time.monotonic()
@@ -108,6 +117,11 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
             result=selector_result(main.call_openai_for_clips(selected_segments,context))
         else:
             suggestions=tg._topic_break_suggestions(selected_segments,intelligence_context=context)
+            # Preserve successful provider output before local numeric/range
+            # construction, so a local failure is not confused with a timeout.
+            intelligence.record('selector_response',key+':response',dict(
+                request_id=state['discovery_operation_id'],lane=lane,pass_number=pass_number,
+                scope_id=scope['id'],suggestions=suggestions))
             result={'segments':tg._build_contiguous_topic_segments(selected_segments,suggestions,minimum_seconds=180)}
         if not context_proof['full_source']:
             supplied=set(context_proof['source_segment_indices']);valid=[];outside=[]

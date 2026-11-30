@@ -15,7 +15,12 @@ def selected_assets(request_id,state):
                 continue
             number=int(index);clip=clips[number] if number<len(clips) else {}
             candidate=(clip.get('candidate_number') or number+1) if lane=='short' else number+1
-            result.append((f'{request_id}:{lane}:{candidate}',lane,review,clip))
+            asset=f'{request_id}:{lane}:{candidate}'
+            if state.get('preview_first_version')==1 and not copy_frozen(state,asset):
+                from finished_clip_review import owner_decision_verified
+                decision=(state.get('website_clip_reviews') or {}).get(asset) or {}
+                if decision.get('choice')!='approve' or not owner_decision_verified(decision):continue
+            result.append((asset,lane,review,clip))
     return result
 
 

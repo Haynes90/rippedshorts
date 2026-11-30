@@ -113,7 +113,7 @@ def test_undecided_sibling_does_not_block_finalizing_approved_video(editor,monke
 def test_highlight_approval_connects_existing_generator_after_durable_vote(editor,monkeypatch):
     r=editor;s=read_state(r);s['copy_drafts'][0]['asset_type']='16:9_HIGHLIGHT';save_state(r,s)
     result=dict(status='saved',decision={'choice':'approve'},copy_review_ready=True)
-    monkeypatch.setattr(__import__('finished_clip_review'),'save',lambda *a:result)
+    monkeypatch.setattr(__import__('finished_clip_review'),'save',lambda *a,**kw:result)
     generate=Mock(side_effect=RuntimeError('copy provider unavailable'))
     monkeypatch.setattr(r['web'],'regenerate_review_asset',generate)
     response=r['client'].post('/api/ripped-shorts/review/'+r['token']+'/clip/existing:short:1',json={})

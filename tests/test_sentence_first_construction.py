@@ -73,7 +73,8 @@ def test_failed_candidate_gets_distinct_replacement_and_siblings_survive(preview
     def review(units,start,end,aspect,*,context):
         a,b=context['included_unit_indices']
         result= dict(complete_start=start>=20,complete_end=True,complete_thought=start>=20,
-            context_sufficient=True,first_word=a,last_word=b,setup_units=[a],payoff_units=[b])
+            context_sufficient=True,first_word=a,last_word=b,setup_units=[a],payoff_units=[b],
+            diversity={'distinct':True,'duplicate_asset_ids':[],'reason':'Independent complete replacement passage'})
         if context.get('editorial_contract'):
             result['editorial']=dict(eligible=True,original_message_preserved=True,hook_fulfilled=True,
                 payoff_preserved=True,score=82,reason='Fixture original worthwhile passage preserved.')

@@ -11,15 +11,27 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote
 
-from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, Response
 
 from audio_master_handoff import connect
 
-router = APIRouter()
+def _technical_review_read_only(request: Request):
+    if request.method in {'GET','HEAD','OPTIONS'}:return
+    technical=request.headers.get('x-ripped-review-purpose')=='technical_validation'
+    token=request.path_params.get('token')
+    if token:
+        with _db() as db:
+            row=db.execute('SELECT purpose FROM copy_review_sessions WHERE token=?',(token,)).fetchone()
+        technical=technical or bool(row and row['purpose']=='technical_validation')
+    if technical:raise HTTPException(status_code=403,detail='Technical validation is read-only and cannot submit owner actions')
+
+
+router = APIRouter(dependencies=[Depends(_technical_review_read_only)])
 
 _REVIEW_TTL_DAYS = max(1, int(os.getenv("COPY_REVIEW_TTL_DAYS", "14")))
 _DRIVE_ID_RE = re.compile(r"/file/d/([A-Za-z0-9_-]+)")
 _PREVIEW_LOCK = threading.Lock()
+_SESSION_SCHEMA_LOCK = threading.Lock()
 
 
 def _now() -> datetime:
@@ -48,11 +60,15 @@ def _db():
         "token TEXT PRIMARY KEY, request_id TEXT NOT NULL, created_at TEXT NOT NULL, "
         "expires_at TEXT NOT NULL, last_opened_at TEXT, completed_at TEXT)"
     )
+    with _SESSION_SCHEMA_LOCK:
+        if 'purpose' not in {r['name'] for r in db.execute('PRAGMA table_info(copy_review_sessions)')}:
+            db.execute("ALTER TABLE copy_review_sessions ADD COLUMN purpose TEXT NOT NULL DEFAULT 'owner_review'")
     return db
 
 
-def ensure_review_session(request_id: str) -> dict[str, str]:
+def ensure_review_session(request_id: str, *, purpose='owner_review') -> dict[str, str]:
     """Return a live 14-day review link for a Ripped Shorts request."""
+    if purpose not in {'owner_review','technical_validation'}:raise ValueError('Unknown review purpose')
     now_dt = _now()
     with _db() as db:
         rows = db.execute(
@@ -61,6 +77,7 @@ def ensure_review_session(request_id: str) -> dict[str, str]:
             (request_id,),
         ).fetchall()
         for row in rows:
+            if row['purpose']!=purpose:continue
             try:
                 expires = datetime.fromisoformat(str(row["expires_at"]))
             except ValueError:
@@ -78,9 +95,9 @@ def ensure_review_session(request_id: str) -> dict[str, str]:
         expires = now_dt + timedelta(days=_REVIEW_TTL_DAYS)
         db.execute(
             "INSERT INTO copy_review_sessions "
-            "(token, request_id, created_at, expires_at, last_opened_at, completed_at) "
-            "VALUES (?,?,?,?,?,?)",
-            (token, request_id, _iso(now_dt), _iso(expires), "", ""),
+            "(token, request_id, created_at, expires_at, last_opened_at, completed_at, purpose) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (token, request_id, _iso(now_dt), _iso(expires), "", "",purpose),
         )
 
     base = _public_base_url()
@@ -265,6 +282,7 @@ def _payload_for_session(token: str) -> dict[str, Any]:
             schedule_blockers.append('Resolve the selected video edit or framing request.')
     return {
         "request_id": request_id,
+        "review_read_only": dict(session).get('purpose','owner_review')=='technical_validation',
         "website_first": website,
         "candidates": candidates,
         "candidate_total": len(candidates),
@@ -284,7 +302,8 @@ def _payload_for_session(token: str) -> dict[str, Any]:
         "schedule_blockers": schedule_blockers,
         "schedule_copy_blockers": schedule_copy_blockers,
         "preview_review_total": len(gallery),
-        "preview_review_completed": sum(bool(c['decision'].get('choice')) and (c['decision'].get('choice') != 'approve' or c['approval_current']) for c in gallery),
+        "preview_review_completed": sum(c['decision'].get('choice') in {'approve','reject','unused','request_adjustment'}
+            and c.get('decision_verified',False) and (c['decision'].get('choice')!='approve' or c['approval_current']) for c in gallery),
         "creator_brand": creator_brand,
         "creator_required": creator_required,
         "creator_suggestions": creator_suggestions,
@@ -874,7 +893,11 @@ def _preview_response(artifact):
 async def save_clip_decision(token: str, asset_id: str, request: Request):
     session = _session(token)
     try:
-        result = __import__('finished_clip_review').save(str(session['request_id']), asset_id, await request.json())
+        import hashlib
+        proof=dict(source='owner_website',authentication='bearer_review_link',
+            actor_basis='request_recipient_not_independent_identity',session_sha256=hashlib.sha256(token.encode()).hexdigest(),
+            action='explicit_editorial_decision',received_at=_iso(_now()))
+        result = __import__('finished_clip_review').save(str(session['request_id']), asset_id, await request.json(),authorization=proof)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     if result.get('copy_review_ready') and result['decision']['choice']=='approve':
@@ -1289,6 +1312,18 @@ def _workflow_result(request_id, state):
     if state.get('source_intelligence'):
         from production_intelligence import analysis_status
         result['source_analyses']=analysis_status(state['source_intelligence']['map_id'])
+    # Existing hashed selector IDs are not map-prefixed. Expose their exact
+    # request-linked hold/status evidence through this existing read-only view.
+    import sqlite3
+    from audio_master_handoff import DB_PATH
+    from contextlib import closing
+    result['discovery']={}
+    with closing(sqlite3.connect(DB_PATH.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+        for lane in ('short','highlight'):
+            row=db.execute('SELECT payload FROM intelligence_records WHERE record_id=? AND kind=?',
+                ('preview-discovery-checkpoint:'+request_id+':'+lane,'preview_discovery_checkpoint')).fetchone() if db.execute("SELECT 1 FROM sqlite_master WHERE name='intelligence_records'").fetchone() else None
+            if row:
+                saved=json.loads(row[0]);result['discovery'][lane]={k:saved.get(k) for k in ('cursor','discovery_pass','stop_reason','reconciliation')}
     return result
 
 

@@ -63,7 +63,8 @@ function refreshClipReview(d){
   if(item.media_revision!==p.card.dataset.mediaRevision){p.card.dataset.mediaChanged='1';updateClipControls(p);continue;}
   p.card.dataset.frozen=item.frozen?'1':'0';
   p.card.dataset.version=item.decision.version||0;
-  if(p.card.dataset.saveError!=='1')p.status.textContent='Saved clip decision: '+(item.decision.choice||'Undecided');
+  if(p.card.dataset.saveError!=='1')p.status.textContent=item.decision_verified===false&&item.decision.choice?
+   'Pending owner review — historical decision is unverified.':'Saved clip decision: '+(item.decision.choice||'Undecided');
   updateClipControls(p); // Reconcile restored/cached media without changing owner inputs.
  }
 }
@@ -74,7 +75,7 @@ function confirmClipSave(p,decision,message){
 async function reconcileClip(p,intent){
  const d=await readClipReview(),item=(d.clips||[]).find(c=>c.asset_id===p.card.dataset.asset);
  if(!item||item.media_revision!==intent.media_revision)throw new Error('Preview revision changed. Your inputs are retained; review the current media before saving.');
- if(sameClipDecision(item.decision,intent)||sameClipDecision(item.decision,intent,true)){confirmClipSave(p,item.decision,'Saved and verified:');return true;}
+ if(item.decision_verified!==false&&(sameClipDecision(item.decision,intent)||sameClipDecision(item.decision,intent,true))){confirmClipSave(p,item.decision,'Saved and verified:');return true;}
  p.card.dataset.version=item.decision.version||0;rememberClip(p,null);
  throw new Error(item.decision.version!==undefined&&item.decision.version!==intent.version?
   'A different review version is saved. Your inputs are retained; inspect the saved decision before choosing again.':
@@ -265,6 +266,8 @@ def finished_cards(items, token):
         except (ValueError,TypeError,KeyError,IndexError):
             duration_text = 'Duration pending'
         saved_status = 'Previous approval needs renewed review for this render' if decision.get('choice')=='approve' and not item['approval_current'] else str(decision.get('choice') or 'Undecided')
+        if decision.get('choice') and item.get('decision_verified') is False:
+            saved_status='Pending owner review — historical decision is unverified'
         options = ''.join(f'<option value="{code}" {"selected" if decision.get("reason")==code else ""}>{label}</option>' for code,label in reasons)
         cards.append(f'''<article class="clip-card" id="clip-{key}" data-asset="{html.escape(asset)}" data-version="{decision.get('version',0)}" data-media-revision="{item['media_revision']}" data-preview="{int(bool(item.get('preview')))}" data-frozen="{int(bool(item['frozen']))}" style="border:1px solid #315163;border-radius:16px;padding:14px;margin:16px 0">
 <span class="pill">{item['format']}</span><h2>{html.escape(str(item['title']))}</h2>

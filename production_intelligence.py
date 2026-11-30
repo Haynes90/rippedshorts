@@ -458,6 +458,9 @@ def prompt_evidence(model, prompt, lane, *, usage=None, elapsed_seconds=None, at
     if isinstance(usage,dict):
         evidence['provider_usage']={k:v for k,v in usage.items()
             if k in {'prompt_tokens','completion_tokens','total_tokens'} and type(v) is int and v>=0}
+        cached=(usage.get('prompt_tokens_details') or {}).get('cached_tokens')
+        if type(cached) is int and cached>=0:
+            evidence['provider_usage']['cached_tokens']=cached
     if elapsed_seconds is not None:evidence['elapsed_seconds']=round(elapsed_seconds,3)
     if attempt is not None:evidence['provider_attempt']=attempt
     return evidence
@@ -553,6 +556,12 @@ def learning_context(source, lane, topics=()):
     with database() as db:
         rows = db.execute("SELECT record_id,payload,digest,synced_digest FROM intelligence_records WHERE kind='feedback' ORDER BY updated_at DESC,rowid DESC LIMIT 1000").fetchall()
         topic_rows = db.execute("SELECT record_id,payload FROM intelligence_records WHERE kind='topic'").fetchall()
+        current_reviews={}
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='telegram_requests'").fetchone():
+            wanted_requests={json.loads(r['payload']).get('request_id') for r in rows}
+            for request_id in wanted_requests-{None}:
+                r=db.execute("SELECT json_extract(state_json,'$.website_clip_reviews') FROM telegram_requests WHERE request_id=?",(request_id,)).fetchone()
+                if r:current_reviews[request_id]=json.loads(r[0] or '{}')
     topic_tags={r['record_id']:set(str(v).casefold() for v in json.loads(r['payload']).get('tags') or []) for r in topic_rows}
     wanted=set(str(v).casefold() for t in topics for v in t.get('tags') or [])
     examples, seen = [], set()
@@ -565,7 +574,17 @@ def learning_context(source, lane, topics=()):
         if (item.get('review') or {}).get('selection_complete_skip'):
             continue  # untouched items are skipped, not an explicit editorial rejection
         draft=item.get('copy_revision') or {}
-        sign = 1 if decision in {'approve','approved','queued','rendering','rendered','favorite','favorited'} else -1 if decision in {'reject','rejected'} else 0
+        website=item.get('website_clip_decision') or {}
+        current=(current_reviews.get(item.get('request_id')) or {}).get(item.get('asset_id'))
+        if current is not None:
+            from finished_clip_review import owner_decision_verified
+            if not owner_decision_verified(current) or current.get('choice')=='pending_owner_review':
+                continue  # An old positive event cannot override a later dispute.
+        if website:
+            from finished_clip_review import owner_decision_verified
+            if not owner_decision_verified(website):
+                continue
+        sign = 1 if decision in {'approve','approved','favorite','favorited'} else -1 if decision in {'reject','rejected'} else 0
         if item.get('rejection_reason') in {'inaccurate_transcript','unsuitable_framing','bad_audio','unnecessary_length','incomplete_thought'}:
             sign=0  # production/boundary faults are not a blanket dislike of the topic
         if draft.get('favorite'):
