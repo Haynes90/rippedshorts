@@ -2599,6 +2599,7 @@ def _build_contiguous_topic_segments(
     minimum_seconds: float | None = None,
 ) -> list[dict]:
     """Validate selected standalone highlights without forcing full-timeline coverage."""
+    import math
     ordered = sorted(transcript_segments, key=lambda item: float(item.get("start", 0)))
     if not ordered:
         return []
@@ -2619,6 +2620,15 @@ def _build_contiguous_topic_segments(
 
     candidates = []
     for proposal_rank, suggestion in enumerate(suggestions,1):
+        from selection_specs import SelectorValidationError
+        if not isinstance(suggestion,dict):
+            raise SelectorValidationError('highlight_construction',field='candidate',position=proposal_rank-1,value=suggestion)
+        score=suggestion.get('score')
+        try:
+            score=float(score) if score is not None else None
+            if score is not None and (not math.isfinite(score) or not 0<=score<=100):raise ValueError()
+        except (ValueError,TypeError):
+            raise SelectorValidationError('highlight_construction',field='score',position=proposal_rank-1,value=suggestion.get('score')) from None
         try:
             proposed_start = float(suggestion.get("start"))
             proposed_end = float(suggestion.get("end"))
@@ -2651,8 +2661,8 @@ def _build_contiguous_topic_segments(
                 "reason": str(suggestion.get("reason") or "").strip(),
                 "transcript": " ".join(included),
                 "aspect_ratio": "16:9",
-                "_selection_score": float(suggestion.get("score", 0) or 0),
-                "score": float(suggestion["score"]) if suggestion.get("score") is not None else None,
+                "_selection_score": score or 0,
+                "score": score,
                 "original_ai_rank": proposal_rank,
                 "selection_provenance": suggestion.get('selection_provenance') or {},
             }

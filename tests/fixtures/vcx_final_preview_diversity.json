@@ -1,0 +1,157 @@
+{
+  "basis": "Retained final timing-only regression: production transcripts and editorial assessments remain local.",
+  "clips": [
+    {
+      "asset": "short:1",
+      "format": "9:16",
+      "bounds": [
+        223.33999633789062,
+        265.12
+      ]
+    },
+    {
+      "asset": "short:2",
+      "format": "9:16",
+      "bounds": [
+        649.3400001525879,
+        680.4929963569335
+      ]
+    },
+    {
+      "asset": "short:4",
+      "format": "9:16",
+      "bounds": [
+        1294.566982779297,
+        1378.7035854414062
+      ]
+    },
+    {
+      "asset": "short:6",
+      "format": "9:16",
+      "bounds": [
+        3074.199996948242,
+        3082.4400024414062
+      ]
+    },
+    {
+      "asset": "short:10",
+      "format": "9:16",
+      "bounds": [
+        3040.582948,
+        3056.9976652207033
+      ]
+    },
+    {
+      "asset": "short:11",
+      "format": "9:16",
+      "bounds": [
+        1839.062653,
+        1854.060001373291
+      ]
+    },
+    {
+      "asset": "short:12",
+      "format": "9:16",
+      "bounds": [
+        2257.476054,
+        2322.72
+      ]
+    },
+    {
+      "asset": "short:13",
+      "format": "9:16",
+      "bounds": [
+        128.1199951171875,
+        180.21909055859376
+      ]
+    },
+    {
+      "asset": "short:14",
+      "format": "9:16",
+      "bounds": [
+        1175.1199951171875,
+        1245.5140825
+      ]
+    },
+    {
+      "asset": "short:17",
+      "format": "9:16",
+      "bounds": [
+        879.5868275,
+        949.4145945
+      ]
+    },
+    {
+      "asset": "short:24",
+      "format": "9:16",
+      "bounds": [
+        3160.5644715,
+        3206.699996948242
+      ]
+    },
+    {
+      "asset": "short:25",
+      "format": "9:16",
+      "bounds": [
+        3352.593842,
+        3370.083834
+      ]
+    },
+    {
+      "asset": "short:26",
+      "format": "9:16",
+      "bounds": [
+        3256.564489,
+        3275.632054
+      ]
+    },
+    {
+      "asset": "short:27",
+      "format": "9:16",
+      "bounds": [
+        3495.5,
+        3514.0800170898438
+      ]
+    },
+    {
+      "asset": "short:29",
+      "format": "9:16",
+      "bounds": [
+        1442.7200012207031,
+        1455.138955
+      ]
+    },
+    {
+      "asset": "highlight:4",
+      "format": "16:9",
+      "bounds": [
+        2810.14,
+        3066.680363
+      ]
+    },
+    {
+      "asset": "highlight:5",
+      "format": "16:9",
+      "bounds": [
+        3074.199996948242,
+        3292.3200073242188
+      ]
+    },
+    {
+      "asset": "highlight:7",
+      "format": "16:9",
+      "bounds": [
+        1427.9145675,
+        1854.060001373291
+      ]
+    },
+    {
+      "asset": "highlight:8",
+      "format": "16:9",
+      "bounds": [
+        2061.127308,
+        2257.4200134277344
+      ]
+    }
+  ]
+}

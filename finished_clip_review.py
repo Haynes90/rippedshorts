@@ -13,6 +13,54 @@ EDIT_FIELDS = {'boundaries', 'topic_context', 'caption', 'framing', 'audio'}
 PROOF = ('media_duration', 'video_stream', 'audio_stream', 'format_valid', 'export_edges')
 
 
+def owner_decision_verified(decision):
+    """An explicit owner-link attestation, never a render or inherited actor ID.
+
+    Capability-link authentication is recorded honestly: it cannot independently
+    establish a physical person's identity or distinguish malicious automation.
+    """
+    proof=decision.get('provenance') or {}
+    return (decision.get('verification_status')=='owner_attested'
+            and proof.get('source')=='owner_website'
+            and proof.get('authentication')=='bearer_review_link'
+            and bool(proof.get('session_sha256')))
+
+
+def reconcile_disputed(request_id, expected, *, actor, reason):
+    """Explicit authorized operator action only; no HTTP route or auto-repair.
+
+    Exact decision hashes fence the transition; original decisions, playback and
+    selection evidence live in the existing immutable audit ledger/history.
+    """
+    if not actor or not reason or not expected:raise ValueError('Audited reconciliation identity/reason required')
+    from production_intelligence import identity,record
+    with closing(connect()) as db,db:
+        db.execute('BEGIN IMMEDIATE')
+        row=db.execute('SELECT state_json FROM telegram_requests WHERE request_id=?',(request_id,)).fetchone()
+        if not row:raise ValueError('Request not found')
+        state=json.loads(row[0])
+        if any(state.get(k) for k in ('schedule_master','schedule_requested_at','copy_review_completed_at')):
+            raise ValueError('Reconcile downstream handoff before changing approval state')
+        decisions=state.get('website_clip_reviews') or {}
+        if any(asset not in decisions or identity(decisions[asset])!=fingerprint for asset,fingerprint in expected.items()):
+            raise ValueError('Decision changed; reread authoritative records')
+        audit=dict(request_id=request_id,actor=actor,reason=reason,at=datetime.now(timezone.utc).isoformat(),
+                   decisions={a:decisions[a] for a in expected},playback={a:(state.get('website_playback_checks') or {}).get(a) for a in expected})
+        audit_id='owner-review-reconciliation:'+identity(audit)
+        record('owner_review_reconciliation',audit_id,audit,db=db)
+        for asset in expected:
+            old=decisions[asset]
+            decisions[asset]=dict(choice='pending_owner_review',verification_status='disputed',
+                version=old.get('version',0)+1,media_revision=old.get('media_revision'),
+                actor=actor,decided_at=audit['at'],reconciliation_id=audit_id,
+                prior_versions=list(old.get('prior_versions') or [])+[{k:v for k,v in old.items() if k!='prior_versions'}])
+            check=(state.get('website_playback_checks') or {}).get(asset)
+            if check:state['website_playback_checks'][asset]={**check,'verified':False,'verification_status':'disputed','reconciliation_id':audit_id}
+        state['website_clip_reviews']=decisions
+        db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(state),request_id))
+    return dict(receipt_id=audit_id,request_id=request_id,assets=list(expected),scheduling_started=False,publishing_started=False)
+
+
 def clips(request_id, state, comparisons=()):
     result = []
     legacy_units = None
@@ -57,12 +105,16 @@ def clips(request_id, state, comparisons=()):
             diagnostics=review.get('render_diagnostics') or {}, finished=finished,
             media_url=url if finished else '', bounds=bounds, media_revision=fingerprint,
             media_receipt_id=candidate.get('media_receipt_id'),
-            decision=decision, approval_current=bool(decision.get('choice') == 'approve' and finished and decision.get('media_revision') == fingerprint),
+            decision=decision, decision_verified=owner_decision_verified(decision),
+            approval_current=bool(decision.get('choice') == 'approve' and finished and decision.get('media_revision') == fingerprint
+                                  and (owner_decision_verified(decision) or copy_frozen(state,asset))),
             frozen=copy_frozen(state, asset), preview=state.get('preview_first_version')==1))
     return result
 
 
-def save(request_id, asset_id, body):
+def save(request_id, asset_id, body, *, authorization=None):
+    if authorization and authorization.get('source')=='technical_validation':
+        raise ValueError('Technical validation cannot submit owner decisions')
     choice = body.get('choice')
     reason = body.get('reason') or ''
     feedback = str(body.get('feedback') or '')[:2000]
@@ -97,7 +149,7 @@ def save(request_id, asset_id, body):
                 raise ValueError('Explicitly confirm the framing of this exact preview')
             if any(b.startswith(asset_id+': ') for b in delivery_blockers(request_id, state) if 'clip approval' not in b):
                 raise ValueError('The finished render does not match the editorial/framing approval')
-        if (current and current.get('choice')==choice and current.get('media_revision')==item['media_revision']
+        if (current and owner_decision_verified(current) and current.get('choice')==choice and current.get('media_revision')==item['media_revision']
                 and current.get('reason','')==(reason if choice=='reject' else '')
                 and current.get('feedback','')==feedback and current.get('changed_fields',[])==fields
                 and (state.get('preview_first_version')!=1 or current.get('framing_reviewed')==(body.get('framing_verified') is True and choice=='approve'))):
@@ -107,18 +159,20 @@ def save(request_id, asset_id, body):
             media_revision=item['media_revision'], version=current.get('version', 0)+1,
             actor=str(row['user_id']), decided_at=datetime.now(timezone.utc).isoformat(),
             approval_scope='clip_editorial_only', native_invitation_authorized=False)
+        decision['provenance']=dict(authorization or {'source':'internal_unverified'})
+        decision['verification_status']='owner_attested' if (authorization or {}).get('source')=='owner_website' and (authorization or {}).get('session_sha256') else 'unverified'
         if state.get('preview_first_version')==1:
             decision['framing_reviewed']=body.get('framing_verified') is True and choice=='approve'
         if choice != 'reject':
             decision['reason'] = ''
         decision['prior_versions'] = list(current.get('prior_versions') or []) + ([{k:v for k,v in current.items() if k != 'prior_versions'}] if current else [])
         state.setdefault('website_clip_reviews', {})[asset_id] = decision
-        if choice == 'approve':
+        if choice == 'approve' and owner_decision_verified(decision):
             state.setdefault('website_playback_checks', {})[asset_id] = dict(
                 verified=True, media_url=item['media_url'], media_revision=item['media_revision'],
                 verified_by=str(row['user_id']), verified_at=decision['decided_at'])
         copy_added=False
-        if state.get('preview_first_version')==1:
+        if state.get('preview_first_version')==1 and owner_decision_verified(decision):
             from render_recovery import LANES, asset_id as identity
             for lane,(key,review_key) in LANES.items():
                 for index,candidate in enumerate(state.get(key,{}).get('segments') or []):
@@ -142,7 +196,7 @@ def save(request_id, asset_id, body):
                     'video_title':selected.get('title') or '', 'video_description':'',
                     'hashtags':'','copy_status':'pending','user_edited':False})
                 copy_added=True  # Separate copy approval; no automatic AI or scheduling.
-        if state.get('review_interface')=='website' and choice=='approve' and not any(d.get('asset_id')==asset_id for d in state.get('copy_drafts') or []):
+        if state.get('review_interface')=='website' and choice=='approve' and owner_decision_verified(decision) and not any(d.get('asset_id')==asset_id for d in state.get('copy_drafts') or []):
             selected=next(a for a in __import__('telegram_intake')._copy_review_assets(state,request_id) if a['asset_id']==asset_id)
             state.setdefault('copy_drafts',[]).append({**selected,'social_caption':'',
                 'video_title':selected.get('title') or '', 'video_description':'',

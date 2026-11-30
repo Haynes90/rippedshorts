@@ -313,6 +313,18 @@ def preview_items(request_id,state):
     return result
 
 
+def editorial_peers(request_id,state,lane,exclude=None):
+    """Actual same-format retained passages, not proposed timestamps or approvals.
+
+    Cross-format companions are deliberately not classified as duplicates.
+    No similarity threshold or replacement editorial rubric is introduced.
+    """
+    return [dict(asset_id=asset,start=clip['start'],end=clip['end'],
+                 transcript=clip.get('transcript'),reason=clip.get('reason'),title=clip.get('title'))
+            for asset,kind,review,clip in preview_items(request_id,state)
+            if kind==lane and asset!=exclude and review.get('status')=='rendered']
+
+
 def generate_preview(request_id,lane,index,source):
     """One bounded existing-renderer operation; no selection or scheduling."""
     from pathlib import Path
@@ -605,9 +617,14 @@ def _preview_lane(request_id,lane,source):
             reconciliation={'reason':str(exc),'diagnostics':exc.diagnostics}
             stop_reason='reconciliation_required';break
         except Exception as exc:
+            reconciliation={'reason':'Selector operation failed; inspect retained evidence before retry',
+                'diagnostics':{'error_type':type(exc).__name__,'analysis_id':getattr(exc,'analysis_id',None),
+                    **(getattr(exc,'diagnostics',{}) or {}),
+                    'operational_failure':getattr(exc,'operational_failure',None),
+                    'lane':lane,'pass_number':discovery_pass+1,'retry_requires_review':True}}
             with evidence.database() as db:
                 _put(db,'preview_discovery_hold','preview-discovery-v2:'+request_id+':'+lane+':'+str(discovery_pass),
-                     dict(category=type(exc).__name__,diagnostics=getattr(exc,'diagnostics',{})))
+                     dict(category=type(exc).__name__,diagnostics=reconciliation['diagnostics']))
             stop_reason='discovery_failure';break
         scope=scopes[next_pass-1] if next_pass<=len(scopes) else {'id':'full-source'}
         additions=[];existing_ids={c.get('candidate_id') for c in pool}

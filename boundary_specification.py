@@ -167,7 +167,7 @@ def construct_preview_candidate(request_id,lane,index,source):
                     assessment=_get(db,assessment_id,'boundary_assessment') if assessment_id else None
                 if not assessment:
                     raise
-                if 'EDITORIAL_VALUE_NOT_PRESERVED' in assessment.get('reasons',[]):
+                if any(r in assessment.get('reasons',[]) for r in ('EDITORIAL_VALUE_NOT_PRESERVED','DUPLICATE_EDITORIAL_VALUE')):
                     raise  # A lost recommendation is not another timestamp retry.
                 bounds=assessment['suggested_semantic_bounds']
                 intended_units=assessment.get('suggested_unit_range')
@@ -368,6 +368,11 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
     if intended is not None:
         binding['intended_unit_range']=intended
     editorial_contract=None
+    peers=[]
+    if purpose=='preview' and not approved_revisions:
+        from render_recovery import editorial_peers
+        peers=editorial_peers(request_id,state,'short' if aspect=='9:16' else 'highlight',identity)
+        if peers:binding['diversity_reference_revision']=digest(peers)
     if purpose=='preview' and (construction.get('editorial_content_changed') or construction.get('editorial_validation_required')):
         if not isinstance(construction.get('editorial_origin'),dict):
             raise BoundaryReviewRequired('EDITORIAL_ORIGIN_MISSING')
@@ -409,6 +414,8 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
             note="Surrounding units are context, not automatically included speech. Whole segments are not word-precise.")
         if editorial_contract:
             context['editorial_contract']=editorial_contract
+        if peers:
+            context['qualified_same_format_passages']=peers
         semantic = speech.review_thought(context_units, start, end, aspect, context=context)
         semantic_seconds=time.monotonic()-started
         # Retain the actual response before schema/reference validation. Invalid
@@ -422,6 +429,15 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
         if type(a) is not int or type(b) is not int or not 0 <= a <= b < len(context_units):
             raise BoundaryReviewRequired("SEMANTIC_REFERENCE_INVALID", first_type=type(a).__name__, last_type=type(b).__name__, valid_units=len(context_units))
         reasons = []
+        if peers:
+            diversity=semantic.get('diversity') or {}
+            duplicates=diversity.get('duplicate_asset_ids')
+            if (type(diversity.get('distinct')) is not bool or not isinstance(duplicates,list)
+                    or any(a not in {p['asset_id'] for p in peers} for a in duplicates)
+                    or not isinstance(diversity.get('reason'),str) or not diversity['reason'].strip()):
+                raise BoundaryReviewRequired('DIVERSITY_EVIDENCE_INVALID')
+            if diversity['distinct'] is not True or duplicates:
+                reasons.append('DUPLICATE_EDITORIAL_VALUE')
         if editorial_contract:
             editorial=semantic.get('editorial')
             if not isinstance(editorial,dict):
