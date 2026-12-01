@@ -126,3 +126,13 @@ def test_reconciliation_distinguishes_active_pending_and_genuine_editorial_dispo
     assert summary['counts']['RECOVERY_IN_PROGRESS']==1 and summary['counts']['REDUNDANT']==1
     assert summary['counts']['EDITORIALLY_UNSUITABLE']==1
     assert all('hold_category' not in r for r in preview_status_items(rows))
+
+
+@pytest.mark.parametrize('aspect',['9:16','16:9'])
+def test_retained_provider_failure_is_not_misrepresented_as_boundary_or_editorial_failure(aspect):
+    from clip_review_ui import preview_status_items
+    common=dict(asset_id='request:short:5',format=aspect,number=5,finished=False,render_status='preview_held',diagnostics={})
+    timeout=preview_status_items([{**common,'error':'ReadTimeout'}])[0]
+    assert timeout['disposition']=='RECOVERABLE_TECHNICAL_FAILURE' and 'provider operation' in timeout['label']
+    unknown=preview_status_items([{**common,'error':'HTTPError'}])[0]
+    assert unknown['disposition']=='INTERVENTION_REQUIRED' and 'provider response' in unknown['label']

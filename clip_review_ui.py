@@ -215,7 +215,7 @@ def preview_status_items(items):
     """Creator-safe projection; detailed diagnostic records remain unchanged."""
     statuses=[]
     for item in items:
-        category=(item.get('diagnostics') or {}).get('category') or ''
+        category=(item.get('diagnostics') or {}).get('category') or item.get('error') or ''
         reasons=set((item.get('diagnostics') or {}).get('reasons') or [])|{category}
         disposition='UNRESOLVED_TECHNICAL_FAILURE'
         if item['finished']:
@@ -235,7 +235,15 @@ def preview_status_items(items):
                 'EDITORIAL_VALUE_NOT_PRESERVED':'The adjusted passage did not retain the recommended explanation or payoff.',
                 'CONSTRUCTION_UNRESOLVED':'The bounded validation attempt could not establish complete speech and safe boundaries.',
             }.get(category,'This candidate remains held until its speech, boundaries or media can be verified.')
-            if 'DUPLICATE_EDITORIAL_VALUE' in reasons:
+            if category in {'ReadTimeout','TimeoutError','ConnectionError'}:
+                disposition='RECOVERABLE_TECHNICAL_FAILURE'
+                label='Preview unavailable — provider operation interrupted'
+                reason='A retained provider timeout or connection failure requires bounded checkpoint recovery, not a new source submission.'
+            elif category=='HTTPError':
+                disposition='INTERVENTION_REQUIRED'
+                label='Preview unavailable — provider response needs reconciliation'
+                reason='The retained provider error lacks a complete response; its status and authorization must be reconciled before retry.'
+            elif 'DUPLICATE_EDITORIAL_VALUE' in reasons:
                 disposition='REDUNDANT';reason='The retained assessment identified repeated same-format editorial value.'
             elif 'EDITORIAL_VALUE_NOT_PRESERVED' in reasons:
                 disposition='EDITORIALLY_UNSUITABLE';reason='The retained assessment did not establish the recommended hook, context and payoff.'
