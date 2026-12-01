@@ -281,7 +281,7 @@ def review_thought(words, start, end, aspect, *, context=None):
     result = json.loads(provider_response["choices"][0]["message"]["content"])
     if context is not None and isinstance(result, dict):
         import hashlib
-        result["provenance"] = dict(prompt_version="speech-context-editorial-v6" if context.get('editorial_contract') else "speech-context-v4", response_contract='complete-passage-evidence-v1',prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),
+        result["provenance"] = dict(prompt_version="speech-context-editorial-v5" if context.get('editorial_contract') else "speech-context-v3", response_contract='complete-passage-evidence-v1',prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),
                                     provider="openai", model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"))
         from production_intelligence import prompt_evidence
         measured=prompt_evidence(os.getenv('OPENAI_MODEL','gpt-4o-mini'),prompt,aspect,
