@@ -28,6 +28,11 @@ def test_three_ready_two_held_one_deferred_gallery_and_counts(previews,monkeypat
         data=client.get(base).json();page=client.get('/review/'+p['token']).text
         assert len(data['clips'])==3 and all(c['finished'] for c in data['clips'])
         assert data['preview_review_total']==3 and data['preview_review_completed']==0
+        assert 'Partial preview review' in data['processing_status']
+        assert data['preview_completion']['status']=='PARTIAL'
+        assert data['preview_completion']['total']==6
+        assert data['preview_completion']['unresolved']==3
+        assert not data['preview_completion']['technical_completion']
         assert page.count('class="clip-card"')==3 and page.count('<video controls playsinline')==3
         assert page.count('I watched this finished clip')==3
         assert 'BoundaryReviewRequired' not in page and 'Finished video unavailable' not in page

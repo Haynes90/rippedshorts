@@ -182,8 +182,29 @@ def _sentence(words):
             "text": " ".join(w["word"] for w in words), "words": words}
 
 
+def thought_response_schema(unit_count, context=None):
+    """Provider contract for existing validation fields, not an editorial rubric."""
+    def obj(properties):
+        return dict(type='object',properties=properties,required=list(properties),additionalProperties=False)
+    flag={'type':'boolean'};text={'type':'string'}
+    ref=dict(type='integer',minimum=0,maximum=unit_count-1)
+    fields=dict(complete_start=flag,complete_end=flag,complete_thought=flag,
+        first_word=ref,last_word=ref,reason=text)
+    if context is not None:
+        refs=dict(type='array',items=ref,minItems=1)
+        fields.update(context_sufficient=flag,setup_units=refs,payoff_units=refs)
+        if context.get('editorial_contract'):
+            fields['editorial']=obj(dict(eligible=flag,original_message_preserved=flag,
+                hook_fulfilled=flag,payoff_preserved=flag,score=dict(type='number',minimum=0,maximum=100),reason=text))
+        if context.get('qualified_same_format_passages'):
+            fields['diversity']=obj(dict(distinct=flag,duplicate_asset_ids=dict(type='array',items=dict(type='string',
+                enum=[p['asset_id'] for p in context['qualified_same_format_passages']])),reason=text))
+    return dict(type='json_schema',json_schema=dict(name='complete_passage_evidence',strict=True,schema=obj(fields)))
+
+
 def review_thought(words, start, end, aspect, *, context=None):
     """Use surrounding speech to assess setup, sentence, and payoff together."""
+    if not words:raise CompletionReviewRequired('Passage has no supplied speech units')
     # Provider/retention metadata is not speech. Keep all actual words, timing,
     # sentence and speaker evidence, without echoing unrelated nested payloads.
     speech_fields=('word','text','start','end','speaker','segment_index','word_index',
@@ -254,13 +275,13 @@ def review_thought(words, start, end, aspect, *, context=None):
         json={"model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
               "messages": [{"role": "system", "content": "You are a conservative clip boundary reviewer. Return JSON."},
                            {"role": "user", "content": prompt}],
-              "response_format": {"type": "json_object"}}, timeout=(15, 600))
+              "response_format": thought_response_schema(len(words),context)}, timeout=(15, 600))
     response.raise_for_status()
     provider_response=response.json()
     result = json.loads(provider_response["choices"][0]["message"]["content"])
     if context is not None and isinstance(result, dict):
         import hashlib
-        result["provenance"] = dict(prompt_version="speech-context-editorial-v5" if context.get('editorial_contract') else "speech-context-v3", prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),
+        result["provenance"] = dict(prompt_version="speech-context-editorial-v5" if context.get('editorial_contract') else "speech-context-v3", response_contract='complete-passage-evidence-v1',prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),
                                     provider="openai", model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"))
         from production_intelligence import prompt_evidence
         measured=prompt_evidence(os.getenv('OPENAI_MODEL','gpt-4o-mini'),prompt,aspect,

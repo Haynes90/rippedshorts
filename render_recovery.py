@@ -281,6 +281,12 @@ def preview_items(request_id,state):
     if state.get('preview_first_version') != 1:
         return result
     with evidence.database() as db:
+        from durable_jobs import _utc_now
+        active_lanes=set()
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='durable_job_leases'").fetchone():
+            active_lanes={lane for lane in LANES if db.execute(
+                "SELECT 1 FROM durable_job_leases WHERE job_id=? AND action=? AND state='RUNNING' AND lease_until>?",
+                (request_id,'preview-discovery:'+lane,_utc_now().isoformat())).fetchone()}
         for lane,(key,review_key) in LANES.items():
             for index,candidate in enumerate((state.get(key) or {}).get('segments') or []):
                 identity=asset_id(request_id,lane,candidate,index)
@@ -308,7 +314,7 @@ def preview_items(request_id,state):
                     review={**review,'status':'preview_held','render_error':held['category'],
                             'render_diagnostics':held.get('diagnostics') or {}}
                 else:
-                    review={**review,'status':'preview_pending'}
+                    review={**review,'status':'preview_running' if lane in active_lanes else 'preview_pending'}
                 result.append((identity,lane,review,clip))
     return result
 

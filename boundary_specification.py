@@ -4,7 +4,7 @@ No selection, boundary-edit approval, retry, upload or scheduling operations her
 Unresolved evidence produces an immutable assessment/hold, never repaired references.
 """
 from copy import deepcopy
-from decimal import Decimal, ROUND_HALF_EVEN, ROUND_FLOOR
+from decimal import Decimal, ROUND_HALF_EVEN, ROUND_FLOOR, ROUND_CEILING
 import hashlib
 import math
 import os
@@ -26,7 +26,8 @@ class BoundaryReviewRequired(speech.CompletionReviewRequired):
 
     def __init__(self, reason, **details):
         super().__init__("Pre-render boundary review required: " + reason,
-                         dict(stage="pre_render_boundaries", category=reason, version=VERSION, **details))
+                         dict(stage="pre_render_boundaries", category=reason, version=VERSION,
+                              response_contract='complete-passage-evidence-v1', **details))
 
 
 def _hash_file(path):
@@ -67,9 +68,13 @@ def construct_preview_candidate(request_id,lane,index,source):
             if prior['status']=='VALIDATED' and prior['revision']==preview_ticket(request_id,state,identity)['revision']:
                 return candidate
             raise BoundaryReviewRequired('CONSTRUCTION_HELD_OR_CHANGED',result_id=operation+':result')
-        if _get(db,operation+':intent','candidate_construction_intent'):
+        intent=_get(db,operation+':intent','candidate_construction_intent')
+        resume=_get(db,operation+':resume','candidate_construction_checkpoint')
+        construction_binding=digest([candidate,state.get('source_validation'),state.get('topic_source_segments')])
+        if intent and (not resume or resume.get('binding')!=construction_binding):
             raise BoundaryReviewRequired('CONSTRUCTION_RUNNING_OR_UNCERTAIN')
-        _put(db,'candidate_construction_intent',operation+':intent',dict(candidate=deepcopy(candidate)))
+        if not intent:
+            _put(db,'candidate_construction_intent',operation+':intent',dict(candidate=deepcopy(candidate)))
     original_candidate=deepcopy(candidate)
     aspect='9:16' if lane=='short' else '16:9'
     duration=speech.media_duration(source)
@@ -120,7 +125,22 @@ def construct_preview_candidate(request_id,lane,index,source):
                     at=Decimal(str(anchor))
                     quiet_low=Decimal(str(left))+ACOUSTIC_UNCERTAINTY
                     quiet_high=Decimal(str(right))-ACOUSTIC_UNCERTAINTY
-                    choices.append(float(at if low<=at<=high and quiet_low<at<quiet_high else (low+high)/2))
+                    resolved=feasible_cut(low,high,at if low<=at<=high and quiet_low<at<quiet_high else (low+high)/2)
+                    if resolved is not None:choices.append(resolved)
+            if not choices and all(u['timing_basis']=='provider_word_timing' for u in included):
+                # Reuse the validator's existing alternative to measured quiet.
+                # This is evidence-based speech capture, never invented silence.
+                if edge=='start':
+                    low=Decimal('0')
+                    high=Decimal(str(first))-TIMED_CAPTURE_MARGIN
+                else:
+                    low=Decimal(str(last))+TIMED_CAPTURE_MARGIN
+                    high=Decimal(str(duration))
+                    if aspect=='9:16':high=min(high,Decimal(str(start))+90)
+                    else:low=max(low,Decimal(str(start))+180)
+                resolved=feasible_cut(low,high,anchor)
+                if resolved is not None and not any(u['start']<resolved<u['end'] for u in units):
+                    choices.append(resolved)
             if choices:
                 cut=min(choices,key=lambda t:abs(t-anchor))
                 if edge=='start': start=cut
@@ -141,9 +161,18 @@ def construct_preview_candidate(request_id,lane,index,source):
                 acoustic_margin_basis='measured_quiet_outside_complete_intended_speech',
                 editorial_content_changed=[i for i,u in enumerate(units) if u in included]!=original_units)}
 
-    bounds=[candidate['start'],candidate['end']]; intended_units=None
+    bounds=[candidate['start'],candidate['end']]; intended_units=None;assessment_id=None
+    next_step=0
+    if resume:
+        candidate=resume['candidate'];bounds=resume['bounds'];intended_units=resume['intended_units']
+        seen=set(resume['seen']);next_step=resume['step'];assessment=resume['assessment'];assessment_id=resume['assessment_id']
     try:
-        for step in range(3):
+        for step in range(next_step,3):
+            checkpoint=dict(binding=construction_binding,step=step,candidate=deepcopy(candidate),bounds=bounds,
+                intended_units=intended_units,seen=sorted(seen),assessment=assessment,assessment_id=assessment_id)
+            # Each construction step may admit fresh acoustic/provider work.
+            # Preserve the durable intent when the owning execution budget ends.
+            with evidence.database() as db:preview_authority(db,request_id,admission=True)
             draft=resolve(bounds,intended_units)
             signature=construction_signature(draft,sample_rate)
             if signature in seen:
@@ -185,12 +214,23 @@ def construct_preview_candidate(request_id,lane,index,source):
                     revision=preview_ticket(request_id,latest,identity)['revision'],specification_id=prepared['boundary_specification_id']))
             return prepared
         raise BoundaryReviewRequired('CONSTRUCTION_UNRESOLVED',reasons=assessment['reasons'] if assessment else [])
-    except (PreviewStopped,PreviewConflict):
+    except PreviewStopped as exc:
+        if exc.reason=='discovery_time_budget':
+            with evidence.database() as db:
+                preview_authority(db,request_id)
+                _put(db,'candidate_construction_pause',operation+':pause:'+str(step),checkpoint)
+                evidence.record('candidate_construction_checkpoint',operation+':resume',checkpoint,db=db)
+        raise
+    except PreviewConflict:
         raise
     except Exception as exc:
         with evidence.database() as db:
             preview_authority(db,request_id)
-            _put(db,'candidate_construction_result',operation+':result',dict(status='HELD',category=type(exc).__name__,diagnostics=getattr(exc,'diagnostics',{})))
+            diagnostics={**getattr(exc,'diagnostics',{})}
+            if assessment:
+                diagnostics.setdefault('reasons',assessment.get('reasons',[]))
+                diagnostics.setdefault('assessment_id',assessment_id)
+            _put(db,'candidate_construction_result',operation+':result',dict(status='HELD',category=type(exc).__name__,diagnostics=diagnostics))
         raise
 
 
@@ -249,6 +289,17 @@ def transcript_units(transcript, duration):
 # authority for construction progress; never snap approved cuts to video frames.
 FFMPEG_TIME_BASE = 1_000_000
 ACOUSTIC_UNCERTAINTY = Decimal('0.02')
+TIMED_CAPTURE_MARGIN = Decimal('0.1')  # Existing validator contract, not a new padding policy.
+
+
+def feasible_cut(low, high, anchor):
+    """Select only representable FFmpeg seek ticks inside the proven interval."""
+    low,high,anchor=map(lambda v:Decimal(str(v)),(low,high,anchor))
+    first=int((low*FFMPEG_TIME_BASE).to_integral_value(rounding=ROUND_CEILING))
+    last=int((high*FFMPEG_TIME_BASE).to_integral_value(rounding=ROUND_FLOOR))
+    if first>last:return None
+    tick=int((anchor*FFMPEG_TIME_BASE).to_integral_value(rounding=ROUND_HALF_EVEN))
+    return float(Decimal(min(last,max(first,tick)))/FFMPEG_TIME_BASE)
 
 
 def construction_signature(candidate, sample_rate=None):
@@ -389,6 +440,17 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
             playbook_sha256=hashlib.sha256(rubric.encode()).hexdigest())
         binding['editorial_revision']=digest(editorial_contract)
     key = "boundary-assessment:" + VERSION + ":" + digest(binding)
+    # A corrected response contract gets one versioned cache identity for an
+    # explicitly retried malformed response. Successful semantic work is reused;
+    # a failure of this version remains held rather than generating retry keys.
+    with evidence.database() as db:
+        failed=db.execute("SELECT status,result FROM source_analyses WHERE analysis_id=?",(key,)).fetchone()
+    if failed and failed['status']=='FAILED':
+        import json
+        failure=(json.loads(failed['result'] or '{}').get('validation_failure') or {})
+        from render_recovery import TECHNICAL_PROPOSAL_FAILURES
+        if failure.get('category') in TECHNICAL_PROPOSAL_FAILURES and failure.get('response_contract')!='complete-passage-evidence-v1':
+            key+=':structured-evidence-v1'
 
     # Technical source evidence is cached independently of the semantic verdict.
     # A changed threshold must not repeat an unchanged editorial model request.
@@ -476,12 +538,13 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
         # transition with background sound. Segment timestamps cannot do this.
         word_timed = all(u['timing_basis']=='provider_word_timing' for u in chosen)
         for edge,cut in [('start',start),('end',end)]:
-            margin = chosen[0]['start']-cut if edge=='start' else cut-chosen[-1]['end']
+            margin = (Decimal(str(chosen[0]['start']))-Decimal(str(cut)) if edge=='start'
+                      else Decimal(str(cut))-Decimal(str(chosen[-1]['end'])))
             crossing = any(u['start'] < cut < u['end'] for u in units)
             edges[edge]['neighboring_timing_crosses_cut'] = crossing
-            edges[edge]['timed_capture_supported'] = word_timed and margin >= .1 and not crossing
-            edges[edge]['timing_allowance_seconds'] = .1 if word_timed else None
-            edges[edge]['captured_margin_seconds'] = margin
+            edges[edge]['timed_capture_supported'] = word_timed and margin >= TIMED_CAPTURE_MARGIN and not crossing
+            edges[edge]['timing_allowance_seconds'] = float(TIMED_CAPTURE_MARGIN) if word_timed else None
+            edges[edge]['captured_margin_seconds'] = float(margin)
         if not all(v["measured_clear"] or v['timed_capture_supported'] for v in edges.values()):
             reasons.append("ACOUSTIC_EDGE_UNRESOLVED")
         return dict(version=VERSION, binding=binding, status="HELD" if reasons else "VALIDATED",
@@ -495,6 +558,11 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
             suggested_unit_range=[left+a,left+b],
             boundary_changes_applied=False, approval_scope="existing_selected_asset_only")
 
+    # Admission is outside cached_analysis: a paused execution must not poison
+    # the immutable semantic cache with a persisted provider-failure verdict.
+    if purpose=='preview':
+        from render_recovery import preview_authority
+        with evidence.database() as db:preview_authority(db,request_id,admission=True)
     assessment = evidence.cached_analysis(key, analyze)
     with evidence.database() as db:
         _put(db, "boundary_assessment", key, assessment)

@@ -150,6 +150,9 @@ def test_missing_editorial_evidence_is_distinct_from_genuine_rejection(passage,m
 
 def test_retained_nonconvergence_and_unsupported_edges_remain_holds(passage,monkeypatch):
     p=passage;draft_fixture(p,monkeypatch);before=p['read']()
+    # Segment-only timing has no word-margin alternative. Word-precise viable
+    # transitions are independently covered by the constructor/validator tests.
+    before['topic_source_segments'][0].pop('words');p['write'](before)
     monkeypatch.setattr(boundary,'acoustic_edge',lambda *a:dict(quiet_intervals=[],measured_clear=False,source_sample_rate=48000))
     with pytest.raises(boundary.BoundaryReviewRequired,match='NO_EVIDENCE_SUPPORTED_PROGRESS'):
         boundary.construct_preview_candidate('request','short',0,p['source'])

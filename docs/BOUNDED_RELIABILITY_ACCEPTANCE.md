@@ -1,5 +1,57 @@
 # Bounded review-to-scheduling reliability assessment
 
+## Autonomous construction corrective action — November 30
+
+Current scope extends the existing contracts below, not the earlier source's
+acceptance result. Engineering baseline: PR122. Historical source recovery and
+fresh-source autonomous success remain separate cohorts. Physical iOS playback
+is an open acceptance gate; Chromium and decoded audio are not device listening.
+
+| Defect / first detectable point | Earliest owner and correction | Dependencies / protected behavior | Verification / rollback |
+|---|---|---|---|
+| Constructor searches quiet only although validator permits supported word transitions | `boundary_specification.construct_preview_candidate` uses the existing 100ms timed-speech margin only for measured word timing, without crossing neighboring words | Both formats, TCB/TDOG construction; shared validator remains available to other routes. No invented word timing, silence or editorial eligibility | Different sample rates, adjacent speech, segment-only evidence; revert code, retain immutable media/history |
+| Constructor may choose an unrepresentable timestamp inside a narrow feasible interval | `feasible_cut` chooses an actual FFmpeg microsecond tick inside the interval; no tick means no supported choice | Existing exact-bound specification, source hash and render/export consumers unchanged; no relaxation of 20ms requirement | Submicrosecond intervals, existing timing fixtures, consume/export contracts; no changes to frozen legacy timestamps |
+| Budget expires within construction, leaving an unresumable intent or poisoning analysis cache | Check admission before each step and before entering the semantic cache; persist only a known safe budget-pause checkpoint bound to candidate/source/transcript | Existing lease fencing, immutable assessments, finalization and restart mechanisms. Unknown/interrupted provider outcomes remain held | Pause/resume and changed-binding tests plus release guards; no unbounded retries. An admitted provider call still has its existing 15s connect/600s read timeout and is not forcibly interrupted |
+| Malformed semantic references or missing required editorial fields first caught after provider response | Existing `review_thought` requests strict structured output for the already-required evidence fields and supplied reference range | Existing prompts/playbooks unchanged; local validation remains independent. No reconstructed historical responses or technical-negative learning | Provider payload schema and invalid-reference/editorial regressions; provider rejection is a held technical failure, not an editorial rejection |
+| Any render incorrectly implies complete candidate preparation | Existing API adds pure `preview_completion` reconciliation over every candidate; unresolved work remains PARTIAL/intervention-required | Owner counts, media revisions, scheduling eligibility and approval gates unchanged | Mixed ready/held/deferred integration fixture; old fields retained |
+| Technical cards interrupt normal editorial review | Existing gallery keeps verified players first and groups historical holds in a collapsed processing section | Numbering, transcripts, diagnostic anchors/history preserved; no technical approval controls | Gallery ordering and owner submission regressions |
+
+### Stage contracts mapped to the existing implementation
+
+All stages preserve stable request/source identities. Completion requires the
+named evidence, not a successful notification. Existing SQLite records own local
+state; retained-media and external provider receipts own their external results.
+
+| Logical stage | Existing owner / required output and completion evidence | Failure / recovery ownership and regression coverage |
+|---|---|---|
+| Intake and duplicates | `telegram_intake`, `source_ingestion`: stable request and source, unfinished checkpoint reuse | Intake/recovery and source-hardening tests; no duplicate request to escape a hold |
+| Metadata/media | `source_ingestion`, AudioMaster handoff: authorized metadata and checksummed retained source | Existing acquisition/storage classification and retained-source tests |
+| Audio preparation | `main`: decodable source passage with audio proof | Independent audio gate, stored-transcript/media tests |
+| Transcription | `transcript_timing`, handoff normalization: measured words/segments/speakers and source revision | Reuse authoritative transcript; normalization/timing tests |
+| Topic mapping | `hierarchical_intelligence`: source-bound complete topic/conversation map | Durable cached analyses; topic-reference tests |
+| Discovery | `intelligence_workflow`, `render_recovery`: checkpointed coverage and proposals, separate output ceilings | Finite scope/budget stops are not proof of candidate completion; discovery guards |
+| Semantic construction | `boundary_specification`, `clip_completion`: complete setup/payoff and valid cited units | Bounded versioned construction; semantic and changed-passage tests |
+| Sentence/speech edges | Same constructor/validator: complete intended units captured | Shared context and reference checks; sentence-first tests |
+| Acoustic edges | Same timing helpers: measured quiet or existing supported word-timing alternative | Independent acoustic threshold and sample-rate tests |
+| Editorial/format | Existing Docs/Sheets specifications and `prepare_for_render`: final passage satisfies original recommendation and format | Missing evidence is technical, false editorial evidence stays a hold; editorial tests |
+| Diversity | Existing same-format `editorial_peers` and semantic evidence | Distinct complete thought, cross-format companions preserved; integrity tests |
+| Rendering | `render_complete_clip`: consume immutable validated boundary specification | FFmpeg uses those exact bounds; boundary/render tests |
+| Export verification | Existing source/export correlation, full decode and dimensions/audio proof | Failed output never becomes a playable approval target; export tests |
+| Retention/delivery | Existing Drive receipt and authenticated media proxy | Receipt identity, range/auth checks; retained-upload/player tests |
+| Candidate reconciliation | `preview_completion`: every candidate disposition counted, technical unknowns explicit | Pure projection; never deletes holds or converts them to owner rejection |
+| Review readiness | Existing review API: partial versus resolved, verified players only | Gallery/processing-state tests; no claim of physical Safari from emulation |
+| Owner review | Existing website durable, revision-guarded attestation | Technical sessions cannot vote; approval-integrity/persistence tests |
+| Scheduling handoff | Existing final gates/outbox: exact approved batch with durable acknowledgment | Existing idempotent receipt reconciliation, no acceptance replay |
+| Publication verification | ScheduleMaster provider receipt and destination retrieval | Separate destination authorization; queue acceptance is not publication |
+| Cleanup | Existing dependency-aware completion and 48-hour temporary-preview policy | Preserve active reviews/final media/source dependencies; retention tests |
+
+Configuration authority remains editable Google Docs and Sheets with the existing
+recorded fallback/provenance, brand/format learning isolation and no quota padding.
+This change does not edit those documents or portfolio destination configuration.
+Local synthetic regression results do not establish production effectiveness or
+the 90% autonomous target. Record actual deployment/recovery/device outcomes in
+the shared reliability register before closing this corrective action.
+
 Scope: the existing November 20 request and its six owner-approved assets. No
 transcription, discovery, rendering, publishing, credential changes or architecture changes.
 
