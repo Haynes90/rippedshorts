@@ -287,12 +287,14 @@ def _payload_for_session(token: str) -> dict[str, Any]:
         "candidates": candidates,
         "candidate_total": len(candidates),
         "candidate_reviewed": sum(bool(c['choice']) for c in candidates),
-        "processing_status": (('Finished-video review ready' if gallery else
+        "processing_status": (('Partial preview review — candidate processing remains unresolved' if gallery and len(gallery)<len(verified_clips) else
+            'Finished-video review ready' if gallery else
             'Preparing rendered previews' if any(c['render_status']=='preview_pending' for c in verified_clips) else
             'No playable previews — candidate validation needs review') if state.get('preview_first_version')==1
             else processing_label(row['status'],state,candidates,gallery)),
         "processing_stage": state.get('stage') or row['status'],
         "preview_first": state.get('preview_first_version')==1,
+        "preview_completion": __import__('clip_review_ui').preview_completion(verified_clips) if state.get('preview_first_version')==1 else None,
         "acceptance_demo": bool(state.get('acceptance_demo')),
         "batch_summary": batch,
         "candidate_evidence": candidate_evidence,

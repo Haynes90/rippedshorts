@@ -17,7 +17,10 @@ def processing_label(status, state, candidates, finished):
     stage=state.get('stage') or status
     if stage in {'error','failed','awaiting_topic_map_review'}:
         return 'Blocked — '+str(state.get('error_type') or 'processing needs review')
-    if finished: return 'Finished-video review ready'
+    if finished:
+        if state.get('preview_first_version')==1 and len(finished)<len(candidates):
+            return 'Partial preview review — candidate processing remains unresolved'
+        return 'Finished-video review ready'
     if any(c['frozen'] for c in candidates): return 'Rendering selected clips'
     if candidates: return 'Candidate review ready'
     if (state.get('transcript_evidence') or {}).get('timed_segments') or state.get('topic_source_segments'):

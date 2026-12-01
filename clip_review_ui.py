@@ -216,9 +216,16 @@ def preview_status_items(items):
     statuses=[]
     for item in items:
         category=(item.get('diagnostics') or {}).get('category') or ''
+        reasons=set((item.get('diagnostics') or {}).get('reasons') or [])|{category}
+        disposition='UNRESOLVED_TECHNICAL_FAILURE'
         if item['finished']:
+            disposition='VERIFIED_PLAYABLE'
             label='Ready to watch';reason='The verified rendered preview is available above.'
+        elif item['render_status']=='preview_running':
+            disposition='RECOVERY_IN_PROGRESS'
+            label='Preview processing';reason='The owning processing lane has a current execution lease.'
         elif item['render_status']=='preview_pending':
+            disposition='INTERVENTION_REQUIRED'
             label='Preview pending';reason='This candidate has not completed preview preparation.'
         else:
             label='Preview unavailable — awaiting boundary resolution'
@@ -228,9 +235,29 @@ def preview_status_items(items):
                 'EDITORIAL_VALUE_NOT_PRESERVED':'The adjusted passage did not retain the recommended explanation or payoff.',
                 'CONSTRUCTION_UNRESOLVED':'The bounded validation attempt could not establish complete speech and safe boundaries.',
             }.get(category,'This candidate remains held until its speech, boundaries or media can be verified.')
+            if 'DUPLICATE_EDITORIAL_VALUE' in reasons:
+                disposition='REDUNDANT';reason='The retained assessment identified repeated same-format editorial value.'
+            elif 'EDITORIAL_VALUE_NOT_PRESERVED' in reasons:
+                disposition='EDITORIALLY_UNSUITABLE';reason='The retained assessment did not establish the recommended hook, context and payoff.'
+            elif category in __import__('render_recovery').TECHNICAL_PROPOSAL_FAILURES:
+                disposition='RECOVERABLE_TECHNICAL_FAILURE'
         statuses.append({**{k:item.get(k) for k in ('asset_id','format','number','title','transcript','bounds','finished')},
-                         'label':label,'explanation':reason})
+                         'label':label,'explanation':reason,'disposition':disposition})
     return statuses
+
+
+def preview_completion(items):
+    """Pure authoritative projection: discovery exhaustion is not media success."""
+    statuses=preview_status_items(items)
+    counts={kind:sum(s['disposition']==kind for s in statuses) for kind in
+        ('VERIFIED_PLAYABLE','EDITORIALLY_UNSUITABLE','REDUNDANT','RECOVERABLE_TECHNICAL_FAILURE',
+         'RECOVERY_IN_PROGRESS','UNRESOLVED_TECHNICAL_FAILURE','INTERVENTION_REQUIRED')}
+    unresolved=sum(counts[k] for k in ('RECOVERABLE_TECHNICAL_FAILURE','RECOVERY_IN_PROGRESS',
+        'UNRESOLVED_TECHNICAL_FAILURE','INTERVENTION_REQUIRED'))
+    return dict(status='PARTIAL' if unresolved and counts['VERIFIED_PLAYABLE'] else
+        'INTERVENTION_REQUIRED' if unresolved or not statuses else 'CANDIDATES_RESOLVED',
+        total=len(statuses),unresolved=unresolved,counts=counts,
+        technical_completion=bool(statuses) and not unresolved)
 
 
 def preview_status_sections(items):
@@ -300,15 +327,19 @@ def finished_cards(items, token, *, statuses=()):
 <p class="meta">Clip approval does not approve copy, invite collaborators or start scheduling.</p></article>''')
     if statuses:
         ordered=dict(zip(card_keys,cards))
+        held_cards=[]
         for item in statuses:
             if item['finished']:continue
             asset=item['asset_id'];key=html.escape(asset.replace(':','-'),quote=True)
             label='Short' if item['format']=='9:16' else 'Highlight'
-            ordered[(item['format'],int(item['number']))]=(f'<article class="gallery-held" id="held-{key}">'
+            held_cards.append(f'<article class="gallery-held" id="held-{key}">'
                 f'<span class="pill">{html.escape(item["format"])}</span><h3>{label} {html.escape(str(item["number"]))}: {html.escape(str(item.get("title") or "Untitled candidate"))}</h3>'
                 f'<p role="status">{html.escape(item["label"])} — not a rendered preview. {html.escape(item["explanation"])}</p>'
                 f'<a href="#preview-status-{key}">View proposed transcript and hold details</a></article>')
         cards=[ordered[k] for k in sorted(ordered,key=lambda k:(k[0]!='9:16',k[1]))]
+        if held_cards:
+            cards.append('<details id="candidate-processing"><summary>Processing status — '+str(len(held_cards))+
+                ' candidates without playable previews</summary>'+''.join(held_cards)+'</details>')
     return ''.join(cards) + FINISHED_REVIEW_SCRIPT
 
 

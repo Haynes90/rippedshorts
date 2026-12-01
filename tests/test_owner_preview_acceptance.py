@@ -64,7 +64,7 @@ video.seekable.length=1;await resumeReviewPreview('a');assert.equal(seeks,1);ass
 '''))
 
 
-def test_held_candidate_appears_in_numbered_sequence_without_decision_controls(review):
+def test_held_candidate_keeps_identity_in_separate_collapsed_processing_section(review):
     r=review;render_fixture(r)
     import finished_clip_review as finished,clip_review_ui as ui
     first=finished.clips('existing',read_state(r))[0]
@@ -73,7 +73,8 @@ def test_held_candidate_appears_in_numbered_sequence_without_decision_controls(r
           'title':'Retained candidate','label':'Preview unavailable — awaiting boundary resolution',
           'explanation':'Complete passage and safe cut points remain unresolved.'}
     page=ui.finished_cards([first,fourth],r['token'],statuses=[held])
-    assert page.index('id="clip-existing-short-1"')<page.index('id="held-existing-short-3"')<page.index('id="clip-existing-short-4"')
+    assert page.index('id="clip-existing-short-1"')<page.index('id="clip-existing-short-4"')<page.index('id="candidate-processing"')<page.index('id="held-existing-short-3"')
+    assert '<details id="candidate-processing">' in page
     section=page.split('id="held-existing-short-3"',1)[1].split('</article>',1)[0]
     assert 'Short 3' in section and 'not a rendered preview' in section
     assert '<video' not in section and 'data-clip-action' not in section
