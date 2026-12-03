@@ -13,6 +13,7 @@ def cache(tmp_path,monkeypatch):
     monkeypatch.setenv('LOCAL_ARTIFACT_RETENTION_HOURS','12')
     database=tmp_path/'ripped_shorts.db';database.write_bytes(b'isolated database')
     monkeypatch.setattr(tg,'DB_PATH',database)
+    monkeypatch.setattr(tg,'SOURCE_DIR',tmp_path/'sources')
     active=tmp_path/'sources'/'telegram-held';active.mkdir(parents=True)
     monkeypatch.setattr(tg,'_active_local_source_dirs',lambda:{active.resolve()})
     # This fixture isolates orphan/active-file behavior with a dummy DB. Real

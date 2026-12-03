@@ -1331,7 +1331,7 @@ def _workflow_result(request_id, state):
 
 @router.get('/api/ripped-shorts/test-runs/{request_id}')
 def workflow_status_by_request(request_id: str, x_schedule_master_secret: str = Header(default=''),
-                               include_operations: bool = False, x_ripped_shorts_secret: str = Header(default='')):
+                               include_operations: bool = False, x_ripped_shorts_secret: str = Header(default=''), include_storage: bool = False):
     """Available before a review session exists, using the existing service secret."""
     import secrets
     import sqlite3
@@ -1340,7 +1340,7 @@ def workflow_status_by_request(request_id: str, x_schedule_master_secret: str = 
     expected=os.getenv('SCHEDULE_MASTER_SHARED_SECRET','').strip()
     if not expected or not secrets.compare_digest(expected,x_schedule_master_secret):
         raise HTTPException(status_code=401,detail='Invalid workflow service secret')
-    if include_operations:
+    if include_operations or include_storage:
         operator=os.getenv('RIPPED_SHORTS_SHARED_SECRET','').strip()
         if not operator or not secrets.compare_digest(operator,x_ripped_shorts_secret):
             raise HTTPException(status_code=401,detail='Invalid operator service secret')
@@ -1354,4 +1354,10 @@ def workflow_status_by_request(request_id: str, x_schedule_master_secret: str = 
         if include_operations:
             from workflow_test_status import operational_snapshot
             result['operations']=operational_snapshot(db,request_id,state)
+        if include_storage:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='intelligence_records'").fetchone():
+                rows=db.execute("SELECT record_id,payload,digest FROM intelligence_records WHERE kind='storage_cleanup_inventory' ORDER BY updated_at DESC LIMIT 4").fetchall()
+                from production_intelligence import identity
+                result['storage']=[dict(record_id=r['record_id'],payload=json.loads(r['payload'])) for r in rows
+                    if identity(json.loads(r['payload']))==r['digest']]
         return result

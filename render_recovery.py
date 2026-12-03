@@ -356,6 +356,63 @@ def preview_items(request_id,state,*,db=None):
     return result
 
 
+
+def source_processing_status(db, request_id, state, mode):
+    """Source dependency, not editorial/delivery completion. Never mutates a candidate."""
+    result={'eligible':False,'reason':'processing_evidence_incomplete','deferred_assets':[]}
+    if state.get('preview_first_version')!=1:
+        return result
+    if not (state.get('source_validation') or {}).get('source_sha256') or not state.get('topic_source_segments'):
+        return result
+    if any(v.get('choice')=='request_adjustment' for v in (state.get('website_clip_reviews') or {}).values()):
+        return {**result,'reason':'owner_adjustment_pending'}
+    tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if 'durable_job_leases' in tables and db.execute(
+        "SELECT 1 FROM durable_job_leases WHERE job_id=? AND state='RUNNING' AND lease_until>?",
+        (request_id,datetime.now(timezone.utc).isoformat())).fetchone():
+        return {**result,'reason':'active_worker'}
+    lanes={'both':('short','highlight'),'shorts':('short',),'topics':('highlight',)}.get(mode)
+    if not lanes:return result
+    for lane in lanes:
+        cp=_get(db,'preview-discovery-checkpoint:'+request_id+':'+lane,'preview_discovery_checkpoint') or {}
+        status=_get(db,'preview-discovery-status:'+request_id+':'+lane,'preview_discovery_status') or {}
+        stop=cp.get('stop_reason')
+        if cp.get('binding')!=preview_source_binding(state):
+            return {**result,'reason':'checkpoint_binding_changed:'+lane}
+        key,_=LANES[lane]
+        count=int(cp.get('cursor') or 0)
+        expected_pool=digest([{k:clip.get(k) for k in ('candidate_id','start','end','transcript','boundary_specification_id')}
+            for clip in ((state.get(key) or {}).get('segments') or [])[:count]])
+        if cp.get('pool_revision')!=expected_pool:
+            return {**result,'reason':'candidate_revision_changed:'+lane}
+        if stop not in {'output_ceiling','selector_empty','no_novel_candidates'}:
+            return {**result,'reason':'discovery_incomplete:'+lane}
+        if stop!='output_ceiling' and ('full-source' not in (cp.get('coverage') or []) or
+            len(set(cp.get('coverage') or [])-{'full-source'}) < int(status.get('source_scope_count') or 1)):
+            return {**result,'reason':'coverage_incomplete:'+lane}
+        key,_=LANES[lane]
+        if int(cp.get('cursor') or 0)<len((state.get(key) or {}).get('segments') or []):
+            return {**result,'reason':'candidate_reconciliation_incomplete:'+lane}
+    items=preview_items(request_id,state,db=db)
+    if not items:return {**result,'eligible':True,'reason':'discovery_complete_no_media'}
+    for asset,lane,review,clip in items:
+        if lane not in lanes:continue
+        if _successful(clip,review):continue  # Includes exact immutable retention binding in preview_items.
+        if review.get('status')!='preview_held':
+            return {**result,'reason':'candidate_work_pending:'+asset}
+        # A bounded hold requiring new authorization is deferred technical work,
+        # never an owner rejection. Its evidence and retained source remain durable.
+        item=preview_ticket(request_id,state,asset)
+        prefix='preview:'+asset+':'+item['revision']
+        hold=_get(db,prefix+':hold','preview_hold')
+        if not hold or not hold.get('retry_requires_review'):
+            return {**result,'reason':'recovery_obligation:'+asset}
+        if review.get('render_diagnostics',{}).get('category')=='RECOVERY_BUDGET_PAUSED':
+            return {**result,'reason':'recovery_checkpoint_pending:'+asset}
+        result['deferred_assets'].append(asset)
+    return {**result,'eligible':True,'reason':'source_processing_complete'}
+
+
 def editorial_peers(request_id,state,lane,exclude=None):
     """Actual same-format retained passages, not proposed timestamps or approvals.
 
@@ -459,6 +516,10 @@ def generate_preview(request_id,lane,index,source):
             if preview_ticket(request_id,current,identity)!=item:
                 raise RenderReviewRequired('Candidate changed during preview; retained media requires reconciliation')
             _put(db,'preview_success',prefix+':success',dict(ticket=item,clip=rendered))
+        try:
+            __import__('telegram_intake')._release_retained_preview_export(request_id,item,rendered,output)
+        except Exception:
+            __import__('logging').getLogger(__name__).warning('Retained preview export cleanup deferred asset=%s',identity)
         return rendered
     except (PreviewStopped,PreviewConflict):
         raise
@@ -576,6 +637,13 @@ def preview_lane(request_id,lane,source):
     finally:
         _PREVIEW_LEASE.reset(token)
         finish(DB_PATH,request_id,action,owner=owner)
+        try:
+            with evidence.database() as db:
+                row,state=_state(db,request_id)
+                eligible=source_processing_status(db,request_id,state,row['mode'])['eligible']
+            if eligible:__import__('telegram_intake')._purge_expired_local_artifacts(paths={__import__('pathlib').Path(source)})
+        except Exception:
+            __import__('logging').getLogger(__name__).warning('Source cleanup deferred request_id=%s',request_id)
 
 
 def _preview_lane(request_id,lane,source):
