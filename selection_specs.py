@@ -374,3 +374,13 @@ def retained_provider_response(stage,provenance):
             raise _invalid('retained_response_content','response',category='SOURCE_IDENTITY_MISMATCH')
     from types import SimpleNamespace
     return SimpleNamespace(status_code=200,json=lambda:envelope,raise_for_status=lambda:None)
+
+
+def source_selector_segments(segments,source):
+    """Supply authoritative identity to the existing prompt without mutating speech."""
+    source_id=source.get('source_video_id')
+    if not source_id:return [dict(s) for s in segments]
+    for position,item in enumerate(segments):
+        if item.get('video_id') not in (None,'',source_id):
+            raise _invalid('transcript_source_identity','video_id',position=position,category='SOURCE_IDENTITY_MISMATCH')
+    return [{**item,'video_id':source_id} for item in segments]

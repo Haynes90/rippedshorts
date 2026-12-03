@@ -43,9 +43,12 @@ def test_authentication_stops_without_body_disclosure_or_retry(previews,monkeypa
     assert 'private credential' not in str(caught.value) and send.call_count==1
 
 
-def test_leased_provider_uses_one_cumulative_budget_not_nested_retries(previews,monkeypatch):
+@pytest.mark.parametrize('failure',[408,409,429,500,requests.ReadTimeout])
+def test_leased_provider_uses_one_cumulative_budget_not_nested_retries(previews,monkeypatch,failure):
     import render_recovery as rr,production_intelligence as pi
-    main,response=configured(monkeypatch);send=Mock(side_effect=[requests.ReadTimeout('private'),requests.ReadTimeout('private'),response])
+    main,response=configured(monkeypatch)
+    first=lambda:Mock(status_code=failure) if isinstance(failure,int) else failure('private')
+    send=Mock(side_effect=[first(),first(),response])
     monkeypatch.setattr(main.requests,'post',send)
     token=rr._PREVIEW_LEASE.set({'automatic_provider_recovery':True})
     try:

@@ -81,4 +81,18 @@ class SelectorContractTests(unittest.TestCase):
         result=spec.selector_result({'segments':[dict(start=0,end=200,score=None),dict(start=250,end=450,score=None),dict(start=500,end=700,score=92)]})
         self.assertEqual([x['score'] for x in result['segments']],[None,None,92]);self.assertTrue(result['discovery_complete'])
 
+    def test_optional_usage_shape_cannot_destroy_successful_content(self):
+        import production_intelligence as pi
+        for details in (None, [], 'invalid', True, {'cached_tokens':False}, {'cached_tokens':-1}, {'cached_tokens':float('nan')}):
+            with self.subTest(details=repr(details)):
+                result=pi.prompt_evidence('existing','prompt','16:9',usage={'prompt_tokens':12,'prompt_tokens_details':details})
+                self.assertEqual(result['provider_usage'],{'prompt_tokens':12})
+
+    def test_source_identity_is_supplied_without_degrading_transcript(self):
+        speech=[{'start':0,'end':20,'text':'Complete.','words':[{'word':'Complete.','start':0,'end':20}],'speaker':'A'}]
+        original=copy.deepcopy(speech)
+        values=spec.source_selector_segments(speech,{'source_video_id':'actual-source'})
+        self.assertEqual(speech,original);self.assertEqual(values[0],{**original[0],'video_id':'actual-source'})
+        with self.assertRaises(spec.SelectorValidationError):spec.source_selector_segments([{**speech[0],'video_id':'other'}],{'source_video_id':'actual-source'})
+
 if __name__=='__main__':unittest.main()

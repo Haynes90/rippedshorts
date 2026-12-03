@@ -595,6 +595,7 @@ def selector_contract_recovery(db,request_id,lane,saved,*,apply=False):
     HTTP/configuration errors, semantic rejection or finalized/owner-bounded work.
     The old raw response was not retained: record that limitation, never invent it.
     """
+    if apply and not db.in_transaction:db.execute('BEGIN IMMEDIATE')
     diagnostic=(saved.get('reconciliation') or {}).get('diagnostics') or {}
     key=diagnostic.get('analysis_id')
     if lane!='highlight' or saved.get('stop_reason')!='discovery_failure' or diagnostic.get('error_type')!='RuntimeError' or not key:return False

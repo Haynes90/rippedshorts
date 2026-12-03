@@ -117,7 +117,7 @@ def record(kind, key, payload, *, db=None):
 
 
 def _transient_provider_failure(details):
-    return bool(details and (details.get('http_status') in (429,500,502,503,504) or
+    return bool(details and (details.get('http_status') in (408,409,429,500,502,503,504) or
         (details.get('http_status') is None and details.get('error_type') in
          ('Timeout','ReadTimeout','ConnectTimeout','ConnectionError'))))
 
@@ -492,7 +492,8 @@ def prompt_evidence(model, prompt, lane, *, usage=None, elapsed_seconds=None, at
     if isinstance(usage,dict):
         evidence['provider_usage']={k:v for k,v in usage.items()
             if k in {'prompt_tokens','completion_tokens','total_tokens'} and type(v) is int and v>=0}
-        cached=(usage.get('prompt_tokens_details') or {}).get('cached_tokens')
+        details=usage.get('prompt_tokens_details')
+        cached=details.get('cached_tokens') if isinstance(details,dict) else None
         if type(cached) is int and cached>=0:
             evidence['provider_usage']['cached_tokens']=cached
     if elapsed_seconds is not None:evidence['elapsed_seconds']=round(elapsed_seconds,3)

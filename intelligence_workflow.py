@@ -114,7 +114,8 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
             with intelligence.database() as db:
                 preview_authority(db,state['discovery_operation_id'],admission=True)
         if lane=='short':
-            result=selector_result(main.call_openai_for_clips(selected_segments,context))
+            from selection_specs import source_selector_segments
+            result=selector_result(main.call_openai_for_clips(source_selector_segments(selected_segments,mapping['source']),context))
         else:
             # A completed provider response survives deterministic local failure.
             with intelligence.database() as db:
@@ -232,10 +233,11 @@ def start(state, segments, video, short_prompt):
     def short():
         def analyze():
             # Existing semantic and exact transcript-boundary validation is retained.
-            from selection_specs import selector_result
+            from selection_specs import selector_result,source_selector_segments
+            provider_segments=source_selector_segments(segments,mapping['source'])
             from source_ingestion import select_non_overlapping
             try:
-                response=main.call_openai_for_clips(segments, prompt)
+                response=main.call_openai_for_clips(provider_segments, prompt)
             except RuntimeError as exc:
                 if str(exc).startswith('OpenAI response was not valid JSON:'):
                     raise ValueError('Shorts response failed JSON validation') from None
@@ -243,7 +245,7 @@ def start(state, segments, video, short_prompt):
             result = (selector_result(response) if sentence_first(state) else
                       tg.validate_complete_candidates(selector_result(response), segments, maximum=None))
             result['selection_provenance'] = {**(result.get('selection_provenance') or {}),
-                **intelligence.prompt_evidence(main.OPENAI_MODEL, main.openai_clip_prompt(segments,prompt), '9:16')}
+                **intelligence.prompt_evidence(main.OPENAI_MODEL, main.openai_clip_prompt(provider_segments,prompt), '9:16')}
             result['selection_provenance']['specification_sha256'] = __import__('hashlib').sha256(short_prompt.encode()).hexdigest()
             from selection_specs import short_framework_provenance
             result['selection_provenance'].update(specification=short_framework_provenance(short_prompt),
