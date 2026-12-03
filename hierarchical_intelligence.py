@@ -238,7 +238,8 @@ def provider(stage, timeline, context, bounds, total_count):
     provenance = {'analysis_version':stage_version(stage),'prompt_version':stage_version(stage)+':'+stage,
                   'prompt_sha256':hashlib.sha256(prompt.encode()).hexdigest(),
                   'provider':'openai','model':os.getenv('OPENAI_MODEL','gpt-4o-mini')}
-    response = requests.post('https://api.openai.com/v1/chat/completions',
+    from selection_specs import retained_provider_response
+    response = retained_provider_response('hierarchical_'+stage,provenance) or requests.post('https://api.openai.com/v1/chat/completions',
         headers={'Authorization':'Bearer '+os.getenv('OPENAI_API_KEY','')},
         json={'model':provenance['model'],'messages':[{'role':'system','content':'Return verified semantic analysis as strict JSON.'},
             {'role':'user','content':prompt}], 'response_format':{'type':'json_schema','json_schema':{

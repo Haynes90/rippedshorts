@@ -47,6 +47,9 @@ def operational_snapshot(db, request_id, state):
             out['discovery'][lane]={k:cp.get(k) for k in ('cursor','discovery_pass','stop_reason','budget_stalls')}
             out['discovery'][lane].update(covered_scope_count=len(set(cp.get('coverage') or [])-{'full-source'}),
                 source_scope_count=status.get('source_scope_count'),whole_source_completed='full-source' in (cp.get('coverage') or []))
+            contract_holds=cp.get('candidate_contract_hold') or []
+            out['discovery'][lane]['candidate_contract_hold_count']=len(contract_holds)
+            out['discovery'][lane]['candidate_contract_holds']=[{k:e.get(k) for k in ('category','stage','field','position','response_evidence_id')} for e in contract_holds[:20]]
             analysis_id=diagnostic.get('analysis_id')
             if analysis_id and 'source_analyses' in tables:
                 row=db.execute('SELECT error,result FROM source_analyses WHERE analysis_id=?',(analysis_id,)).fetchone()
@@ -73,7 +76,7 @@ def operational_snapshot(db, request_id, state):
             for clip in (state.get(key) or {}).get('segments') or []:
                 provenance=clip.get('selection_provenance') or {}
                 usage(provenance,provenance.get('discovery_id') or clip.get('candidate_id') or lane)
-        for row in db.execute("SELECT record_id,kind,payload,updated_at FROM intelligence_records WHERE kind IN ('analysis_transient_retry','selector_score_recovery') AND payload LIKE ? ORDER BY updated_at DESC LIMIT 100",('%'+request_id+'%',)):
+        for row in db.execute("SELECT record_id,kind,payload,updated_at FROM intelligence_records WHERE kind IN ('analysis_transient_retry','selector_score_recovery','selector_contract_recovery') AND payload LIKE ? ORDER BY updated_at DESC LIMIT 100",('%'+request_id+'%',)):
             out['recovery_history'].append({'evidence_id':row[0],'kind':row[1],'at':row[3]})
     if 'copy_review_sessions' in tables:
         row=db.execute("SELECT token,expires_at FROM copy_review_sessions WHERE request_id=? AND purpose='owner_review' AND (completed_at IS NULL OR completed_at='') AND expires_at>? ORDER BY created_at DESC LIMIT 1",(request_id,stamp())).fetchone()

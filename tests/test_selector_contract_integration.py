@@ -1,5 +1,6 @@
 """Shared boundary integration, durable evidence and checkpoint recovery fixtures."""
 import copy,json
+from pathlib import Path
 from unittest.mock import Mock
 import pytest
 import selection_specs as specs
@@ -67,7 +68,9 @@ def seed_legacy(previews,frame_line=2592):
     cp=dict(binding=rr.preview_source_binding(state),cursor=1,discovery_pass=3,coverage=['a','b','c'],
         outcomes=['verified'],attempted=[],seen=[],stop_reason='discovery_failure',
         reconciliation={'diagnostics':{'analysis_id':key,'error_type':'RuntimeError'}})
-    failure={'application_failure':{'error_type':'RuntimeError','frames':[{'file':'telegram_intake.py','function':'_topic_break_suggestions','line':frame_line}]}}
+    receipt=json.loads((Path(__file__).parent/'fixtures/selector_legacy_wrapper_receipt.json').read_text())
+    frames=copy.deepcopy(receipt['retained_failure']['frames']);frames[-1]['line']=frame_line
+    failure={'application_failure':{'error_type':'RuntimeError','frames':frames}}
     with pi.database() as db:
         db.execute('INSERT INTO source_analyses VALUES(?,?,?,?,?,?)',(key,'FAILED','old',None,json.dumps(failure),'RuntimeError'))
         rr._put(db,'preview_discovery_checkpoint','preview-discovery-checkpoint:request:highlight',cp)
@@ -96,3 +99,41 @@ def test_legacy_migration_cannot_reopen_unrelated_or_protected_work(previews,gua
     if guard=='binding_changed':cp['binding']='different'
     previews['write'](state)
     with pi.database() as db:assert not rr.selector_contract_recovery(db,'request','highlight',cp,apply=True)
+
+def test_saved_provider_success_replays_after_local_failure_without_new_request(previews,monkeypatch):
+    import telegram_intake as tg
+    monkeypatch.setenv('OPENAI_API_KEY','fixture')
+    body={'choices':[{'message':{'content':json.dumps({'segments':[{'start':0,'end':200,'score':80}]})}}]}
+    response=Mock(status_code=200);response.json.return_value=body
+    send=Mock(return_value=response);monkeypatch.setattr(tg.requests,'post',send)
+    def old():
+        tg._topic_break_suggestions([],intelligence_context='Existing frozen context')
+        raise TypeError('Simulated downstream implementation defect')
+    with pytest.raises(TypeError):pi.cached_analysis('replay-bound',old)
+    pi.retry_failed('replay-bound')  # Explicit isolated correction admission, not automatic unchanged retry.
+    result=pi.cached_analysis('replay-bound',lambda:tg._topic_break_suggestions([],intelligence_context='Existing frozen context'))
+    assert len(result)==1 and result[0]['score']==80 and send.call_count==1
+    with pi.database() as db:assert db.execute('SELECT count(*) FROM analysis_failures WHERE analysis_id=?',('replay-bound',)).fetchone()[0]==1
+
+
+def test_replay_requires_exact_prompt_identity_and_untampered_retention(previews):
+    provenance={'model':'existing','prompt_sha256':'same'}
+    body={'choices':[{'message':{'content':'{"segments":[]}'}}]}
+    with specs.provider_context('bound-analysis'):
+        ref=specs.provider_evidence(body,'short_selector',provenance)
+        assert json.loads(specs.retained_provider_response('short_selector',provenance).json()['choices'][0]['message']['content'])=={'segments':[]}
+        assert specs.retained_provider_response('short_selector',{**provenance,'prompt_sha256':'changed'}) is None
+        with pi.database() as db:db.execute('UPDATE intelligence_records SET digest=? WHERE record_id=?',('tampered',ref))
+        with pytest.raises(specs.SelectorValidationError):specs.retained_provider_response('short_selector',provenance)
+    with specs.provider_context('different-analysis'):
+        assert specs.retained_provider_response('short_selector',provenance) is None
+
+
+def test_malformed_provider_shape_is_not_editorial_learning_or_approval(previews,monkeypatch):
+    import telegram_intake as tg
+    before=copy.deepcopy(previews['read']());monkeypatch.setenv('OPENAI_API_KEY','fixture')
+    response=Mock(status_code=200);response.json.return_value={'choices':[{'message':{'content':json.dumps({'segments':[False,{'start':0,'end':200,'score':90}]})}}]}
+    monkeypatch.setattr(tg.requests,'post',Mock(return_value=response))
+    result=pi.cached_analysis('mixed-only',lambda:tg._topic_break_suggestions([],intelligence_context='Existing'))
+    assert len(result)==1 and len(result.candidate_errors)==1
+    assert previews['read']()==before

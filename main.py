@@ -1507,17 +1507,18 @@ def openai_clip_prompt(transcript_segments: List[dict], prompt_override: Optiona
 
 def call_openai_for_clips(transcript_segments: List[dict], prompt_override: Optional[str]) -> dict:
     started=time.monotonic()
-    from selection_specs import selector_from_response, selector_result, SelectorOperationalError, provider_attempts
+    from selection_specs import selector_from_response, selector_result, SelectorOperationalError, provider_attempts, retained_provider_response
     if not OPENAI_API_KEY:
         raise SelectorOperationalError('CONFIGURATION_MISSING', 'short_selector', field='OPENAI_API_KEY')
     prompt = openai_clip_prompt(transcript_segments, prompt_override)
     payload = {'model':OPENAI_MODEL,'messages':[
         {'role':'system','content':'You are a helpful assistant that returns strict JSON only.'},
         {'role':'user','content':prompt}], 'response_format':{'type':'json_object'}}
+    provenance={'model':OPENAI_MODEL,'prompt_sha256':__import__('hashlib').sha256(prompt.encode()).hexdigest()}
     attempts=provider_attempts(OPENAI_CLIP_ATTEMPTS)
     for attempt in range(1,attempts+1):
         try:
-            resp=requests.post('https://api.openai.com/v1/chat/completions',
+            resp=retained_provider_response('short_selector',provenance) or requests.post('https://api.openai.com/v1/chat/completions',
                 headers={'Authorization':f'Bearer {OPENAI_API_KEY}','Content-Type':'application/json'},
                 json=payload,timeout=(15,OPENAI_CLIP_TIMEOUT_SECONDS))
         except (requests.Timeout,requests.ConnectionError):
@@ -1525,7 +1526,7 @@ def call_openai_for_clips(transcript_segments: List[dict], prompt_override: Opti
         else:
             if resp.status_code==200:
                 result,envelope,ref=selector_from_response(resp,'short_selector',
-                    {'model':OPENAI_MODEL,'prompt_sha256':__import__('hashlib').sha256(prompt.encode()).hexdigest()})
+                    provenance)
                 from production_intelligence import prompt_evidence
                 result['selection_provenance']={**(result.get('selection_provenance') or {}),
                     **prompt_evidence(OPENAI_MODEL,prompt,'9:16',usage=envelope.get('usage'),

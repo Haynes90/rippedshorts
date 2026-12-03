@@ -2546,12 +2546,13 @@ def _topic_break_suggestions(
         ],
         "response_format": {"type": "json_object"},
     }
-    from selection_specs import selector_from_response, selector_result, CandidateList, SelectorOperationalError, provider_attempts
+    from selection_specs import selector_from_response, selector_result, CandidateList, SelectorOperationalError, provider_attempts, retained_provider_response
     timeout = max(180, int(os.getenv("OPENAI_TOPIC_TIMEOUT_SECONDS", "600")))
+    provenance_binding={'model':payload['model'],'prompt_sha256':__import__('hashlib').sha256(prompt.encode()).hexdigest()}
     attempts = provider_attempts(2)
     for attempt in range(1, attempts+1):
         try:
-            response = requests.post(
+            response = retained_provider_response('highlight_selector',provenance_binding) or requests.post(
                 "https://api.openai.com/v1/chat/completions",
                 headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
                 json=payload, timeout=(15, timeout))
@@ -2560,7 +2561,7 @@ def _topic_break_suggestions(
         else:
             if response.status_code == 200:
                 result, envelope, ref = selector_from_response(response, 'highlight_selector',
-                    {'model':payload['model'], 'prompt_sha256':__import__('hashlib').sha256(prompt.encode()).hexdigest()})
+                    provenance_binding)
                 from production_intelligence import prompt_evidence
                 provenance = prompt_evidence(payload['model'], prompt, '16:9', usage=envelope.get('usage'),
                     elapsed_seconds=time.monotonic()-started, attempt=attempt)
@@ -2585,6 +2586,14 @@ def _build_contiguous_topic_segments(
 ) -> list[dict]:
     """Validate selected standalone highlights without forcing full-timeline coverage."""
     import math
+    from production_intelligence import normalize_transcript
+    from selection_specs import SelectorValidationError
+    if transcript_segments:
+        try:normalize_transcript(transcript_segments)
+        except (ValueError,TypeError,KeyError,OverflowError) as exc:
+            error=SelectorValidationError('transcript_contract',field='transcript',original_error_type=type(exc).__name__)
+            error.diagnostics['category']='TRANSCRIPT_INTEGRITY_INVALID'
+            raise error from None
     ordered = sorted(transcript_segments, key=lambda item: float(item.get("start", 0)))
     if not ordered:
         return []
@@ -2641,7 +2650,7 @@ def _build_contiguous_topic_segments(
                 "_selection_score": score or 0,
                 "score": score,
                 "ai_score_available": suggestion.get("ai_score_available", score is not None),
-                "original_ai_rank": proposal_rank,
+                "original_ai_rank": suggestion.get("original_ai_rank",proposal_rank),
                 "selection_provenance": suggestion.get('selection_provenance') or {},
             }
         )

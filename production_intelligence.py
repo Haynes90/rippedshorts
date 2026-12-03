@@ -472,12 +472,13 @@ def model_topic_map(timeline):
     response.raise_for_status()
     provenance = {'provider': 'openai', 'model': model, 'evidence': 'full_verified_timed_transcript',
         'prompt_version':TOPIC_RECIPE,'prompt_sha256':hashlib.sha256(prompt.encode()).hexdigest()}
+    from selection_specs import provider_payload,SelectorValidationError
     try:
-        result = json.loads(response.json()['choices'][0]['message']['content'])
-        if not isinstance(result, dict):
-            raise ValueError('Not a map object')
-    except (ValueError, KeyError, IndexError, TypeError):
-        raise TopicValidationError('Invalid provider source-map response shape', provenance) from None
+        result,_,response_ref=provider_payload(response,'source_topic_map',provenance)
+    except SelectorValidationError as exc:
+        raise TopicValidationError('Invalid provider source-map response shape',provenance,
+            provider_failure=exc.diagnostics) from exc
+    provenance['response_evidence_id']=response_ref
     result['provenance'] = provenance
     return result
 

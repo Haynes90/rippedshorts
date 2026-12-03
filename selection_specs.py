@@ -129,6 +129,8 @@ def selector_result(response, *, expected_identity=None, known_references=None):
         raise _invalid('omitted_candidate_list', 'segments', segments, category='SELECTOR_RESPONSE_INVALID')
     if 'segments' in response and 'clips' in response and response['segments'] != response['clips'] and response.get('selector_contract') != SELECTOR_CONTRACT:
         raise _invalid('conflicting_aliases', 'segments', category='SELECTOR_RESPONSE_INVALID')
+    if len(segments)>1000:
+        raise _invalid('response_resource_budget','segments',category='RECOVERY_BUDGET_EXHAUSTED',candidate_count=len(segments))
     result = {**response, 'segments': [], 'selector_contract': SELECTOR_CONTRACT}
     errors = list(response.get('candidate_errors') or []) if response.get('selector_contract') == SELECTOR_CONTRACT else []
     for position, candidate in enumerate(segments):
@@ -210,11 +212,22 @@ def provider_evidence(envelope, stage, provenance=None):
     Oversized payloads retain their digest/size and explicit truncation marker.
     """
     import json, re
+    changed={'redacted':False,'truncated':False}
     def clean(value, depth=0):
-        if depth > 12: return {'omitted': 'depth_limit'}
+        if depth > 12:
+            changed['truncated']=True
+            return {'omitted':'depth_limit'}
         if isinstance(value, dict):
-            return {str(k): ('[REDACTED]' if re.search(r'(?i)(secret|authorization|api.?key|access.?token|refresh.?token)', str(k)) else clean(v, depth+1)) for k,v in list(value.items())[:100]}
-        if isinstance(value, list): return [clean(v, depth+1) for v in value[:200]]
+            if len(value)>100:changed['truncated']=True
+            output={}
+            for k,v in list(value.items())[:100]:
+                if re.search(r'(?i)(secret|authorization|api.?key|access.?token|refresh.?token|password)',str(k)):
+                    output[str(k)]='[REDACTED]';changed['redacted']=True
+                else:output[str(k)]=clean(v,depth+1)
+            return output
+        if isinstance(value, list):
+            if len(value)>200:changed['truncated']=True
+            return [clean(v,depth+1) for v in value[:200]]
         if isinstance(value, str):
             if value.lstrip().startswith(('{','[')):
                 try:
@@ -223,7 +236,9 @@ def provider_evidence(envelope, stage, provenance=None):
                     pass
                 else:
                     return json.dumps(clean(parsed,depth+1),ensure_ascii=False,sort_keys=True)
-            return re.sub(r'(?i)(?:bearer\s+[a-z0-9._-]+|sk-[a-z0-9_-]+)', '[REDACTED]', value)
+            safe=re.sub(r'(?i)(?:bearer\s+[a-z0-9._-]+|sk-[a-z0-9_-]+)', '[REDACTED]', value)
+            if safe!=value:changed['redacted']=True
+            return safe
         if value is None or type(value) in (bool, int): return value
         if type(value) is float: return value if math.isfinite(value) else str(value)
         return {'observed_type': type(value).__name__}
@@ -231,7 +246,7 @@ def provider_evidence(envelope, stage, provenance=None):
     body = json.dumps(safe, ensure_ascii=False, sort_keys=True)
     digest = hashlib.sha256(body.encode()).hexdigest()
     payload = dict(stage=stage, analysis_id=_PROVIDER_BINDING.get(), contract_version=SELECTOR_CONTRACT, provenance=provenance or {},
-        bytes=len(body.encode()), sha256=digest, truncated=len(body.encode())>65536)
+        bytes=len(body.encode()), sha256=digest, redacted=changed['redacted'], truncated=changed['truncated'] or len(body.encode())>65536)
     if payload['truncated']:
         payload['bounded_prefix'] = body.encode()[:60000].decode('utf-8', 'ignore')
     else:
@@ -239,6 +254,11 @@ def provider_evidence(envelope, stage, provenance=None):
     from production_intelligence import record
     key = 'provider-response:' + hashlib.sha256((str(_PROVIDER_BINDING.get())+'|'+stage+'|'+digest).encode()).hexdigest()
     record('provider_response', key, payload)
+    binding=_PROVIDER_BINDING.get()
+    if binding:
+        link=_provider_link(stage,provenance)
+        record('provider_response_binding',link,dict(analysis_id=binding,stage=stage,
+            provenance=provenance or {},response_evidence_id=key))
     return key
 
 
@@ -265,6 +285,8 @@ def provider_payload(response, stage, provenance=None):
         fail('incomplete_response', 'finish_reason', category='INCOMPLETE_PROVIDER_RESPONSE')
     content = message.get('content')
     if not isinstance(content, str) or not content.strip(): fail('content_text', 'content', content)
+    if len(content.encode())>2*1024*1024:
+        fail('structured_content_resource_budget','content',category='RECOVERY_BUDGET_EXHAUSTED')
     text = content.strip()
     if text.startswith('```') and text.endswith('```'):
         text = '\n'.join(text.splitlines()[1:-1]).strip()
@@ -314,3 +336,41 @@ def selector_from_response(response,stage,provenance=None):
         error['response_evidence_id']=ref
     result['response_evidence_id']=ref
     return result,envelope,ref
+
+
+def _provider_link(stage,provenance):
+    import json
+    return 'provider-response-binding:'+hashlib.sha256(json.dumps(
+        [_PROVIDER_BINDING.get(),stage,provenance or {}],sort_keys=True).encode()).hexdigest()
+
+
+def retained_provider_response(stage,provenance):
+    """Replay only exact immutable analysis/prompt bindings, complete and unredacted.
+
+    FAILED analyses still require their existing explicit/versioned admission;
+    this read does not reopen them or make another provider request.
+    """
+    if not _PROVIDER_BINDING.get():return None
+    import json
+    from production_intelligence import database,identity
+    with database() as db:
+        link=db.execute('SELECT payload,digest FROM intelligence_records WHERE kind=? AND record_id=?',
+            ('provider_response_binding',_provider_link(stage,provenance))).fetchone()
+        if not link:return None
+        value=json.loads(link['payload'])
+        if identity(value)!=link['digest'] or value.get('analysis_id')!=_PROVIDER_BINDING.get() or value.get('stage')!=stage or value.get('provenance')!=(provenance or {}):
+            raise _invalid('retained_response_binding','response',category='SOURCE_IDENTITY_MISMATCH')
+        row=db.execute('SELECT payload,digest FROM intelligence_records WHERE kind=? AND record_id=?',
+            ('provider_response',value['response_evidence_id'])).fetchone()
+        if not row:return None
+        payload=json.loads(row['payload'])
+        if identity(payload)!=row['digest']:raise _invalid('retained_response_checksum','response',category='SOURCE_IDENTITY_MISMATCH')
+        if payload.get('truncated') or payload.get('redacted') or payload.get('contract_version')!=SELECTOR_CONTRACT:return None
+        if payload.get('analysis_id')!=_PROVIDER_BINDING.get() or payload.get('provenance')!=(provenance or {}):
+            raise _invalid('retained_response_identity','response',category='SOURCE_IDENTITY_MISMATCH')
+        envelope=payload.get('response')
+        raw=json.dumps(envelope,ensure_ascii=False,sort_keys=True)
+        if hashlib.sha256(raw.encode()).hexdigest()!=payload.get('sha256'):
+            raise _invalid('retained_response_content','response',category='SOURCE_IDENTITY_MISMATCH')
+    from types import SimpleNamespace
+    return SimpleNamespace(status_code=200,json=lambda:envelope,raise_for_status=lambda:None)
