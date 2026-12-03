@@ -480,6 +480,20 @@ def _same_passage(a,b,x,y):
             max(0,min(b,y)-max(a,x))/min(b-a,y-x)>=.8)
 
 
+def preview_cached_analysis(request_id,key,analyze):
+    """Opt in only normal leased processing; historical/operator work stays bounded."""
+    lease=_PREVIEW_LEASE.get() or {}
+    if lease.get('request_id')!=request_id or not lease.get('automatic_provider_recovery'):
+        return evidence.cached_analysis(key,analyze)
+    def admit():
+        with evidence.database() as db:preview_authority(db,request_id,admission=True)
+    with evidence.database() as db:
+        _,state=_state(db,request_id)
+    if (state.get('analysis_recovery') or {}).get('mode')=='owner_bounded':
+        return evidence.cached_analysis(key,analyze)
+    return evidence.cached_analysis(key,analyze,transient_attempts=3,admission=admit)
+
+
 def resume_preview_discovery(request_id,state):
     """Existing watchdog/executor resumes only checkpoints created by this recipe.
 
@@ -519,7 +533,7 @@ def preview_lane(request_id,lane,source):
     owner=__import__('uuid').uuid4().hex
     if not claim(DB_PATH,request_id,action,lease_seconds=7200,owner=owner):
         return []  # Another invocation owns this lane; never duplicate its work.
-    token=_PREVIEW_LEASE.set(dict(request_id=request_id,action=action,owner=owner))
+    token=_PREVIEW_LEASE.set(dict(request_id=request_id,action=action,owner=owner,automatic_provider_recovery=True))
     try:
         return _preview_lane(request_id,lane,source)
     except PreviewConflict as exc:

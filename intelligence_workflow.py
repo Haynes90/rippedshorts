@@ -152,7 +152,8 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
                 next(((c.get('selection_provenance') or {}).get('provider_usage')
                      for c in result.get('segments',[]) if (c.get('selection_provenance') or {}).get('provider_usage')),None)}
         return result
-    return intelligence.cached_analysis(key,analyze)
+    from render_recovery import preview_cached_analysis
+    return preview_cached_analysis(state.get('discovery_operation_id'),key,analyze)
 
 
 def prepare(state, segments):

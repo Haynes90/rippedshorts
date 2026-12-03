@@ -116,9 +116,16 @@ def record(kind, key, payload, *, db=None):
     return payload
 
 
-def cached_analysis(key, analyze, wait_seconds=1250):
+def _transient_provider_failure(details):
+    return bool(details and (details.get('http_status') in (429,500,502,503,504) or
+        (details.get('http_status') is None and details.get('error_type') in
+         ('Timeout','ReadTimeout','ConnectTimeout','ConnectionError'))))
+
+
+def cached_analysis(key, analyze, wait_seconds=1250, *, transient_attempts=1, admission=None):
     """One lease per immutable input. Completed siblings survive any lane failure."""
-    owner = str(uuid.uuid4())
+    transient_attempts=min(3,max(1,int(transient_attempts)))
+    owner = str(uuid.uuid4());backoff=0
     deadline = time.monotonic() + wait_seconds
     while True:
         with database() as db:
@@ -128,13 +135,23 @@ def cached_analysis(key, analyze, wait_seconds=1250):
                 return json.loads(row['result'])
             if row and row['status'] == 'FAILED':
                 saved = json.loads(row['result']) if row['result'] else {}
-                failure=ValueError('Saved analysis failed: ' + row['error'])
-                failure.analysis_id=key
-                failure.validation_held = bool(saved.get('validation_failure'))
-                if failure.validation_held:
-                    failure.diagnostics = saved['validation_failure']
-                failure.operational_failure=saved.get('operational_failure')
-                raise failure
+                failures=db.execute('SELECT count(*) FROM analysis_failures WHERE analysis_id=?',(key,)).fetchone()[0]
+                if (transient_attempts>1 and not saved.get('validation_failure') and
+                        _transient_provider_failure(saved.get('operational_failure')) and 0<failures<transient_attempts):
+                    record('analysis_transient_retry',key+':retry:'+str(failures),
+                        dict(analysis_id=key,prior_owner=row['owner'],prior_error=row['error'],
+                             diagnostic=saved,next_attempt=failures+1),db=db)
+                    backoff=min(4,2**failures)
+                else:
+                    failure=ValueError('Saved analysis failed: ' + row['error'])
+                    failure.analysis_id=key
+                    failure.validation_held = bool(saved.get('validation_failure'))
+                    if failure.validation_held:
+                        failure.diagnostics = saved['validation_failure']
+                    failure.operational_failure=saved.get('operational_failure')
+                    if failure.operational_failure and not failure.validation_held:
+                        failure.diagnostics={**failure.operational_failure,'analysis_id':key}
+                    raise failure
             if not row or (row['lease_until'] or 0) < time.time():
                 db.execute('INSERT INTO source_analyses VALUES(?,?,?,?,?,?) ON CONFLICT(analysis_id) DO UPDATE SET status=excluded.status,owner=excluded.owner,lease_until=excluded.lease_until,error=NULL',
                            (key, 'RUNNING', owner, time.time()+7200, None, None))
@@ -143,6 +160,8 @@ def cached_analysis(key, analyze, wait_seconds=1250):
             raise TimeoutError('Source analysis is already running; preserve its existing identity')
         time.sleep(.1)
     try:
+        if backoff:time.sleep(backoff)
+        if admission:admission()
         result = analyze()
         with database() as db:
             updated = db.execute('UPDATE source_analyses SET status=?,result=?,lease_until=NULL WHERE analysis_id=? AND owner=?', ('PASSED', encoded(result), key, owner)).rowcount
@@ -167,6 +186,10 @@ def cached_analysis(key, analyze, wait_seconds=1250):
                 diagnostic=encoded({'operational_failure':exc.operational_failure})
             db.execute('UPDATE source_analyses SET status=?,error=?,result=?,lease_until=NULL WHERE analysis_id=? AND owner=?', ('FAILED', type(exc).__name__, diagnostic, key, owner))
             db.execute('INSERT OR IGNORE INTO analysis_failures VALUES(?,?,?,?)',(key,owner,type(exc).__name__,datetime.now(timezone.utc).isoformat()))
+            failures=db.execute('SELECT count(*) FROM analysis_failures WHERE analysis_id=?',(key,)).fetchone()[0]
+        if (not getattr(exc,'validation_held',False) and transient_attempts>1 and
+                _transient_provider_failure(getattr(exc,'operational_failure',None)) and failures<transient_attempts):
+            return cached_analysis(key,analyze,wait_seconds,transient_attempts=transient_attempts,admission=admission)
         raise
 
 

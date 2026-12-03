@@ -173,6 +173,9 @@ def construct_preview_candidate(request_id,lane,index,source):
             # Each construction step may admit fresh acoustic/provider work.
             # Preserve the durable intent when the owning execution budget ends.
             with evidence.database() as db:preview_authority(db,request_id,admission=True)
+            with evidence.database() as db:
+                preview_authority(db,request_id)
+                evidence.record('candidate_construction_checkpoint',operation+':resume',checkpoint,db=db)
             draft=resolve(bounds,intended_units)
             signature=construction_signature(draft,sample_rate)
             if signature in seen:
@@ -563,7 +566,11 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
     if purpose=='preview':
         from render_recovery import preview_authority
         with evidence.database() as db:preview_authority(db,request_id,admission=True)
-    assessment = evidence.cached_analysis(key, analyze)
+    if purpose=='preview':
+        from render_recovery import preview_cached_analysis
+        assessment=preview_cached_analysis(request_id,key,analyze)
+    else:
+        assessment=evidence.cached_analysis(key,analyze)
     with evidence.database() as db:
         _put(db, "boundary_assessment", key, assessment)
     if assessment["status"] != "VALIDATED":
