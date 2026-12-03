@@ -306,12 +306,13 @@ def audited_preview_outcome(db,request_id,state,item,candidate,intents,*,active=
     return None
 
 
-def preview_items(request_id,state):
+def preview_items(request_id,state,*,db=None):
     """Read immutable results; never replace the candidate pool or decisions."""
     result=[]
     if state.get('preview_first_version') != 1:
         return result
-    with evidence.database() as db:
+    from contextlib import nullcontext
+    with (nullcontext(db) if db is not None else evidence.database()) as db:
         intents=db.execute("SELECT record_id,payload FROM intelligence_records WHERE kind='operator_continuation_intent' ORDER BY updated_at DESC,record_id DESC").fetchall()
         from durable_jobs import _utc_now
         active_lanes=set()
@@ -494,6 +495,33 @@ def preview_cached_analysis(request_id,key,analyze):
     return evidence.cached_analysis(key,analyze,transient_attempts=3,admission=admit)
 
 
+def selector_score_recovery(db,request_id,lane,saved,*,apply=False):
+    """One evidenced legacy null-score repair, not a generic failure retry.
+
+    The retained response must demonstrate the old sorter's float(None) failure.
+    Reuse it locally, retaining the failed analysis and checkpoint in the ledger.
+    """
+    diagnostic=(saved.get('reconciliation') or {}).get('diagnostics') or {}
+    key=diagnostic.get('analysis_id')
+    if saved.get('stop_reason')!='discovery_failure' or diagnostic.get('error_type')!='TypeError' or not key or lane!='highlight':return False
+    response=_get(db,key+':response','selector_response')
+    if not response or any(response.get(k)!=v for k,v in dict(request_id=request_id,lane=lane,pass_number=saved.get('discovery_pass',0)+1).items()):return False
+    suggestions=response.get('suggestions')
+    if not isinstance(suggestions,list) or not suggestions or not all(isinstance(c,dict) for c in suggestions):return False
+    if not any(c.get('score') is None for c in suggestions):return False
+    row=db.execute('SELECT * FROM source_analyses WHERE analysis_id=?',(key,)).fetchone()
+    audit='selector-score-recovery:'+key
+    if not row or row['status']!='FAILED' or row['error']!='TypeError' or _get(db,audit,'selector_score_recovery'):return False
+    if not apply:return True
+    preview_authority(db,request_id)
+    evidence.record('selector_score_recovery',audit,dict(request_id=request_id,lane=lane,
+        analysis_id=key,correction='optional-score-contract-v2',prior_analysis=dict(row),prior_checkpoint=saved),db=db)
+    db.execute("UPDATE source_analyses SET status='PENDING',lease_until=0 WHERE analysis_id=? AND status='FAILED'",(key,))
+    evidence.record('preview_discovery_checkpoint','preview-discovery-checkpoint:'+request_id+':'+lane,
+        {**saved,'stop_reason':'running','reconciliation':None},db=db)
+    return True
+
+
 def resume_preview_discovery(request_id,state):
     """Existing watchdog/executor resumes only checkpoints created by this recipe.
 
@@ -518,7 +546,8 @@ def resume_preview_discovery(request_id,state):
             saved=_get(db,'preview-discovery-checkpoint:'+request_id+':'+lane,'preview_discovery_checkpoint')
             active=db.execute("SELECT 1 FROM durable_job_leases WHERE job_id=? AND action=? AND state='RUNNING' AND lease_until>?",
                 (request_id,'preview-discovery:'+lane,_utc_now().isoformat())).fetchone()
-            if saved and not active and saved.get('stop_reason') in {'running','discovery_time_budget'}:
+            if saved and not active and (saved.get('stop_reason') in {'running','discovery_time_budget'} or
+                    selector_score_recovery(db,request_id,lane,saved)):
                 ready.append(lane)
     for lane in ready:
         tg.RENDER_EXECUTOR.submit(preview_lane,request_id,lane,source)
@@ -590,6 +619,11 @@ def _preview_lane(request_id,lane,source):
         conflict('Assessed candidate media changed; reconcile the discovery checkpoint',
             expected_pool_revision=saved['pool_revision'],observed_pool_revision=pool_revision(initial,cursor))
     terminal=saved.get('stop_reason')
+    if terminal=='discovery_failure':
+        with evidence.database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if selector_score_recovery(db,request_id,lane,saved,apply=True):
+                terminal='running';saved={**saved,'stop_reason':'running','reconciliation':None}
     if terminal and terminal not in {'discovery_time_budget','running'}:
         return outcomes
     reconciliation=saved.get('reconciliation')

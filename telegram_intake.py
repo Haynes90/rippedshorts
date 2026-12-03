@@ -2663,6 +2663,7 @@ def _build_contiguous_topic_segments(
                 "aspect_ratio": "16:9",
                 "_selection_score": score or 0,
                 "score": score,
+                "ai_score_available": suggestion.get("ai_score_available", score is not None),
                 "original_ai_rank": proposal_rank,
                 "selection_provenance": suggestion.get('selection_provenance') or {},
             }

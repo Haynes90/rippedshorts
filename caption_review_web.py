@@ -1330,7 +1330,8 @@ def _workflow_result(request_id, state):
 
 
 @router.get('/api/ripped-shorts/test-runs/{request_id}')
-def workflow_status_by_request(request_id: str, x_schedule_master_secret: str = Header(default='')):
+def workflow_status_by_request(request_id: str, x_schedule_master_secret: str = Header(default=''),
+                               include_operations: bool = False, x_ripped_shorts_secret: str = Header(default='')):
     """Available before a review session exists, using the existing service secret."""
     import secrets
     import sqlite3
@@ -1339,8 +1340,18 @@ def workflow_status_by_request(request_id: str, x_schedule_master_secret: str = 
     expected=os.getenv('SCHEDULE_MASTER_SHARED_SECRET','').strip()
     if not expected or not secrets.compare_digest(expected,x_schedule_master_secret):
         raise HTTPException(status_code=401,detail='Invalid workflow service secret')
+    if include_operations:
+        operator=os.getenv('RIPPED_SHORTS_SHARED_SECRET','').strip()
+        if not operator or not secrets.compare_digest(operator,x_ripped_shorts_secret):
+            raise HTTPException(status_code=401,detail='Invalid operator service secret')
     with closing(sqlite3.connect(storage.DB_PATH.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+        db.row_factory=sqlite3.Row
+        db.execute('BEGIN')
         row=db.execute('SELECT state_json FROM telegram_requests WHERE request_id=?',(request_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404,detail='Request not found')
-        return _workflow_result(request_id,json.loads(row[0]))
+        state=json.loads(row[0]);result=_workflow_result(request_id,state)
+        if include_operations:
+            from workflow_test_status import operational_snapshot
+            result['operations']=operational_snapshot(db,request_id,state)
+        return result
