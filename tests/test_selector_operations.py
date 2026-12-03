@@ -19,8 +19,10 @@ def test_optional_scores_retain_identity_missingness_and_stable_ranking(brand,as
                      brand_id=brand,aspect_ratio=aspect) for i,s in enumerate([None,None,92])]
     original=copy.deepcopy(candidates)
     result=select_non_overlapping(candidates)
-    assert [c['candidate_id'] for c in result]==['2','0','1']
-    assert result[1]['score'] is None and result[2]['score'] is None
+    # Existing contract returns selected clips in source chronology.
+    assert [c['candidate_id'] for c in result]==['0','1','2']
+    assert result[0]['score'] is None and result[1]['score'] is None
+    assert select_non_overlapping(copy.deepcopy(candidates),limit=1)[0]['candidate_id']=='2'
     assert all(c['brand_id']==brand and c['aspect_ratio']==aspect for c in result)
     assert [(c['start'],c['end']) for c in candidates]==[(c['start'],c['end']) for c in original]
 
@@ -90,3 +92,27 @@ def test_application_failure_retains_safe_location_without_message_or_locals(pre
     assert saved['application_failure']['error_type']=='TypeError'
     assert saved['application_failure']['frames'][-1]['function']=='failure'
     assert 'secret raw transcript' not in json.dumps(saved)
+
+
+def test_completed_highlight_response_replays_locally_after_score_failure(previews,monkeypatch):
+    import intelligence_workflow as wf,production_intelligence as pi,telegram_intake as tg
+    import selection_specs,source_ingestion
+    mapping=dict(map_id='map',source={'brand_id':'TDOG','show_id':'TDOG'},topics=[],transcript_revision='retained')
+    monkeypatch.setattr(wf,'saved_mapping',lambda state:mapping)
+    monkeypatch.setattr(wf,'discovery_scopes',lambda state:[])
+    monkeypatch.setattr(pi,'learning_context',lambda *a:{'examples':[],'confidence':0})
+    monkeypatch.setattr(selection_specs,'highlight_framework',lambda:'Existing approved framework')
+    monkeypatch.setattr(tg,'_brand_short_prompt',lambda *a:'Existing TDOG context')
+    monkeypatch.setattr(__import__('render_recovery'),'editorial_peers',lambda *a:[])
+    provider=Mock(return_value=[dict(start=0,end=200,score=None),dict(start=250,end=450,score=92)])
+    monkeypatch.setattr(tg,'_topic_break_suggestions',provider)
+    original=source_ingestion.select_non_overlapping
+    monkeypatch.setattr(source_ingestion,'select_non_overlapping',Mock(side_effect=TypeError('legacy float(None)')))
+    state={'show_id':'TDOG','discovery_operation_id':'request'}
+    segments=[dict(start=0,end=200,text='First complete passage'),dict(start=250,end=450,text='Second complete passage')]
+    with pytest.raises(TypeError) as caught:wf.replacement_candidates(state,segments,previews['source'],'highlight',[],1)
+    key=caught.value.analysis_id;pi.retry_failed(key)
+    monkeypatch.setattr(source_ingestion,'select_non_overlapping',original)
+    result=wf.replacement_candidates(state,segments,previews['source'],'highlight',[],1)
+    assert len(result['segments'])==2 and provider.call_count==1
+    assert result['segments'][0]['original_ai_score']==92
