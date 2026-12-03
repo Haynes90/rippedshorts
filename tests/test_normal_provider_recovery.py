@@ -79,9 +79,13 @@ def test_only_normal_owned_processing_opts_in(previews,monkeypatch,mode):
     if mode=='normal':kwargs['admission']();authority.assert_called_once()
 
 
-def test_constructor_restart_reuses_completed_assessment(previews,monkeypatch):
+def test_constructor_restart_reuses_completed_assessment(passage,monkeypatch):
     import boundary_specification as boundary
-    p=previews;prepare=boundary.prepare_for_render;calls=[0]
+    from test_construction_timing import draft_fixture
+    p=passage;draft_fixture(p,monkeypatch)
+    render=Mock(side_effect=AssertionError('Construction must not render'))
+    monkeypatch.setattr(__import__('clip_completion'),'render_complete_clip',render)
+    prepare=boundary.prepare_for_render;calls=[0]
     def interrupted(*args,**kwargs):
         value=prepare(*args,**kwargs);calls[0]+=1
         if calls[0]==1:raise KeyboardInterrupt('worker stopped after cached assessment')
@@ -91,5 +95,5 @@ def test_constructor_restart_reuses_completed_assessment(previews,monkeypatch):
     count=p['reviewer'].call_count
     result=boundary.construct_preview_candidate('request','short',0,p['source'])
     assert result['boundary_specification_id'] and p['reviewer'].call_count==count
-    assert not p['calls'] and not p['files'].create.called
+    render.assert_not_called()
     assert not p['read']().get('website_clip_reviews') and not p['read']().get('schedule_master')
