@@ -193,3 +193,27 @@ def test_source_removal_preserves_schedule_and_publication_contracts(processed,c
     assert after['public_publication_complete'] is False  # No actual destination operation authorized.
     assert after['real_platform_acknowledgment'] is False
     assert state==before and receipt['asset_group_ids']==initial['checkpoints']['SCHEDULER_ACCEPTED']['evidence']['asset_group_ids']
+
+
+@pytest.mark.parametrize('marker',['copy_review_completed_at','schedule_requested_at','schedule_master'])
+def test_finalized_pre_checkpoint_batch_uses_existing_scope_and_exact_media(processed,marker):
+    p=processed;state=p['read']();state[marker]='existing-authoritative-finalization';p['write'](state)
+    with evidence.database() as db:
+        db.execute("DELETE FROM intelligence_records WHERE kind IN ('preview_discovery_checkpoint','preview_discovery_status')")
+        before=copy.deepcopy(state)
+        result=recovery.source_processing_status(db,'request',state,'both')
+    assert result['eligible'] and p['read']()==before
+    assert not state.get('website_clip_reviews')  # Cleanup does not create approvals.
+    assert p['tg']._source_cache_eligibility(set())[p['managed_source'].parent.resolve()] is not None
+
+
+def test_finalization_cannot_release_pending_media_or_live_worker(processed):
+    p=processed;state=p['read']();state['schedule_requested_at']='existing-finalization'
+    state['result']['segments'].append({**copy.deepcopy(state['result']['segments'][0]),'candidate_id':'pending','candidate_number':90})
+    with evidence.database() as db:
+        assert not recovery.source_processing_status(db,'request',state,'both')['eligible']
+        state['result']['segments'].pop()
+        __import__('durable_jobs').ensure_schema(db)
+        db.execute('INSERT INTO durable_job_leases(job_id,action,owner,lease_until,state,updated_at) VALUES(?,?,?,?,?,?)',
+            ('request','preview-discovery:short','worker',(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),'RUNNING','now'))
+        assert not recovery.source_processing_status(db,'request',state,'both')['eligible']

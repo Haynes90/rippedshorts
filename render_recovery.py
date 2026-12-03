@@ -302,7 +302,7 @@ def audited_preview_outcome(db,request_id,state,item,candidate,intents,*,active=
                 or not binding.get('source_sha256') or binding['source_sha256']!=(state.get('source_validation') or {}).get('source_sha256')
                 or binding.get('transcript_revision')!=digest(state.get('topic_source_segments') or [])):continue
         diagnostics['reasons']=list((assessment or {}).get('reasons') or diagnostics.get('reasons') or [])
-        return dict(status='preview_held',render_error=held.get('error_type') or 'Recovery requires review',render_diagnostics=diagnostics)
+        return dict(status='preview_held',render_error=held.get('error_type') or 'Recovery requires review',render_diagnostics=diagnostics,retry_requires_review=True)
     return None
 
 
@@ -349,7 +349,7 @@ def preview_items(request_id,state,*,db=None):
                     review={**review,**outcome}
                 elif held:
                     review={**review,'status':'preview_held','render_error':held['category'],
-                            'render_diagnostics':held.get('diagnostics') or {}}
+                            'render_diagnostics':held.get('diagnostics') or {},'retry_requires_review':bool(held.get('retry_requires_review'))}
                 else:
                     review={**review,'status':'preview_running' if lane in active_lanes else 'preview_pending'}
                 result.append((identity,lane,review,clip))
@@ -373,7 +373,11 @@ def source_processing_status(db, request_id, state, mode):
         return {**result,'reason':'active_worker'}
     lanes={'both':('short','highlight'),'shorts':('short',),'topics':('highlight',)}.get(mode)
     if not lanes:return result
-    for lane in lanes:
+    finalized=any(state.get(k) for k in ('copy_review_completed_at','schedule_requested_at','schedule_master'))
+    # The same existing finalization contract prevents further discovery. Older
+    # finalized batches need exact media/recovery reconciliation below, not a
+    # newly invented modern discovery checkpoint or renewed provider analysis.
+    for lane in (() if finalized else lanes):
         cp=_get(db,'preview-discovery-checkpoint:'+request_id+':'+lane,'preview_discovery_checkpoint') or {}
         status=_get(db,'preview-discovery-status:'+request_id+':'+lane,'preview_discovery_status') or {}
         stop=cp.get('stop_reason')
@@ -405,7 +409,7 @@ def source_processing_status(db, request_id, state, mode):
         item=preview_ticket(request_id,state,asset)
         prefix='preview:'+asset+':'+item['revision']
         hold=_get(db,prefix+':hold','preview_hold')
-        if not hold or not hold.get('retry_requires_review'):
+        if not ((hold or {}).get('retry_requires_review') or review.get('retry_requires_review')):
             return {**result,'reason':'recovery_obligation:'+asset}
         if review.get('render_diagnostics',{}).get('category')=='RECOVERY_BUDGET_PAUSED':
             return {**result,'reason':'recovery_checkpoint_pending:'+asset}
