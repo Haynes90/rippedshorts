@@ -12,6 +12,7 @@ import render_recovery as recovery
 import production_intelligence as evidence
 from test_preview_vertical_slice import previews
 from test_boundary_specification import passage
+from test_workflow_test_status import complete
 
 
 @pytest.fixture
@@ -137,7 +138,13 @@ def test_inventory_is_read_only_and_identifies_real_duplicate_bytes(processed):
 def test_storage_inventory_requires_both_existing_service_secrets_and_get_is_read_only(processed,monkeypatch):
     p=processed;monkeypatch.setenv('SCHEDULE_MASTER_SHARED_SECRET','schedule-test');monkeypatch.setenv('RIPPED_SHORTS_SHARED_SECRET','operator-test')
     evidence.record('storage_cleanup_inventory','storage-lifecycle-latest',{'phase':'after_cleanup','removed_bytes':123})
-    dbpath=p['tmp']/'isolated.db';before=dbpath.read_bytes()
+    dbpath=p['tmp']/'isolated.db'
+    # Flush setup writes before comparing physical DB bytes: closing a read-only
+    # WAL snapshot may otherwise checkpoint already committed fixture writes.
+    import sqlite3
+    from contextlib import closing
+    with closing(sqlite3.connect(dbpath)) as db:db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+    before=dbpath.read_bytes()
     path='/api/ripped-shorts/test-runs/request?include_storage=true'
     with TestClient(p['app']) as client:
         assert client.get(path).status_code==401
@@ -171,3 +178,18 @@ def test_source_cleanup_preserves_transcript_database_and_user_owned_media(proce
     p['tg']._purge_expired_local_artifacts(paths={p['managed_source'],transcript,original})
     assert not p['managed_source'].exists() and transcript.exists() and original.read_bytes()==b'Owner original'
     assert (root/'isolated.db').exists()
+
+
+def test_source_removal_preserves_schedule_and_publication_contracts(processed,complete):
+    from workflow_test_status import project
+    p=processed;state,creators,receipt=complete
+    state['video_path']=str(p['managed_source']);before=copy.deepcopy(state)
+    initial=project('request',state,creators,receipt)
+    p['tg']._purge_expired_local_artifacts(paths={p['managed_source']})
+    assert not p['managed_source'].exists()
+    after=project('request',state,creators,receipt)
+    assert initial['overall_status']==after['overall_status']=='READY_FOR_LIVE_CANARY'
+    assert after['checkpoints']['SCHEDULER_ACCEPTED']['status']=='PASSED'
+    assert after['public_publication_complete'] is False  # No actual destination operation authorized.
+    assert after['real_platform_acknowledgment'] is False
+    assert state==before and receipt['asset_group_ids']==initial['checkpoints']['SCHEDULER_ACCEPTED']['evidence']['asset_group_ids']
