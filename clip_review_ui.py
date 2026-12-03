@@ -224,6 +224,10 @@ def preview_status_items(items):
         elif item['render_status']=='preview_running':
             disposition='RECOVERY_IN_PROGRESS'
             label='Preview processing';reason='The owning processing lane has a current execution lease.'
+        elif item['render_status']=='preview_paused':
+            disposition='INTERVENTION_REQUIRED'
+            label='Recovery paused — bounded budget reached'
+            reason='Completed work and its source-bound checkpoint are retained. Further processing requires an authorized continuation.'
         elif item['render_status']=='preview_pending':
             disposition='INTERVENTION_REQUIRED'
             label='Preview pending';reason='This candidate has not completed preview preparation.'
@@ -235,6 +239,8 @@ def preview_status_items(items):
                 'EDITORIAL_VALUE_NOT_PRESERVED':'The adjusted passage did not retain the recommended explanation or payoff.',
                 'CONSTRUCTION_UNRESOLVED':'The bounded validation attempt could not establish complete speech and safe boundaries.',
             }.get(category,'This candidate remains held until its speech, boundaries or media can be verified.')
+            if reasons=={'NO_EVIDENCE_SUPPORTED_PROGRESS','ACOUSTIC_EDGE_UNRESOLVED'}:
+                reason='The complete passage is retained, but no supported acoustic cut combination was established.'
             if category in {'ReadTimeout','TimeoutError','ConnectionError'}:
                 disposition='RECOVERABLE_TECHNICAL_FAILURE'
                 label='Preview unavailable — provider operation interrupted'
