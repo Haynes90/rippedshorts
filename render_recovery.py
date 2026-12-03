@@ -275,12 +275,44 @@ def preview_ticket(request_id, state, identity):
     raise RenderReviewRequired('Candidate no longer matches the discovery record')
 
 
+def audited_preview_outcome(db,request_id,state,item,candidate,intents,*,active=False):
+    """Project only source/revision-bound existing operator evidence; never retry."""
+    asset=item['asset_id'];lane=item['lane']
+    for record in intents:
+        try:intent=json.loads(record['payload'])
+        except (ValueError,TypeError):continue
+        if not isinstance(intent,dict) or not isinstance(intent.get('targets'),list):continue
+        if intent.get('request_id')!=request_id or not record['record_id'].endswith(':'+lane):continue
+        target=next((t for t in intent.get('targets',[]) if isinstance(t,dict) and t.get('asset_id')==asset),None)
+        if not target or target.get('candidate_id')!=item['candidate_id'] or target.get('expected_revision')!=item['revision']:continue
+        authorization=record['record_id'][:-len(lane)-1]
+        namespace='candidate-construction:'+authorization+':'+asset
+        checkpoint=_get(db,namespace+':resume','candidate_construction_checkpoint')
+        if isinstance(checkpoint,dict) and checkpoint.get('binding')==digest([candidate,state.get('source_validation'),state.get('topic_source_segments')]):
+            return dict(status='preview_running' if active else 'preview_paused',
+                render_error='Bounded recovery paused',render_diagnostics={'category':'RECOVERY_BUDGET_PAUSED'})
+        held=_get(db,authorization+':'+asset+':hold','operator_candidate_hold')
+        constructed=_get(db,namespace+':result','candidate_construction_result')
+        if not isinstance(held,dict) or held.get('asset_id')!=asset or held.get('status')!='held' or not isinstance(constructed,dict) or constructed.get('status')!='HELD':continue
+        diagnostics={**(constructed.get('diagnostics') or {}),**(held.get('diagnostics') or {})}
+        assessment=_get(db,diagnostics.get('assessment_id'),'boundary_assessment') if diagnostics.get('assessment_id') else None
+        binding=(assessment or {}).get('binding') or {}
+        if (binding.get('request_id')!=request_id or binding.get('asset_id')!=asset
+                or binding.get('candidate_id')!=item['candidate_id']
+                or not binding.get('source_sha256') or binding['source_sha256']!=(state.get('source_validation') or {}).get('source_sha256')
+                or binding.get('transcript_revision')!=digest(state.get('topic_source_segments') or [])):continue
+        diagnostics['reasons']=list((assessment or {}).get('reasons') or diagnostics.get('reasons') or [])
+        return dict(status='preview_held',render_error=held.get('error_type') or 'Recovery requires review',render_diagnostics=diagnostics)
+    return None
+
+
 def preview_items(request_id,state):
     """Read immutable results; never replace the candidate pool or decisions."""
     result=[]
     if state.get('preview_first_version') != 1:
         return result
     with evidence.database() as db:
+        intents=db.execute("SELECT record_id,payload FROM intelligence_records WHERE kind='operator_continuation_intent' ORDER BY updated_at DESC,record_id DESC").fetchall()
         from durable_jobs import _utc_now
         active_lanes=set()
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='durable_job_leases'").fetchone():
@@ -300,6 +332,8 @@ def preview_items(request_id,state):
                 held=_get(db,prefix+':hold','preview_hold')
                 clip=saved['clip'] if saved else candidate
                 review=(state.get(review_key) or {}).get(str(index)) or {}
+                outcome=(audited_preview_outcome(db,request_id,state,item,candidate,intents,active=lane in active_lanes)
+                         if not saved else None)
                 if saved:
                     retained=_get(db,clip.get('media_receipt_id'),'retained_media')
                     expected=(retained or {}).get('expected') or {}
@@ -310,6 +344,8 @@ def preview_items(request_id,state):
                     else:
                         review={**review,'status':'rendered','clip_url':clip.get('clip_url') or clip.get('segment_url'),
                                 'rendered_review_revisions':clip.get('rendered_review_revisions') or {}}
+                elif outcome:
+                    review={**review,**outcome}
                 elif held:
                     review={**review,'status':'preview_held','render_error':held['category'],
                             'render_diagnostics':held.get('diagnostics') or {}}
