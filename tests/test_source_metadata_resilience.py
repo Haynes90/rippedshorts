@@ -168,3 +168,18 @@ def test_plain_notification_failure_is_observable_but_cannot_abort_processing(mo
     monkeypatch.setattr(tg,'telegram',Mock(side_effect=requests.HTTPError('https://api.telegram.org/botSECRET/sendMessage')))
     tg.send('owner','Processing continues')
     assert 'RIPPED_NOTIFICATION_FAILED' in caplog.text and 'SECRET' not in caplog.text
+
+
+def test_partial_transcript_cache_reaches_existing_upstream_before_direct_backup(media,monkeypatch):
+    env,media,state,row,states,topics,transcriber,transcript=process_fixture(media,monkeypatch)
+    state.pop('video_path');state.pop('source_validation');row['state_json']=json.dumps(state)
+    env['reuse_from_drive']=Mock(return_value={'video_path':None,'segments':transcript})
+    upstream=Mock(return_value={'job_id':'existing-upstream','status':'transcribed','skip_metadata_podhome':True})
+    env['ingest_with_audio_master']=upstream
+    import source_ingestion
+    monkeypatch.setattr(source_ingestion,'reuse_audio_master_result',lambda *a:{'video_path':media.path,'segments':transcript})
+    env['_process']('request')
+    assert upstream.call_count==1 and topics.call_count==1
+    env['download_youtube_resilient'].assert_not_called();transcriber.assert_not_called()
+    assert topics.call_args.args[5]==transcript
+    assert any(s.get('audio_master_ingest',{}).get('job_id')=='existing-upstream' for _,s in states)

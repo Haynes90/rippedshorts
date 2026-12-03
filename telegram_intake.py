@@ -2992,9 +2992,9 @@ def _process(request_id: str) -> None:
                 video = video or reusable["video_path"]
                 segments = segments or _segments(reusable["transcript_path"])
                 reused = True
-            if segments and not video:
-                send(chat_id, "⬇️ Reusing the existing transcript; downloading the source video.")
-                video = download_youtube_resilient(video_id, parsed["source_value"], work)
+            # A partial transcript cache still needs the normal Audio Master
+            # missing-assets path. The existing direct backup runs only if that
+            # path cannot provide media; do not abort before reaching it.
             if local_cache and not segments:
                 # Existing audio-hash speech receipts avoid repeated provider
                 # transcription after an interrupted later stage.

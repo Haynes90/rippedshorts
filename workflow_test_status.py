@@ -136,7 +136,8 @@ def project(request_id, state, creators=None, scheduler=None):
     raw_error=str(state.get('error') or '')
     if raw_error and stages['TRANSCRIPT_READY']['status']!='PASSED':
         auth=any(word in raw_error for word in ('TRANSCRIPTION_AUTHENTICATION_BLOCKED','invalid_api_key'))
-        stage('TRANSCRIPT_READY','BLOCKED' if auth else 'FAILED',{},
+        failed_stage='TRANSCRIPT_READY' if auth or stages['MEDIA_READY']['status']=='PASSED' else 'MEDIA_READY'
+        stage(failed_stage,'BLOCKED' if auth else 'FAILED',{},
               'TRANSCRIPTION_AUTHENTICATION_BLOCKED: owner action required' if auth else 'PROCESSING_FAILED: inspect sanitized service diagnostics')
     candidates = list((state.get('result') or {}).get('segments') or []) + list((state.get('topic_result') or {}).get('segments') or [])
     stage('CLIPS_SELECTED','PASSED' if candidates else 'NOT_STARTED',{'candidate_count':len(candidates)})
