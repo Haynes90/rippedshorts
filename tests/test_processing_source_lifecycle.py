@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 import render_recovery as recovery
 import production_intelligence as evidence
 from test_preview_vertical_slice import previews
+from test_boundary_specification import passage
 
 
 @pytest.fixture

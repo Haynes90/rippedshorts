@@ -5026,12 +5026,12 @@ def _purge_expired_local_artifacts(
     if not data_dir.exists():
         return 0
 
-    from production_intelligence import database,record
+    from production_intelligence import database,record as persist_evidence
     inventory=_storage_inventory()
     with database() as db:
         baseline='storage-lifecycle-baseline:'+os.getenv('RAILWAY_GIT_COMMIT_SHA','local')
         if not db.execute('SELECT 1 FROM intelligence_records WHERE record_id=?',(baseline,)).fetchone():
-            record('storage_cleanup_inventory',baseline,dict(phase='before_cleanup',inventory=inventory),db=db)
+            persist_evidence('storage_cleanup_inventory',baseline,dict(phase='before_cleanup',inventory=inventory),db=db)
     paths = {p.resolve() for p in paths} if paths is not None else None
     released_count,released_bytes = _reconcile_retained_preview_exports(paths)
     removed += released_count;removed_bytes += released_bytes
@@ -5143,8 +5143,8 @@ def _purge_expired_local_artifacts(
                             if actual!=(state.get('source_validation') or {}).get('source_sha256'):stable=False
                     if not stable:continue
                     path.unlink(missing_ok=True)
-                    from production_intelligence import record
-                    record('local_artifact_cleanup','source-cache-cleanup:'+identity([str(path),file_stat.st_mtime_ns,size]),
+                    from production_intelligence import record as persist_evidence
+                    persist_evidence('local_artifact_cleanup','source-cache-cleanup:'+identity([str(path),file_stat.st_mtime_ns,size]),
                         dict(path=str(path),bytes=size,category='source_processing_complete',request_ids=list(hashes)),db=db)
             else:
                 path.unlink(missing_ok=True)
@@ -5169,7 +5169,7 @@ def _purge_expired_local_artifacts(
     snapshot = _storage_snapshot()
     with database() as db:
         dependencies=[json.loads(r['payload']) for r in db.execute("SELECT payload FROM intelligence_records WHERE kind='source_cache_eligibility'")]
-    record('storage_cleanup_inventory','storage-lifecycle-latest',dict(phase='after_cleanup',before=inventory['disk'],
+    persist_evidence('storage_cleanup_inventory','storage-lifecycle-latest',dict(phase='after_cleanup',before=inventory['disk'],
         after=snapshot,inventory=_storage_inventory(),source_dependencies=dependencies,
         removed_files=removed,removed_bytes=removed_bytes,measured_free_delta=snapshot['free_bytes']-inventory['disk']['free_bytes']))
     logger.warning(
