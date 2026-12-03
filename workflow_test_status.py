@@ -13,6 +13,79 @@ STAGES = ('SOURCE_ACCEPTED', 'MEDIA_READY', 'TRANSCRIPT_READY', 'CLIPS_SELECTED'
 HUMAN = {'CLIPS_APPROVED', 'CREATORS_APPROVED', 'COPY_APPROVED'}
 
 
+def operational_snapshot(db, request_id, state):
+    """Bounded projection for the doubly authenticated operator GET only.
+
+    Caller supplies a read-only snapshot. Never create a review capability,
+    expose transcript/copy content, or perform provider/storage operations.
+    """
+    tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    out={'stage':state.get('stage'),'candidates':[],'discovery':{},'failures':[],
+         'recovery_history':[],'provider_usage':[],'usage_complete':False,'review_url':None}
+    if 'intelligence_records' in tables:
+        from render_recovery import preview_items,PROOF
+        from clip_review_ui import preview_status_items
+        items=[]
+        for asset,lane,review,clip in preview_items(request_id,state,db=db):
+            url=review.get('clip_url') or review.get('segment_url')
+            items.append(dict(asset_id=asset,format='9:16' if lane=='short' else '16:9',
+                number=asset.rsplit(':',1)[-1],render_status=review.get('status'),
+                error=review.get('render_error'),diagnostics=review.get('render_diagnostics') or {},
+                finished=bool(review.get('status')=='rendered' and url and
+                    all((clip.get('completion_check') or {}).get(k) is True for k in PROOF))))
+        out['candidate_total']=len(items);out['candidates_truncated']=len(items)>1000
+        out['candidates']=[{k:s[k] for k in ('asset_id','format','number','finished','disposition','label')}
+                           for s in preview_status_items(items[:1000])]
+        out['verified_previews']={fmt:sum(s['finished'] and s['format']==fmt for s in items) for fmt in ('9:16','16:9')}
+        for lane in ('short','highlight'):
+            def payload(kind):
+                row=db.execute('SELECT payload FROM intelligence_records WHERE kind=? AND record_id=?',
+                    ('preview_discovery_'+kind,'preview-discovery-'+kind+':'+request_id+':'+lane)).fetchone()
+                return json.loads(row[0]) if row else {}
+            cp=payload('checkpoint');status=payload('status')
+            diagnostic=(cp.get('reconciliation') or {}).get('diagnostics') or {}
+            out['discovery'][lane]={k:cp.get(k) for k in ('cursor','discovery_pass','stop_reason','budget_stalls')}
+            out['discovery'][lane].update(covered_scope_count=len(set(cp.get('coverage') or [])-{'full-source'}),
+                source_scope_count=status.get('source_scope_count'),whole_source_completed='full-source' in (cp.get('coverage') or []))
+            analysis_id=diagnostic.get('analysis_id')
+            if analysis_id and 'source_analyses' in tables:
+                row=db.execute('SELECT error,result FROM source_analyses WHERE analysis_id=?',(analysis_id,)).fetchone()
+                if row:
+                    saved=json.loads(row[1] or '{}');failure={'analysis_id':analysis_id,'error_type':row[0]}
+                    app=saved.get('application_failure') or {}
+                    failure['frames']=[{k:f.get(k) for k in ('file','function','line')} for f in (app.get('frames') or [])[-8:]]
+                    failure['historical_trace_available']=bool(failure['frames']);out['failures'].append(failure)
+        seen=set()
+        def usage(value, identity):
+            if isinstance(value,dict):
+                u=value.get('provider_usage')
+                if isinstance(u,dict):
+                    key=(value.get('prompt_sha256') or identity,value.get('provider_attempt',1))
+                    if key not in seen and len(out['provider_usage'])<100:
+                        seen.add(key);out['provider_usage'].append({'evidence_id':identity,
+                            **{k:u[k] for k in ('prompt_tokens','completion_tokens','total_tokens','cached_tokens') if isinstance(u.get(k),(int,float))}})
+                for child in value.values():usage(child,identity)
+            elif isinstance(value,list):
+                for child in value:usage(child,identity)
+        for lane,key in (('short','result'),('highlight','topic_result')):
+            for clip in (state.get(key) or {}).get('segments') or []:
+                provenance=clip.get('selection_provenance') or {}
+                usage(provenance,provenance.get('discovery_id') or clip.get('candidate_id') or lane)
+        for row in db.execute("SELECT record_id,kind,payload,updated_at FROM intelligence_records WHERE kind IN ('analysis_transient_retry','selector_score_recovery') AND payload LIKE ? ORDER BY updated_at DESC LIMIT 100",('%'+request_id+'%',)):
+            out['recovery_history'].append({'evidence_id':row[0],'kind':row[1],'at':row[3]})
+    if 'copy_review_sessions' in tables:
+        row=db.execute("SELECT token,expires_at FROM copy_review_sessions WHERE request_id=? AND purpose='owner_review' AND (completed_at IS NULL OR completed_at='') AND expires_at>? ORDER BY created_at DESC LIMIT 1",(request_id,stamp())).fetchone()
+        base=(os.getenv('RIPPED_SHORTS_PUBLIC_URL') or os.getenv('RAILWAY_PUBLIC_DOMAIN') or '').strip().rstrip('/')
+        if base and not base.startswith(('https://','http://')):base='https://'+base
+        if row and base:out['review_url']=base+'/review/'+row[0]+'?stage=final#final'
+    if 'durable_outbox' in tables:
+        row=db.execute("SELECT state,receipt FROM durable_outbox WHERE job_id=? AND destination='telegram_review_navigation' ORDER BY updated_at DESC LIMIT 1",(request_id,)).fetchone()
+        if row:
+            receipt=json.loads(row[1] or '{}');out['review_notification']={'state':row[0],'message_id':receipt.get('message_id'),
+                'url_matches_session':bool(out['review_url'] and receipt.get('url')==out['review_url'])}
+    return out
+
+
 def stamp():
     return datetime.now(timezone.utc).isoformat()
 

@@ -116,7 +116,16 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
         if lane=='short':
             result=selector_result(main.call_openai_for_clips(selected_segments,context))
         else:
-            suggestions=tg._topic_break_suggestions(selected_segments,intelligence_context=context)
+            # A completed provider response survives deterministic local failure.
+            with intelligence.database() as db:
+                saved_response=_get(db,key+':response','selector_response')
+            if saved_response:
+                if any(saved_response.get(k)!=v for k,v in dict(request_id=state['discovery_operation_id'],lane=lane,pass_number=pass_number,scope_id=scope['id']).items()):
+                    from render_recovery import PreviewConflict
+                    raise PreviewConflict('Saved selector response binding changed')
+                suggestions=saved_response['suggestions']
+            else:
+                suggestions=tg._topic_break_suggestions(selected_segments,intelligence_context=context)
             # Preserve successful provider output before local numeric/range
             # construction, so a local failure is not confused with a timeout.
             intelligence.record('selector_response',key+':response',dict(

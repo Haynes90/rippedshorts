@@ -184,6 +184,11 @@ def cached_analysis(key, analyze, wait_seconds=1250, *, transient_attempts=1, ad
                 exc.operational_failure={'category':'AUTHENTICATION_FAILED' if status in (401,403) else 'PROVIDER_UNAVAILABLE',
                                          'http_status':status,'error_type':type(exc).__name__}
                 diagnostic=encoded({'operational_failure':exc.operational_failure})
+            if diagnostic is None:
+                import traceback
+                diagnostic=encoded({'application_failure':{'error_type':type(exc).__name__,
+                    'frames':[{'file':os.path.basename(f.filename),'function':f.name,'line':f.lineno}
+                              for f in traceback.extract_tb(exc.__traceback__)[-8:]]}})
             db.execute('UPDATE source_analyses SET status=?,error=?,result=?,lease_until=NULL WHERE analysis_id=? AND owner=?', ('FAILED', type(exc).__name__, diagnostic, key, owner))
             db.execute('INSERT OR IGNORE INTO analysis_failures VALUES(?,?,?,?)',(key,owner,type(exc).__name__,datetime.now(timezone.utc).isoformat()))
             failures=db.execute('SELECT count(*) FROM analysis_failures WHERE analysis_id=?',(key,)).fetchone()[0]

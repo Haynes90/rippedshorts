@@ -1166,7 +1166,8 @@ def select_non_overlapping(
     *,
     allow_overlap: bool = False,
 ) -> list[dict[str, Any]]:
-    ranked = sorted(clips, key=lambda item: float(item.get("score", 0)), reverse=True)
+    # An omitted/null optional score has no ranking weight; retain its provenance.
+    ranked = sorted(clips, key=lambda item: float(item["score"]) if item.get("score") is not None else 0.0, reverse=True)
     chosen: list[dict[str, Any]] = []
     for clip in ranked:
         start = float(clip.get("start", 0))
