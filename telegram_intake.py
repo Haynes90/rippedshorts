@@ -2475,7 +2475,8 @@ def _topic_break_suggestions(
     started=time.monotonic()
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
-        return []
+        from selection_specs import SelectorOperationalError
+        raise SelectorOperationalError("CONFIGURATION_MISSING", "highlight_selector", field="OPENAI_API_KEY")
     lines = []
     for item in transcript_segments:
         start = float(item.get("start", 0))
@@ -2545,51 +2546,35 @@ def _topic_break_suggestions(
         ],
         "response_format": {"type": "json_object"},
     }
+    from selection_specs import selector_from_response, selector_result, CandidateList, SelectorOperationalError, provider_attempts
     timeout = max(180, int(os.getenv("OPENAI_TOPIC_TIMEOUT_SECONDS", "600")))
-    last_error = None
-    for attempt in range(1, 3):
+    attempts = provider_attempts(2)
+    for attempt in range(1, attempts+1):
         try:
             response = requests.post(
                 "https://api.openai.com/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-                timeout=(15, timeout),
-            )
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json=payload, timeout=(15, timeout))
+        except (requests.Timeout, requests.ConnectionError):
+            if attempt == attempts: raise
+        else:
             if response.status_code == 200:
-                provider_response=response.json()
-                data = provider_response["choices"][0]["message"]["content"].strip()
-                if data.startswith("```"):
-                    data = "\n".join(data.splitlines()[1:-1]).strip()
-                parsed = json.loads(data)
-                if not isinstance(parsed,dict) or not isinstance(parsed.get('segments'),list):
-                    raise RuntimeError('Highlight response omitted its candidate array')
+                result, envelope, ref = selector_from_response(response, 'highlight_selector',
+                    {'model':payload['model'], 'prompt_sha256':__import__('hashlib').sha256(prompt.encode()).hexdigest()})
                 from production_intelligence import prompt_evidence
-                evidence = prompt_evidence(payload['model'], prompt, '16:9',usage=provider_response.get('usage'),
-                    elapsed_seconds=time.monotonic()-started,attempt=attempt)
-                for candidate in parsed['segments']:
-                    candidate['selection_provenance'] = evidence
-                return parsed['segments']
-            last_error = f"HTTP {response.status_code}"
-            if response.status_code in {400,401,403,404}:
-                raise RuntimeError("Highlight provider rejected request " + last_error)
-        except (ValueError,TypeError,KeyError):
-            raise RuntimeError("Highlight response failed schema validation") from None
-        except Exception as exc:
-            last_error = type(exc).__name__
-            if isinstance(exc, RuntimeError):
-                raise
-        if attempt < 2:
-            import time
-            time.sleep(3)
-    logger.warning(
-        "16:9 highlight selection failed fallback=%s error=%s",
-        semantic_fallback,
-        last_error,
-    )
-    raise RuntimeError("Highlight analysis failed: " + str(last_error))
+                provenance = prompt_evidence(payload['model'], prompt, '16:9', usage=envelope.get('usage'),
+                    elapsed_seconds=time.monotonic()-started, attempt=attempt)
+                provenance['response_evidence_id'] = ref
+                for candidate in result['segments']:
+                    candidate['selection_provenance'] = provenance
+                return CandidateList(result['segments'], result['candidate_errors'])
+            status=response.status_code
+            error=SelectorOperationalError('AUTHENTICATION_FAILED' if status in (401,403) else
+                'PROVIDER_UNAVAILABLE' if status in (408,409,429) or status>=500 else 'PROVIDER_REQUEST_REJECTED',
+                'highlight_selector', http_status=status, error_type='HTTPError')
+            if status not in (408,409,429) and status<500 or attempt==attempts: raise error
+        time.sleep(min(4,2**attempt))
+    raise AssertionError('Unreachable provider retry state')
 
 
 def _build_contiguous_topic_segments(
@@ -2618,22 +2603,13 @@ def _build_contiguous_topic_segments(
         for item in ordered
     ]
 
-    candidates = []
-    for proposal_rank, suggestion in enumerate(suggestions,1):
-        from selection_specs import SelectorValidationError
-        if not isinstance(suggestion,dict):
-            raise SelectorValidationError('highlight_construction',field='candidate',position=proposal_rank-1,value=suggestion)
-        score=suggestion.get('score')
-        try:
-            score=float(score) if score is not None else None
-            if score is not None and (not math.isfinite(score) or not 0<=score<=100):raise ValueError()
-        except (ValueError,TypeError):
-            raise SelectorValidationError('highlight_construction',field='score',position=proposal_rank-1,value=suggestion.get('score')) from None
-        try:
-            proposed_start = float(suggestion.get("start"))
-            proposed_end = float(suggestion.get("end"))
-        except (TypeError, ValueError):
-            continue
+    from selection_specs import selector_result, CandidateList, SELECTOR_CONTRACT
+    normalized=selector_result({'segments':list(suggestions), 'selector_contract':SELECTOR_CONTRACT,
+        'candidate_errors':getattr(suggestions,'candidate_errors',[])})
+    candidates = CandidateList(errors=normalized['candidate_errors'])
+    for proposal_rank, suggestion in enumerate(normalized['segments'],1):
+        score=suggestion['score']
+        proposed_start=suggestion['start'];proposed_end=suggestion['end']
         start = min(transcript_starts, key=lambda value: abs(value - proposed_start))
         end = min(transcript_ends, key=lambda value: abs(value - proposed_end))
         if end - start < minimum:
@@ -2650,6 +2626,7 @@ def _build_contiguous_topic_segments(
             continue
         candidates.append(
             {
+                **suggestion,
                 "start": round(start, 3),
                 "end": round(end, 3),
                 "duration": round(end - start, 3),
@@ -2688,7 +2665,7 @@ def _build_contiguous_topic_segments(
     for index, item in enumerate(selected, 1):
         item.pop("_selection_score", None)
         item["segment_number"] = index
-    return selected
+    return CandidateList(selected, candidates.candidate_errors)
 
 
 

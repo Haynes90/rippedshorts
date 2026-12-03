@@ -54,7 +54,9 @@ def operational_snapshot(db, request_id, state):
                     saved=json.loads(row[1] or '{}');failure={'analysis_id':analysis_id,'error_type':row[0]}
                     app=saved.get('application_failure') or {}
                     failure['frames']=[{k:f.get(k) for k in ('file','function','line')} for f in (app.get('frames') or [])[-8:]]
-                    failure['historical_trace_available']=bool(failure['frames']);out['failures'].append(failure)
+                    failure['historical_trace_available']=bool(failure['frames'])
+                    failure['classification']=saved.get('validation_failure') or saved.get('operational_failure')
+                    out['failures'].append(failure)
         seen=set()
         def usage(value, identity):
             if isinstance(value,dict):

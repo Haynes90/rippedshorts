@@ -1507,87 +1507,37 @@ def openai_clip_prompt(transcript_segments: List[dict], prompt_override: Optiona
 
 def call_openai_for_clips(transcript_segments: List[dict], prompt_override: Optional[str]) -> dict:
     started=time.monotonic()
+    from selection_specs import selector_from_response, selector_result, SelectorOperationalError, provider_attempts
     if not OPENAI_API_KEY:
-        raise RuntimeError("OPENAI_API_KEY not configured")
-
+        raise SelectorOperationalError('CONFIGURATION_MISSING', 'short_selector', field='OPENAI_API_KEY')
     prompt = openai_clip_prompt(transcript_segments, prompt_override)
-    payload = {
-        "model": OPENAI_MODEL,
-        "messages": [
-            {"role": "system", "content": "You are a helpful assistant that returns strict JSON only."},
-            {"role": "user", "content": prompt},
-        ],
-        "response_format": {"type": "json_object"},
-    }
-    resp = None
-    last_error = None
-    for attempt in range(1, OPENAI_CLIP_ATTEMPTS + 1):
+    payload = {'model':OPENAI_MODEL,'messages':[
+        {'role':'system','content':'You are a helpful assistant that returns strict JSON only.'},
+        {'role':'user','content':prompt}], 'response_format':{'type':'json_object'}}
+    attempts=provider_attempts(OPENAI_CLIP_ATTEMPTS)
+    for attempt in range(1,attempts+1):
         try:
-            logger.info(
-                "OpenAI clip selection attempt=%s/%s model=%s transcript_segments=%s read_timeout=%ss",
-                attempt,
-                OPENAI_CLIP_ATTEMPTS,
-                OPENAI_MODEL,
-                len(transcript_segments),
-                OPENAI_CLIP_TIMEOUT_SECONDS,
-            )
-            resp = requests.post(
-                "https://api.openai.com/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {OPENAI_API_KEY}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-                timeout=(15, OPENAI_CLIP_TIMEOUT_SECONDS),
-            )
-            if resp.status_code == 200:
-                break
-            if resp.status_code not in {408, 409, 429} and resp.status_code < 500:
-                raise RuntimeError(f"OpenAI API error ({resp.status_code}): {resp.text}")
-            last_error = RuntimeError(
-                f"OpenAI retryable API error ({resp.status_code}): {resp.text[:1000]}"
-            )
-        except (requests.ReadTimeout, requests.ConnectionError) as exc:
-            last_error = exc
-            logger.warning(
-                "OpenAI clip selection attempt=%s/%s failed: %s",
-                attempt,
-                OPENAI_CLIP_ATTEMPTS,
-                exc,
-            )
-        if attempt < OPENAI_CLIP_ATTEMPTS:
-            time.sleep(min(10, 2 ** attempt))
-    if resp is None or resp.status_code != 200:
-        raise RuntimeError(
-            "OpenAI clip selection failed after "
-            f"{OPENAI_CLIP_ATTEMPTS} attempts with "
-            f"{OPENAI_CLIP_TIMEOUT_SECONDS}s read timeout: {last_error}"
-        )
-    data = resp.json()
-    content = data["choices"][0]["message"]["content"]
-    raw_content = content.strip()
-    if raw_content.startswith("```"):
-        lines = raw_content.splitlines()
-        if len(lines) >= 2:
-            raw_content = "\n".join(lines[1:-1]).strip()
-    try:
-        result=json.loads(raw_content)
-    except json.JSONDecodeError:
-        start = raw_content.find("{")
-        end = raw_content.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            try:
-                result=json.loads(raw_content[start : end + 1])
-            except json.JSONDecodeError as exc:
-                raise RuntimeError(f"OpenAI response was not valid JSON: {raw_content}") from exc
+            resp=requests.post('https://api.openai.com/v1/chat/completions',
+                headers={'Authorization':f'Bearer {OPENAI_API_KEY}','Content-Type':'application/json'},
+                json=payload,timeout=(15,OPENAI_CLIP_TIMEOUT_SECONDS))
+        except (requests.Timeout,requests.ConnectionError):
+            if attempt==attempts:raise
         else:
-            raise RuntimeError(f"OpenAI response was not valid JSON: {raw_content}")
-    if isinstance(result,dict):
-        from production_intelligence import prompt_evidence
-        result['selection_provenance']={**(result.get('selection_provenance') or {}),
-            **prompt_evidence(OPENAI_MODEL,prompt,'9:16',usage=data.get('usage'),
-                elapsed_seconds=time.monotonic()-started,attempt=attempt)}
-    return result
+            if resp.status_code==200:
+                result,envelope,ref=selector_from_response(resp,'short_selector',
+                    {'model':OPENAI_MODEL,'prompt_sha256':__import__('hashlib').sha256(prompt.encode()).hexdigest()})
+                from production_intelligence import prompt_evidence
+                result['selection_provenance']={**(result.get('selection_provenance') or {}),
+                    **prompt_evidence(OPENAI_MODEL,prompt,'9:16',usage=envelope.get('usage'),
+                        elapsed_seconds=time.monotonic()-started,attempt=attempt), 'response_evidence_id':ref}
+                return result
+            status=resp.status_code
+            error=SelectorOperationalError('AUTHENTICATION_FAILED' if status in (401,403) else
+                'PROVIDER_UNAVAILABLE' if status in (408,409,429) or status>=500 else 'PROVIDER_REQUEST_REJECTED',
+                'short_selector',http_status=status,error_type='HTTPError')
+            if status not in (408,409,429) and status<500 or attempt==attempts:raise error
+        time.sleep(min(10,2**attempt))
+    raise AssertionError('Unreachable provider retry state')
 
 
 def write_clips_to_sheet(
@@ -1661,16 +1611,8 @@ def run_discovery(job_id: str, video_id: str):
         logger.info("[%s] chunks=%s", job_id, len(chunks))
 
         JOBS[job_id]["step"] = "clip_discovery"
-        if not OPENAI_API_KEY:
-            logger.warning("[%s] OPENAI_API_KEY missing, skipping clip discovery", job_id)
-            clips_payload = {"segments": [], "error": "OPENAI_API_KEY not configured"}
-        else:
-            try:
-                transcript_with_id = [dict(seg, video_id=video_id) for seg in transcript]
-                clips_payload = call_openai_for_clips(transcript_with_id, JOBS[job_id].get("prompt"))
-            except Exception as exc:
-                logger.exception("[%s] clip discovery failed, continuing with empty results", job_id)
-                clips_payload = {"segments": [], "error": str(exc)}
+        transcript_with_id = [dict(seg, video_id=video_id) for seg in transcript]
+        clips_payload = call_openai_for_clips(transcript_with_id, JOBS[job_id].get("prompt"))
         clip_segments = clips_payload.get("segments", [])
         logger.info("[%s] clips=%s", job_id, len(clip_segments))
 

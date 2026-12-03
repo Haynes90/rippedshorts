@@ -144,6 +144,7 @@ def cached_analysis(key, analyze, wait_seconds=1250, *, transient_attempts=1, ad
                     backoff=min(4,2**failures)
                 else:
                     failure=ValueError('Saved analysis failed: ' + row['error'])
+                    failure.original_error_type=row['error']
                     failure.analysis_id=key
                     failure.validation_held = bool(saved.get('validation_failure'))
                     if failure.validation_held:
@@ -162,7 +163,9 @@ def cached_analysis(key, analyze, wait_seconds=1250, *, transient_attempts=1, ad
     try:
         if backoff:time.sleep(backoff)
         if admission:admission()
-        result = analyze()
+        from selection_specs import provider_context
+        with provider_context(key):
+            result = analyze()
         with database() as db:
             updated = db.execute('UPDATE source_analyses SET status=?,result=?,lease_until=NULL WHERE analysis_id=? AND owner=?', ('PASSED', encoded(result), key, owner)).rowcount
             if not updated:
@@ -179,6 +182,8 @@ def cached_analysis(key, analyze, wait_seconds=1250, *, transient_attempts=1, ad
             # Type only: provider error bodies may contain credentials or source text.
             diagnostic = encoded({'validation_failure': exc.diagnostics}) if isinstance(exc, TopicValidationError) or getattr(exc, 'validation_held', False) else None
             import requests
+            if getattr(exc,'operational_failure',None):
+                diagnostic=encoded({'operational_failure':exc.operational_failure})
             if isinstance(exc,requests.RequestException):
                 status=getattr(getattr(exc,'response',None),'status_code',None)
                 exc.operational_failure={'category':'AUTHENTICATION_FAILED' if status in (401,403) else 'PROVIDER_UNAVAILABLE',
