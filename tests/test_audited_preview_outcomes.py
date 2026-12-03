@@ -67,8 +67,9 @@ def test_safe_budget_pause_is_visible_without_becoming_an_approval(previews):
 
 
 def test_verified_media_takes_precedence_over_historical_recovery_hold(previews):
-    p=previews;asset=audited(p)
+    p=previews
     rr.generate_preview('request','short',0,p['source'])
+    asset=audited(p)
     current=next(r for a,lane,r,c in rr.preview_items('request',p['read']()) if a==asset)
     assert current['status']=='rendered' and current['clip_url']
     assert len(p['calls'])==1
