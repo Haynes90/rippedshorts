@@ -5147,15 +5147,18 @@ def _ripped_webhook_watchdog() -> None:
     )
     while True:
         threading.Event().wait(interval)
-        try:
-            _ensure_ripped_telegram_webhook()
-            _purge_expired_local_artifacts()
-            _resume_stale_jobs()
-            _queue_source_intelligence_sync()
-        except Exception:
-            logger.exception(
-                "Ripped Shorts Telegram webhook watchdog could not verify or repair ownership"
-            )
+        # Telegram transport and optional projections must not prevent normal
+        # recovery. Each existing operation retains its own admission/safety gates.
+        for operation in (
+            _ensure_ripped_telegram_webhook,
+            _purge_expired_local_artifacts,
+            _resume_stale_jobs,
+            _queue_source_intelligence_sync,
+        ):
+            try:
+                operation()
+            except Exception:
+                logger.exception("Ripped Shorts maintenance operation failed: %s", operation.__name__)
 
 
 def configure_ripped_telegram_webhook() -> None:
@@ -5164,8 +5167,9 @@ def configure_ripped_telegram_webhook() -> None:
     try:
         _ensure_ripped_telegram_webhook()
     except Exception:
+        # Start the existing periodic repair/recovery thread even if Telegram is
+        # temporarily unavailable. No jobs are replayed during startup here.
         logger.exception("Could not configure Ripped Shorts Telegram webhook")
-        return
 
     try:
         _purge_expired_local_artifacts()
