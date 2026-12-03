@@ -87,9 +87,16 @@ metadata. Approved sermon normalization rebases measured times only; evidence cr
 an approved edge is retained and marked for review rather than invented or silently
 accepted. Feedback observation/edit capture supports every explicitly identified brand;
 existing brand/format filters still isolate the learning used by future recommendations.
-Local source caches become removable on the next cleanup sweep only after existing
-all-dependent completion/explicit-closure checks pass. Temporary preview caches retain
-their 48-hour completion clock, with active review and delivery dependencies protected.
+Pipeline-managed source copies become removable after source-dependent processing,
+full required discovery/candidate reconciliation, and verified media retention complete;
+owner review, copy edits and scheduling alone do not retain the full source. Live leases,
+pending boundary adjustments, incomplete checkpoints and uncertain media remain protected.
+Deferred bounded technical holds require an exact retained source before local release.
+Successful FFmpeg export duplicates are removed only after exact-revision receipt and
+live Drive checksum verification. Temporary review caches retain their separate 48-hour
+policy; durable approved media, transcripts, history and user originals are preserved.
+The existing doubly authenticated status GET accepts `include_storage=true` for bounded
+before/after inventory and cleanup evidence without replacing or interrupting the worker.
 
 Regression coverage includes inert historical controls, request ownership, one navigation
 receipt, website saves/approvals/handoff, rich transcript rebasing, brand-specific ranking,

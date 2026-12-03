@@ -4762,7 +4762,7 @@ def _active_local_source_dirs() -> set[Path]:
                 continue
             protected.add((SOURCE_DIR / f"telegram-{row['request_id']}").resolve())
             video_path = str(state.get("video_path") or "").strip()
-            if video_path:
+            if video_path and _path_is_under(Path(video_path),{SOURCE_DIR.resolve()}):
                 protected.add(Path(video_path).resolve().parent)
     except Exception:
         logger.exception("RIPPED_STORAGE_ACTIVE_DIR_DISCOVERY_FAILED")
@@ -4792,14 +4792,154 @@ def _path_is_under(path: Path, parents: set[Path]) -> bool:
     return False
 
 
+
+
+def _storage_inventory():
+    """Read-only metadata for the existing sweep; never expose transcripts or copy."""
+    from collections import Counter,defaultdict
+    from hashlib import file_digest
+    root=Path(os.getenv('DATA_DIR',str(DB_PATH.parent))).resolve()
+    with _telegram_db() as db:
+        rows=db.execute('SELECT request_id,status,state_json FROM telegram_requests').fetchall()
+        source_rows=(db.execute('SELECT * FROM source_jobs').fetchall()
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='source_jobs'").fetchone() else [])
+        leases=([dict(r) for r in db.execute('SELECT job_id,action,state,lease_until FROM durable_job_leases')]
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='durable_job_leases'").fetchone() else [])
+    jobs={};parents={};source_files={}
+    for row in rows:
+        state=json.loads(row['state_json']);rid=row['request_id']
+        jobs[rid]={'status':row['status'],'stage':state.get('stage'),'owner_review_count':len(state.get('website_clip_reviews') or {}),'schedule_requested':bool(state.get('schedule_requested_at'))}
+        parents.setdefault((SOURCE_DIR/('telegram-'+rid)).resolve(),[]).append(rid)
+        if state.get('video_path'):
+            path=Path(state['video_path']).resolve();source_files[str(path)]=rid
+            if _path_is_under(path,{SOURCE_DIR.resolve()}):parents.setdefault(path.parent,[]).append(rid)
+    for row in source_rows:
+        rid='source-job:'+row['source_job_id'];state=json.loads(row['state_json']) if 'state_json' in row.keys() else {}
+        jobs[rid]={'status':row['status'],'stage':state.get('stage')}
+        parents.setdefault((SOURCE_DIR/row['source_job_id']).resolve(),[]).append(rid)
+        if state.get('video_path'):source_files[str(Path(state['video_path']).resolve())]=rid
+    directories=Counter();extensions=Counter();categories=Counter();by_job=Counter();files=[];errors=[];same_size=defaultdict(list)
+    for path in root.rglob('*'):
+        try:
+            if path.is_symlink() or not path.is_file():continue
+            stat=path.stat();relative=path.relative_to(root);extension=path.suffix.lower()
+            owners=sorted({rid for parent,ids in parents.items() if _path_is_under(path,{parent}) for rid in ids})
+            category=('database' if extension in {'.db','.sqlite','.sqlite3'} or path.name.endswith(('-wal','-shm','-journal'))
+                else 'transcript_or_diagnostics' if extension in {'.json','.jsonl','.txt','.log','.srt','.vtt'}
+                else 'source_video' if str(path.resolve()) in source_files
+                else 'preview_cache' if 'review-previews' in relative.parts
+                else 'render_export' if 'previews' in relative.parts
+                else 'temporary_audio' if extension in {'.wav','.mp3','.m4a','.aac'}
+                else 'partial_media' if extension in {'.part','.partial'} else 'other')
+            entry=dict(path=str(relative),bytes=stat.st_size,allocated_bytes=getattr(stat,'st_blocks',0)*512,
+                mtime_ns=stat.st_mtime_ns,category=category,request_ids=owners,
+                unreferenced_managed_cache=not owners and _path_is_under(path,{SOURCE_DIR.resolve(),(root/'review-previews').resolve()}))
+            directories[relative.parts[0]]+=stat.st_size;extensions[extension]+=stat.st_size;categories[category]+=stat.st_size
+            for rid in owners:by_job[rid]+=stat.st_size
+            files.append(entry)
+            if category in {'source_video','preview_cache','render_export','temporary_audio','partial_media'} and stat.st_size:
+                same_size[stat.st_size].append(entry)
+        except OSError:errors.append(str(path.relative_to(root)))
+    duplicates=[]
+    for size,group in same_size.items():
+        if len(group)<2:continue
+        hashes=defaultdict(list)
+        for item in group:
+            try:
+                with (root/item['path']).open('rb') as stream:sha=file_digest(stream,'sha256').hexdigest()
+                hashes[sha].append(item['path'])
+            except OSError:errors.append(item['path'])
+        duplicates.extend(dict(sha256=sha,bytes_each=size,paths=paths) for sha,paths in hashes.items() if len(paths)>1)
+    return dict(disk=_storage_snapshot(),directories=dict(directories),extensions=dict(extensions),categories=dict(categories),
+        by_request=dict(by_job),jobs=jobs,leases=leases,files=files[:2000],file_count=len(files),files_truncated=len(files)>2000,
+        logical_bytes=sum(directories.values()),allocated_bytes=sum(f['allocated_bytes'] for f in files),
+        shared_job_bytes_are_not_additive=True,duplicates=duplicates,inspection_errors=errors)
+
+
+def _release_retained_preview_export(request_id, item, clip, path):
+    """Remove only a pipeline export whose exact bytes are durably retained."""
+    import hashlib
+    from production_intelligence import database, record
+    from render_recovery import _get, digest, preview_fence
+    from google_drive import retained_media_available
+    path=Path(path)
+    expected_path=SOURCE_DIR/('telegram-'+request_id)/'previews'/(digest(item)+'.mp4')
+    if path.is_symlink() or path.resolve()!=expected_path.resolve() or not path.is_file():return 0
+    with database() as db:
+        preview_fence(db,request_id)
+        success=_get(db,'preview:'+item['asset_id']+':'+item['revision']+':success','preview_success')
+        receipt=_get(db,clip.get('media_receipt_id'),'retained_media')
+    if not success or success.get('ticket')!=item or success.get('clip')!=clip or not receipt:return 0
+    expected,remote=receipt.get('expected') or {},receipt.get('remote') or {}
+    if (expected.get('asset_id')!=item['asset_id'] or expected.get('specification_id')!=clip.get('boundary_specification_id')
+        or remote.get('clip_url')!=(clip.get('clip_url') or clip.get('segment_url'))):return 0
+    before=path.stat()
+    if before.st_size!=expected.get('bytes'):return 0
+    with path.open('rb') as stream:sha=hashlib.file_digest(stream,'sha256').hexdigest()
+    if sha!=expected.get('output_sha256'):return 0
+    if not retained_media_available(receipt):return 0
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE');preview_fence(db,request_id)
+        current=path.stat()
+        if (current.st_ino,current.st_size,current.st_mtime_ns)!=(before.st_ino,before.st_size,before.st_mtime_ns):return 0
+        path.unlink()
+        record('local_artifact_cleanup','retained-export-cleanup:'+digest([str(path),sha]),
+            dict(request_id=request_id,path=str(path),bytes=before.st_size,sha256=sha,
+                 media_receipt_id=clip['media_receipt_id'],category='retained_export_duplicate'),db=db)
+    return before.st_size
+
+
+def _reconcile_retained_preview_exports(paths=None):
+    """Existing sweep also releases old duplicate exports, never failed/uncertain ones."""
+    from production_intelligence import database
+    from render_recovery import digest
+    with database() as db:
+        rows=db.execute("SELECT payload FROM intelligence_records WHERE kind='preview_success'").fetchall()
+    removed=0;removed_bytes=0
+    for row in rows:
+        saved=json.loads(row['payload']);item=saved.get('ticket') or {};clip=saved.get('clip') or {}
+        request_id=item.get('request_id')
+        if not request_id:continue
+        path=SOURCE_DIR/('telegram-'+request_id)/'previews'/(digest(item)+'.mp4')
+        if paths is not None and path.resolve() not in paths:continue
+        if not path.is_file():continue
+        try:
+            released=_release_retained_preview_export(request_id,item,clip,path)
+            if released:removed+=1;removed_bytes+=released
+        except Exception:
+            logger.warning('RIPPED_RETAINED_EXPORT_CLEANUP_DEFERRED request_id=%s',request_id)
+    return removed,removed_bytes
+
+
+def _retained_source_available(state):
+    """A deferred hold may release its local copy only if the exact source is retained."""
+    import hashlib
+    from source_ingestion import find_drive_assets
+    from google_drive import drive_service
+    path=Path(state.get('video_path') or '')
+    if not path.is_file():return True
+    if path.is_symlink() or not _path_is_under(path,{SOURCE_DIR.resolve()}):return False
+    with path.open('rb') as stream:sha=hashlib.file_digest(stream,'sha256').hexdigest()
+    if sha!=(state.get('source_validation') or {}).get('source_sha256'):return False
+    with path.open('rb') as stream:md5=hashlib.file_digest(stream,'md5').hexdigest()
+    video_id=(state.get('parsed') or {}).get('video_id')
+    if not video_id:return False
+    for candidate in find_drive_assets(video_id):
+        if candidate.get('name') not in {video_id+'.mp4',video_id+'-source.mp4',video_id+'_source.mp4'}:continue
+        metadata=drive_service().files().get(fileId=candidate['id'],fields='id,size,mimeType,md5Checksum,trashed',supportsAllDrives=True).execute()
+        if (not metadata.get('trashed') and metadata.get('mimeType')=='video/mp4'
+            and str(metadata.get('size'))==str(path.stat().st_size) and metadata.get('md5Checksum')==md5):return True
+    return False
+
+
 def _source_cache_eligibility(active_dirs=None):
     """Durable completion clock across all requests sharing a local source."""
     from production_intelligence import record, identity
     from batch_progress import reconcile_completion, selected_assets
     stamp=datetime.now(timezone.utc).timestamp()
     with _telegram_db() as db:
-        rows=db.execute('SELECT request_id,status,state_json FROM telegram_requests').fetchall()
-    groups={}
+        rows=db.execute('SELECT * FROM telegram_requests').fetchall()
+    groups={};reasons_by_request={}
     for row in rows:
         state=json.loads(row['state_json'])
         explicit=bool(state.get('source_cache_closed_at') and state.get('source_cache_closure_actor'))
@@ -4812,17 +4952,43 @@ def _source_cache_eligibility(active_dirs=None):
                     asset=__import__('render_recovery').asset_id(row['request_id'],lane,clip,index)
                     pending |= (state.get('website_clip_reviews') or {}).get(asset,{}).get('choice') not in {'approve','reject','unused'}
         resolved=explicit or (complete and not pending)
+        review_resolved=resolved
+        reasons_by_request[row['request_id']]='explicit_closure_or_delivery_complete' if resolved else 'legacy_processing_or_editorial_dependency'
+        if state.get('preview_first_version')==1:
+            from render_recovery import source_processing_status
+            with _telegram_db() as db:
+                processing=source_processing_status(db,row['request_id'],state,row['mode'] if 'mode' in row.keys() else 'both')
+            resolved=processing['eligible']
+            reasons_by_request[row['request_id']]=processing['reason']
+            if resolved and Path(state.get('video_path') or '').is_file():
+                try:
+                    from google_drive import retained_media_available
+                    from render_recovery import preview_items,_get
+                    with _telegram_db() as db:
+                        receipts=[_get(db,clip.get('media_receipt_id'),'retained_media')
+                            for _,_,review,clip in preview_items(row['request_id'],state,db=db) if review.get('status')=='rendered']
+                    resolved=all(receipt and retained_media_available(receipt) for receipt in receipts)
+                    if not resolved:reasons_by_request[row['request_id']]='retained_output_unavailable'
+                except Exception:
+                    resolved=False;reasons_by_request[row['request_id']]='retained_output_verification_unavailable'
+            if resolved and processing['deferred_assets']:
+                try:resolved=_retained_source_available(state)
+                except Exception:resolved=False
+                if not resolved:reasons_by_request[row['request_id']]='deferred_source_not_retained'
+        # Only pipeline-managed copies are eligible, never an external original.
+        if state.get('video_path') and not _path_is_under(Path(state['video_path']),{SOURCE_DIR.resolve()}):
+            resolved=False
         paths={(SOURCE_DIR/f"telegram-{row['request_id']}").resolve()}
-        if state.get('video_path'):
+        if state.get('video_path') and _path_is_under(Path(state['video_path']),{SOURCE_DIR.resolve()}):
             paths.add(Path(state['video_path']).resolve().parent)
         for path in paths:
-            groups.setdefault(path,[]).append(resolved)
+            groups.setdefault(path,[]).append((resolved,review_resolved,row['request_id'],__import__('hashlib').sha256(row['state_json'].encode()).hexdigest()))
     result={}
     with connect() as db:
         jobs=db.execute('SELECT source_job_id,status FROM source_jobs').fetchall()
     for job in jobs:
         if str(job['status']).lower() not in _TERMINAL_JOB_STAGES:
-            groups.setdefault((SOURCE_DIR/job['source_job_id']).resolve(),[]).append(False)
+            groups.setdefault((SOURCE_DIR/job['source_job_id']).resolve(),[]).append((False,False,None,None))
     from production_intelligence import database
     for path,owners in groups.items():
         key='source-cache-eligibility:'+identity(str(path))
@@ -4831,8 +4997,9 @@ def _source_cache_eligibility(active_dirs=None):
         old=json.loads(old['payload']) if old else {}
         active=active_dirs if active_dirs is not None else _active_local_source_dirs()
         in_use=any(parent not in groups and (_path_is_under(path,{parent}) or _path_is_under(parent,{path})) for parent in active)
-        eligible=(old.get('eligible_since') or stamp) if all(owners) and not in_use else None
-        record('source_cache_eligibility',key,dict(path=str(path),eligible_since=eligible))
+        eligible=(old.get('eligible_since') or stamp) if all(owner[0] for owner in owners) and not in_use else None
+        review_eligible=(old.get('review_eligible_since') or stamp) if all(owner[1] for owner in owners) and not in_use else None
+        record('source_cache_eligibility',key,dict(path=str(path),eligible_since=eligible,review_eligible_since=review_eligible,owner_state_hashes={o[2]:o[3] for o in owners if o[2]},source_dependencies={o[2]:reasons_by_request[o[2]] for o in owners if o[2]}))
         result[path]=eligible
     return result
 
@@ -4859,6 +5026,15 @@ def _purge_expired_local_artifacts(
     if not data_dir.exists():
         return 0
 
+    from production_intelligence import database,record as persist_evidence
+    inventory=_storage_inventory()
+    with database() as db:
+        baseline='storage-lifecycle-baseline:'+os.getenv('RAILWAY_GIT_COMMIT_SHA','local')
+        if not db.execute('SELECT 1 FROM intelligence_records WHERE record_id=?',(baseline,)).fetchone():
+            persist_evidence('storage_cleanup_inventory',baseline,dict(phase='before_cleanup',inventory=inventory),db=db)
+    paths = {p.resolve() for p in paths} if paths is not None else None
+    released_count,released_bytes = _reconcile_retained_preview_exports(paths)
+    removed += released_count;removed_bytes += released_bytes
     protected_files = {DB_PATH.resolve()}
     protected_dirs = _active_local_source_dirs()
     source_clocks = _source_cache_eligibility(protected_dirs)
@@ -4878,6 +5054,8 @@ def _purge_expired_local_artifacts(
             protected_files.add((data_dir/'review-previews'/(match.group(1)+'.mp4')).resolve())
     for row in requests:
         state=json.loads(row['state_json'])
+        if state.get('video_path') and not _path_is_under(Path(state['video_path']),{SOURCE_DIR.resolve()}):
+            protected_files.add(Path(state['video_path']).resolve())
         if source_clocks.get((SOURCE_DIR/f"telegram-{row['request_id']}").resolve()) is None:
             protected_requests.add(row['request_id'])
             records=list((state.get('candidate_reviews') or {}).values())+list((state.get('topic_reviews') or {}).values())
@@ -4887,6 +5065,11 @@ def _purge_expired_local_artifacts(
         record=json.loads(row['payload'])
         if (record.get('ticket') or {}).get('request_id') in protected_requests:
             protect_preview_url((record.get('clip') or {}).get('clip_url') or (record.get('clip') or {}).get('segment_url'))
+    from production_intelligence import database,identity
+    with database() as db:
+        review_clocks={parent:(json.loads(db.execute('SELECT payload FROM intelligence_records WHERE record_id=?',
+            ('source-cache-eligibility:'+identity(str(parent)),)).fetchone()['payload']).get('review_eligible_since'))
+            for parent in source_clocks}
     preview_cutoff=datetime.now(timezone.utc).timestamp()-48*3600
     candidates: list[Path] = []
     paths = {p.resolve() for p in paths} if paths is not None else None
@@ -4894,15 +5077,15 @@ def _purge_expired_local_artifacts(
         try:
             if paths is not None and path.resolve() not in paths:
                 continue
-            if not path.is_file() or path.resolve() in protected_files:
+            if path.is_symlink() or not path.is_file() or path.resolve() in protected_files:
                 continue
-            if path.name in {DB_PATH.name + "-wal", DB_PATH.name + "-shm"}:
+            if path.suffix.lower() in {'.db','.sqlite','.sqlite3','.json','.jsonl','.txt','.srt','.vtt','.log'} or path.name.endswith(('-wal','-shm','-journal')):
                 continue
             if _path_is_under(path, protected_dirs):
                 continue
             preview_file=(_path_is_under(path,{(data_dir/'review-previews').resolve()})
                           or (_path_is_under(path,{SOURCE_DIR.resolve()}) and 'previews' in path.relative_to(SOURCE_DIR).parts))
-            clocks=[eligible for parent,eligible in source_clocks.items() if _path_is_under(path,{parent})]
+            clocks=[(review_clocks.get(parent) if preview_file else eligible) for parent,eligible in source_clocks.items() if _path_is_under(path,{parent})]
             if clocks:
                 # Release eligible local sources on this sweep; all linked work
                 # must already be verified complete or explicitly closed. Preview
@@ -4911,6 +5094,8 @@ def _purge_expired_local_artifacts(
                     continue
                 candidates.append(path)
                 continue
+            if not _path_is_under(path,{SOURCE_DIR.resolve(),(data_dir/'review-previews').resolve()}):
+                continue  # Unowned application/user data is not a disposable media cache.
             old_enough = path.stat().st_mtime < (preview_cutoff if preview_file else cutoff)
             emergency_reclaimable = emergency and not preview_file and not _path_is_under(path, protected_dirs)
             if old_enough or emergency_reclaimable:
@@ -4925,8 +5110,44 @@ def _purge_expired_local_artifacts(
     )
     for path in candidates:
         try:
-            size = path.stat().st_size
-            path.unlink(missing_ok=True)
+            file_stat=path.stat();size=file_stat.st_size
+            preview_file=(_path_is_under(path,{(data_dir/'review-previews').resolve()})
+                or (_path_is_under(path,{SOURCE_DIR.resolve()}) and 'previews' in path.relative_to(SOURCE_DIR).parts))
+            owners=[parent for parent in source_clocks if _path_is_under(path,{parent})]
+            if owners:
+                # Admission and unlink share the DB write lock: a changed owner
+                # checkpoint or a newly claimed worker invalidates this sweep.
+                with _telegram_db() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    current_states=[];stable=True
+                    for parent in owners:
+                        receipt=db.execute('SELECT payload FROM intelligence_records WHERE record_id=?',
+                            ('source-cache-eligibility:'+identity(str(parent)),)).fetchone()
+                        hashes=json.loads(receipt['payload']).get('owner_state_hashes') or {} if receipt else {}
+                        if not hashes:stable=False;break
+                        for request_id,sha in hashes.items():
+                            row=db.execute('SELECT state_json FROM telegram_requests WHERE request_id=?',(request_id,)).fetchone()
+                            if not row or __import__('hashlib').sha256(row['state_json'].encode()).hexdigest()!=sha:
+                                stable=False;break
+                            current_states.append(json.loads(row['state_json']))
+                            if db.execute("SELECT 1 FROM sqlite_master WHERE name='durable_job_leases'").fetchone() and db.execute(
+                                "SELECT 1 FROM durable_job_leases WHERE job_id=? AND state='RUNNING' AND lease_until>?",
+                                (request_id,datetime.now(timezone.utc).isoformat())).fetchone():stable=False;break
+                    if not stable:continue
+                    full_source=[state for state in current_states if state.get('video_path') and Path(state['video_path']).resolve()==path.resolve()]
+                    if not preview_file and path.suffix.lower() in {'.mp4','.webm','.mkv','.mov'} and not full_source:
+                        continue  # Unknown usable media is not disposable merely because its directory is eligible.
+                    for state in full_source:
+                        if state.get('preview_first_version')==1:
+                            with path.open('rb') as stream:actual=__import__('hashlib').file_digest(stream,'sha256').hexdigest()
+                            if actual!=(state.get('source_validation') or {}).get('source_sha256'):stable=False
+                    if not stable:continue
+                    path.unlink(missing_ok=True)
+                    from production_intelligence import record as persist_evidence
+                    persist_evidence('local_artifact_cleanup','source-cache-cleanup:'+identity([str(path),file_stat.st_mtime_ns,size]),
+                        dict(path=str(path),bytes=size,category='source_processing_complete',request_ids=list(hashes)),db=db)
+            else:
+                path.unlink(missing_ok=True)
             removed += 1
             removed_bytes += size
             if emergency and _storage_snapshot()["free_bytes"] >= target_free_bytes:
@@ -4946,6 +5167,11 @@ def _purge_expired_local_artifacts(
             pass
 
     snapshot = _storage_snapshot()
+    with database() as db:
+        dependencies=[json.loads(r['payload']) for r in db.execute("SELECT payload FROM intelligence_records WHERE kind='source_cache_eligibility'")]
+    persist_evidence('storage_cleanup_inventory','storage-lifecycle-latest',dict(phase='after_cleanup',before=inventory['disk'],
+        after=snapshot,inventory=_storage_inventory(),source_dependencies=dependencies,
+        removed_files=removed,removed_bytes=removed_bytes,measured_free_delta=snapshot['free_bytes']-inventory['disk']['free_bytes']))
     logger.warning(
         "RIPPED_STORAGE_CLEANUP removed_files=%s removed_bytes=%s "
         "retention_hours=%s emergency=%s free_bytes=%s percent_free=%s",

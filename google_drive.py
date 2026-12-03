@@ -171,6 +171,21 @@ def direct_download_url(file_id: str) -> str:
     return f"https://drive.google.com/uc?id={file_id}&export=download"
 
 
+
+def retained_media_available(receipt, service=None):
+    """Read back the existing exact-revision receipt; never upload or repair here."""
+    expected,remote=receipt.get('expected') or {},receipt.get('remote') or {}
+    file_id=remote.get('clip_id')
+    if not file_id or not expected.get('output_sha256') or not expected.get('md5'):return False
+    metadata=(service or drive_service()).files().get(fileId=file_id,
+        fields='id,size,mimeType,md5Checksum,trashed,parents,appProperties',supportsAllDrives=True).execute()
+    token=(remote.get('media_receipt_id') or '').removeprefix('retained-media:').removesuffix(':success')
+    return bool(token and metadata.get('id')==file_id and not metadata.get('trashed')
+        and metadata.get('mimeType')=='video/mp4' and str(metadata.get('size'))==str(expected.get('bytes'))
+        and metadata.get('md5Checksum')==expected['md5'] and expected.get('folder_id') in (metadata.get('parents') or [])
+        and (metadata.get('appProperties') or {}).get('ripped_media_receipt')==token)
+
+
 def retain_verified_clip(service, path, metadata, clip, create):
     """Retain one verified revision; reconcile uncertain outcomes before replay.
 
