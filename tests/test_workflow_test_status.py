@@ -121,3 +121,10 @@ def test_service_authenticated_status_works_before_review_session_and_preserves_
     assert result.json()['checkpoints']['TRANSCRIPT_READY']['status']=='BLOCKED'
     assert result.json()['checkpoints']['MEDIA_READY']['status']=='PASSED'
     assert path.read_bytes()==before
+
+
+def test_acquisition_error_is_not_reported_as_transcription_failure():
+    state={'show_id':'TDOG','parsed':{'video_id':'source'},'error':'Acquisition failed before ASR'}
+    result=project('request',state)
+    assert result['checkpoints']['MEDIA_READY']['status']=='FAILED'
+    assert result['checkpoints']['TRANSCRIPT_READY']['status']=='NOT_STARTED'
