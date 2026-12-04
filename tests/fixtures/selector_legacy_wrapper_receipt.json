@@ -1,0 +1,27 @@
+{
+  "production_revision": "d7d5cd359485643192c50765dcc82d5efb99b634",
+  "retained_failure": {
+    "analysis_id": "sentence-discovery-v4:06f7aaf696821cb2a35888f452c0c8bb",
+    "error_type": "RuntimeError",
+    "frames": [
+      {
+        "file": "production_intelligence.py",
+        "function": "cached_analysis",
+        "line": 165
+      },
+      {
+        "file": "intelligence_workflow.py",
+        "function": "analyze",
+        "line": 128
+      },
+      {
+        "file": "telegram_intake.py",
+        "function": "_topic_break_suggestions",
+        "line": 2592
+      }
+    ],
+    "historical_trace_available": true
+  },
+  "original_provider_response_available": false,
+  "limitation": "The retired wrapper did not retain the response or original parsing exception. No raw response is reconstructed."
+}

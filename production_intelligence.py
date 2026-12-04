@@ -117,7 +117,7 @@ def record(kind, key, payload, *, db=None):
 
 
 def _transient_provider_failure(details):
-    return bool(details and (details.get('http_status') in (429,500,502,503,504) or
+    return bool(details and (details.get('http_status') in (408,409,429,500,502,503,504) or
         (details.get('http_status') is None and details.get('error_type') in
          ('Timeout','ReadTimeout','ConnectTimeout','ConnectionError'))))
 
@@ -144,6 +144,7 @@ def cached_analysis(key, analyze, wait_seconds=1250, *, transient_attempts=1, ad
                     backoff=min(4,2**failures)
                 else:
                     failure=ValueError('Saved analysis failed: ' + row['error'])
+                    failure.original_error_type=row['error']
                     failure.analysis_id=key
                     failure.validation_held = bool(saved.get('validation_failure'))
                     if failure.validation_held:
@@ -162,7 +163,9 @@ def cached_analysis(key, analyze, wait_seconds=1250, *, transient_attempts=1, ad
     try:
         if backoff:time.sleep(backoff)
         if admission:admission()
-        result = analyze()
+        from selection_specs import provider_context
+        with provider_context(key):
+            result = analyze()
         with database() as db:
             updated = db.execute('UPDATE source_analyses SET status=?,result=?,lease_until=NULL WHERE analysis_id=? AND owner=?', ('PASSED', encoded(result), key, owner)).rowcount
             if not updated:
@@ -179,6 +182,8 @@ def cached_analysis(key, analyze, wait_seconds=1250, *, transient_attempts=1, ad
             # Type only: provider error bodies may contain credentials or source text.
             diagnostic = encoded({'validation_failure': exc.diagnostics}) if isinstance(exc, TopicValidationError) or getattr(exc, 'validation_held', False) else None
             import requests
+            if getattr(exc,'operational_failure',None):
+                diagnostic=encoded({'operational_failure':exc.operational_failure})
             if isinstance(exc,requests.RequestException):
                 status=getattr(getattr(exc,'response',None),'status_code',None)
                 exc.operational_failure={'category':'AUTHENTICATION_FAILED' if status in (401,403) else 'PROVIDER_UNAVAILABLE',
@@ -467,12 +472,13 @@ def model_topic_map(timeline):
     response.raise_for_status()
     provenance = {'provider': 'openai', 'model': model, 'evidence': 'full_verified_timed_transcript',
         'prompt_version':TOPIC_RECIPE,'prompt_sha256':hashlib.sha256(prompt.encode()).hexdigest()}
+    from selection_specs import provider_payload,SelectorValidationError
     try:
-        result = json.loads(response.json()['choices'][0]['message']['content'])
-        if not isinstance(result, dict):
-            raise ValueError('Not a map object')
-    except (ValueError, KeyError, IndexError, TypeError):
-        raise TopicValidationError('Invalid provider source-map response shape', provenance) from None
+        result,_,response_ref=provider_payload(response,'source_topic_map',provenance)
+    except SelectorValidationError as exc:
+        raise TopicValidationError('Invalid provider source-map response shape',provenance,
+            provider_failure=exc.diagnostics) from exc
+    provenance['response_evidence_id']=response_ref
     result['provenance'] = provenance
     return result
 
@@ -486,7 +492,8 @@ def prompt_evidence(model, prompt, lane, *, usage=None, elapsed_seconds=None, at
     if isinstance(usage,dict):
         evidence['provider_usage']={k:v for k,v in usage.items()
             if k in {'prompt_tokens','completion_tokens','total_tokens'} and type(v) is int and v>=0}
-        cached=(usage.get('prompt_tokens_details') or {}).get('cached_tokens')
+        details=usage.get('prompt_tokens_details')
+        cached=details.get('cached_tokens') if isinstance(details,dict) else None
         if type(cached) is int and cached>=0:
             evidence['provider_usage']['cached_tokens']=cached
     if elapsed_seconds is not None:evidence['elapsed_seconds']=round(elapsed_seconds,3)

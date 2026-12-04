@@ -587,6 +587,39 @@ def selector_score_recovery(db,request_id,lane,saved,*,apply=False):
     return True
 
 
+
+def selector_contract_recovery(db,request_id,lane,saved,*,apply=False):
+    """One versioned migration of the retired highlight schema-error wrapper.
+
+    Only the retained old wrapper location is eligible, not arbitrary RuntimeError,
+    HTTP/configuration errors, semantic rejection or finalized/owner-bounded work.
+    The old raw response was not retained: record that limitation, never invent it.
+    """
+    if apply and not db.in_transaction:db.execute('BEGIN IMMEDIATE')
+    diagnostic=(saved.get('reconciliation') or {}).get('diagnostics') or {}
+    key=diagnostic.get('analysis_id')
+    if lane!='highlight' or saved.get('stop_reason')!='discovery_failure' or diagnostic.get('error_type')!='RuntimeError' or not key:return False
+    _,state=_state(db,request_id)
+    if (state.get('analysis_recovery') or {}).get('mode')=='owner_bounded' or any(state.get(k) for k in ('copy_review_completed_at','schedule_requested_at','schedule_master')):return False
+    if saved.get('binding')!=preview_source_binding(state):return False
+    row=db.execute('SELECT * FROM source_analyses WHERE analysis_id=?',(key,)).fetchone()
+    audit='selector-contract-recovery-v3:'+key
+    if not row or row['status']!='FAILED' or row['error']!='RuntimeError' or _get(db,audit,'selector_contract_recovery'):return False
+    prior=json.loads(row['result'] or '{}');frames=(prior.get('application_failure') or {}).get('frames') or []
+    # Migration fingerprint of deployed d7d5cd3's exact generic schema wrapper,
+    # verified against its source and retained production trace (not a source ID).
+    if not frames or frames[-1]!={'file':'telegram_intake.py','function':'_topic_break_suggestions','line':2592}:return False
+    if not apply:return True
+    preview_authority(db,request_id,admission=True)
+    evidence.record('selector_contract_recovery',audit,dict(request_id=request_id,lane=lane,
+        analysis_id=key,correction=__import__('selection_specs').SELECTOR_CONTRACT,
+        prior_analysis=dict(row),prior_checkpoint=saved,prior_response_available=False,
+        recovery='one_corrected_checkpoint_operation'),db=db)
+    db.execute("UPDATE source_analyses SET status='PENDING',lease_until=0 WHERE analysis_id=? AND status='FAILED'",(key,))
+    evidence.record('preview_discovery_checkpoint','preview-discovery-checkpoint:'+request_id+':'+lane,
+        {**saved,'stop_reason':'running','reconciliation':None},db=db)
+    return True
+
 def resume_preview_discovery(request_id,state):
     """Existing watchdog/executor resumes only checkpoints created by this recipe.
 
@@ -612,7 +645,7 @@ def resume_preview_discovery(request_id,state):
             active=db.execute("SELECT 1 FROM durable_job_leases WHERE job_id=? AND action=? AND state='RUNNING' AND lease_until>?",
                 (request_id,'preview-discovery:'+lane,_utc_now().isoformat())).fetchone()
             if saved and not active and (saved.get('stop_reason') in {'running','discovery_time_budget'} or
-                    selector_score_recovery(db,request_id,lane,saved)):
+                    selector_score_recovery(db,request_id,lane,saved) or selector_contract_recovery(db,request_id,lane,saved)):
                 ready.append(lane)
     for lane in ready:
         tg.RENDER_EXECUTOR.submit(preview_lane,request_id,lane,source)
@@ -684,6 +717,7 @@ def _preview_lane(request_id,lane,source):
     initial_progress=(cursor,discovery_pass)
     budget_stalls=saved.get('budget_stalls',0)
     coverage=list(saved.get('coverage') or []);stop_reason=''
+    contract_hold=saved.get('candidate_contract_hold') or (initial.get(key) or {}).get('candidate_errors') or []
     def pool_revision(state,count):
         return digest([{k:clip.get(k) for k in ('candidate_id','start','end','transcript','boundary_specification_id')}
             for clip in ((state.get(key) or {}).get('segments') or [])[:count]])
@@ -694,7 +728,8 @@ def _preview_lane(request_id,lane,source):
     if terminal=='discovery_failure':
         with evidence.database() as db:
             db.execute('BEGIN IMMEDIATE')
-            if selector_score_recovery(db,request_id,lane,saved,apply=True):
+            if (selector_score_recovery(db,request_id,lane,saved,apply=True) or
+                selector_contract_recovery(db,request_id,lane,saved,apply=True)):
                 terminal='running';saved={**saved,'stop_reason':'running','reconciliation':None}
     if terminal and terminal not in {'discovery_time_budget','running'}:
         return outcomes
@@ -709,7 +744,7 @@ def _preview_lane(request_id,lane,source):
             evidence.record('preview_discovery_checkpoint',checkpoint_key,
               dict(binding=binding,cursor=cursor,discovery_pass=discovery_pass,
                  outcomes=outcomes,attempted=attempted,seen=seen,coverage=coverage,stop_reason=reason,
-                 budget_stalls=budget_stalls,reconciliation=reconciliation,pool_revision=pool_revision(latest,cursor)),db=db)
+                 budget_stalls=budget_stalls,reconciliation=reconciliation,candidate_contract_hold=contract_hold,pool_revision=pool_revision(latest,cursor)),db=db)
     while not stop_reason:
         with evidence.database() as db:
             _,state=_state(db,request_id)
@@ -749,6 +784,8 @@ def _preview_lane(request_id,lane,source):
             checkpoint()
             if stop_reason:break
         if stop_reason:break
+        if contract_hold:
+            stop_reason='candidate_contract_hold';break
         if outcomes.count('verified')>=MAX_PREVIEW_CANDIDATES:
             stop_reason='output_ceiling';break
         if state.get('sentence_first_version')!=1:
@@ -807,6 +844,9 @@ def _preview_lane(request_id,lane,source):
             if sum(_same_passage(a,b,t.get('start'),t.get('end')) for t in attempted
                    if t.get('reason') in TECHNICAL_PROPOSAL_FAILURES)>=2:continue
             seen.append((a,b));existing_ids.add(clip.get('candidate_id'));additions.append(clip)
+        partial=discovered.get('candidate_errors') or []
+        if not additions and partial:
+            contract_hold=partial;stop_reason='candidate_contract_hold';break
         if not additions:
             discovery_pass=next_pass
             coverage.extend(member['id'] for member in scope.get('members',[scope]) if member['id'] not in coverage)
@@ -829,7 +869,10 @@ def _preview_lane(request_id,lane,source):
                  dict(candidate_ids=[c['candidate_id'] for c in additions],attempted=attempted))
             db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(latest),request_id))
         discovery_pass=next_pass
-        coverage.extend(member['id'] for member in scope.get('members',[scope]) if member['id'] not in coverage)
+        if partial:
+            contract_hold=partial
+        else:
+            coverage.extend(member['id'] for member in scope.get('members',[scope]) if member['id'] not in coverage)
         checkpoint()
     if stop_reason=='discovery_time_budget':
         budget_stalls=budget_stalls+1 if (cursor,discovery_pass)==initial_progress else 0

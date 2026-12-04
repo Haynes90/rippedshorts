@@ -175,7 +175,9 @@ def test_topic_discovery_reuses_learning_spec_and_cache_beyond_old_pass_limit(in
             'format':'9:16','decision':'approved','category':'education','feedback':'preference-'+brand})
     prompts=[]
     def provider(segments,prompt):
-        assert segments==timeline
+        assert [{k:v for k,v in item.items() if k!='video_id'} for item in segments]==timeline
+        assert all(item['video_id']==mapping['source']['source_video_id'] for item in segments)
+        assert all('video_id' not in item for item in timeline)
         prompts.append(prompt)
         return {'segments':[{'start':0.,'end':30.,'score':80,'category':'education'}]}
     monkeypatch.setattr(main,'call_openai_for_clips',provider)

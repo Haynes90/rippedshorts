@@ -17,10 +17,10 @@ def test_missing_candidate_array_is_a_validation_failure_not_no_qualifying_mater
 
 
 def test_missing_score_is_explicit_and_nonfinite_score_is_rejected():
-    item=specs.selector_result({'segments':[{}]})['segments'][0]
+    item=specs.selector_result({'segments':[{'start':0,'end':20}]})['segments'][0]
     assert not item['ai_score_available']
     with pytest.raises(ValueError,match='finite'):
-        specs.selector_result({'segments':[{'score':float('nan')}]})
+        specs.selector_result({'segments':[{'start':0,'end':20,'score':float('nan')}]})
 
 
 def test_editable_highlight_doc_is_reused_and_permission_failure_uses_packaged_spec(monkeypatch):

@@ -114,7 +114,8 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
             with intelligence.database() as db:
                 preview_authority(db,state['discovery_operation_id'],admission=True)
         if lane=='short':
-            result=selector_result(main.call_openai_for_clips(selected_segments,context))
+            from selection_specs import source_selector_segments
+            result=selector_result(main.call_openai_for_clips(source_selector_segments(selected_segments,mapping['source']),context))
         else:
             # A completed provider response survives deterministic local failure.
             with intelligence.database() as db:
@@ -123,15 +124,21 @@ def replacement_candidates(state,segments,video,lane,attempted,pass_number):
                 if any(saved_response.get(k)!=v for k,v in dict(request_id=state['discovery_operation_id'],lane=lane,pass_number=pass_number,scope_id=scope['id']).items()):
                     from render_recovery import PreviewConflict
                     raise PreviewConflict('Saved selector response binding changed')
-                suggestions=saved_response['suggestions']
+                from selection_specs import CandidateList
+                suggestions=CandidateList(saved_response['suggestions'],saved_response.get('candidate_errors',[]))
             else:
                 suggestions=tg._topic_break_suggestions(selected_segments,intelligence_context=context)
             # Preserve successful provider output before local numeric/range
             # construction, so a local failure is not confused with a timeout.
             intelligence.record('selector_response',key+':response',dict(
                 request_id=state['discovery_operation_id'],lane=lane,pass_number=pass_number,
-                scope_id=scope['id'],suggestions=suggestions))
-            result={'segments':tg._build_contiguous_topic_segments(selected_segments,suggestions,minimum_seconds=180)}
+                scope_id=scope['id'],suggestions=list(suggestions),candidate_errors=getattr(suggestions,'candidate_errors',[])))
+            built=tg._build_contiguous_topic_segments(selected_segments,suggestions,minimum_seconds=180)
+            result={'segments':list(built),'candidate_errors':getattr(built,'candidate_errors',[])}
+        result=selector_result(result,expected_identity={k:v for k,v in {
+            'source_video_id':mapping['source'].get('source_video_id'),
+            'video_id':mapping['source'].get('source_video_id')}.items() if v})
+        result['discovery_complete']=not result.get('candidate_errors')
         if not context_proof['full_source']:
             supplied=set(context_proof['source_segment_indices']);valid=[];outside=[]
             for clip in result.get('segments') or []:
@@ -203,7 +210,8 @@ def analyze_highlights(mapping, segments, video, *, drafts=False):
             suggestions = tg._topic_break_suggestions(segments, semantic_fallback=True, intelligence_context=prompt)
             proposals = tg._build_contiguous_topic_segments(segments, suggestions, minimum_seconds=180)
             topics = proposals if drafts else tg._preflight_candidates(video, proposals)
-        result = intelligence.rank_with_evidence({'segments': topics, 'selection': 'shared_full_source_map'}, context)
+        result = intelligence.rank_with_evidence({'segments':topics,'candidate_errors':getattr(proposals,'candidate_errors',[]),
+            'discovery_complete':not getattr(proposals,'candidate_errors',[]),'selection':'shared_full_source_map'}, context)
         from selection_specs import framework_provenance
         result['selection_provenance']={'specification_sha256':__import__('hashlib').sha256(specification.encode()).hexdigest(), 'specification':framework_provenance(),
             'configuration':configuration,'configuration_sha256':intelligence.identity(configuration)}
@@ -225,10 +233,11 @@ def start(state, segments, video, short_prompt):
     def short():
         def analyze():
             # Existing semantic and exact transcript-boundary validation is retained.
-            from selection_specs import selector_result
+            from selection_specs import selector_result,source_selector_segments
+            provider_segments=source_selector_segments(segments,mapping['source'])
             from source_ingestion import select_non_overlapping
             try:
-                response=main.call_openai_for_clips(segments, prompt)
+                response=main.call_openai_for_clips(provider_segments, prompt)
             except RuntimeError as exc:
                 if str(exc).startswith('OpenAI response was not valid JSON:'):
                     raise ValueError('Shorts response failed JSON validation') from None
@@ -236,7 +245,7 @@ def start(state, segments, video, short_prompt):
             result = (selector_result(response) if sentence_first(state) else
                       tg.validate_complete_candidates(selector_result(response), segments, maximum=None))
             result['selection_provenance'] = {**(result.get('selection_provenance') or {}),
-                **intelligence.prompt_evidence(main.OPENAI_MODEL, main.openai_clip_prompt(segments,prompt), '9:16')}
+                **intelligence.prompt_evidence(main.OPENAI_MODEL, main.openai_clip_prompt(provider_segments,prompt), '9:16')}
             result['selection_provenance']['specification_sha256'] = __import__('hashlib').sha256(short_prompt.encode()).hexdigest()
             from selection_specs import short_framework_provenance
             result['selection_provenance'].update(specification=short_framework_provenance(short_prompt),

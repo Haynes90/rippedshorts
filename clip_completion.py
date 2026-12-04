@@ -270,15 +270,18 @@ def review_thought(words, start, end, aspect, *, context=None):
                 'Do not replace or reject the existing media, and do not create another scoring rubric.'
             )
     started=time.monotonic()
-    response = requests.post("https://api.openai.com/v1/chat/completions",
+    from selection_specs import retained_provider_response
+    binding={'model':os.getenv('OPENAI_MODEL','gpt-4o-mini'),'prompt_sha256':__import__('hashlib').sha256(prompt.encode()).hexdigest()}
+    response = retained_provider_response('semantic_construction',binding) or requests.post("https://api.openai.com/v1/chat/completions",
         headers={"Authorization": f"Bearer {os.getenv('OPENAI_API_KEY', '')}"},
         json={"model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
               "messages": [{"role": "system", "content": "You are a conservative clip boundary reviewer. Return JSON."},
                            {"role": "user", "content": prompt}],
               "response_format": thought_response_schema(len(words),context)}, timeout=(15, 600))
     response.raise_for_status()
-    provider_response=response.json()
-    result = json.loads(provider_response["choices"][0]["message"]["content"])
+    from selection_specs import provider_payload
+    result,provider_response,response_ref=provider_payload(response,'semantic_construction',
+        binding)
     if context is not None and isinstance(result, dict):
         import hashlib
         result["provenance"] = dict(prompt_version="speech-context-editorial-v5" if context.get('editorial_contract') else "speech-context-v3", response_contract='complete-passage-evidence-v1',prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),
@@ -286,6 +289,7 @@ def review_thought(words, start, end, aspect, *, context=None):
         from production_intelligence import prompt_evidence
         measured=prompt_evidence(os.getenv('OPENAI_MODEL','gpt-4o-mini'),prompt,aspect,
             usage=provider_response.get('usage'),elapsed_seconds=time.monotonic()-started,attempt=1)
+        result['provenance']['response_evidence_id']=response_ref
         result['provenance'].update({k:v for k,v in measured.items()
             if k in {'provider_usage','elapsed_seconds','provider_attempt'}})
     return result
