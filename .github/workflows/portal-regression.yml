@@ -1,0 +1,55 @@
+name: Portal browser regression
+on:
+  pull_request:
+    paths:
+      - 'caption_review_web.py'
+      - 'caption_checkpoints.py'
+      - 'clip_review_ui.py'
+      - 'clip_review_state.py'
+      - 'finished_clip_review.py'
+      - 'creator_review_ui.py'
+      - 'creator_approval.py'
+      - 'mobile_review_ui.py'
+      - 'telegram_intake.py'
+      - 'workflow_test_status.py'
+      - 'requirements.txt'
+      - 'tests/test_portal*'
+      - 'tests/requirements-browser.txt'
+      - 'docs/portal/**'
+      - '.github/workflows/portal-regression.yml'
+permissions:
+  contents: read
+jobs:
+  portal-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            tests/requirements-browser.txt
+      - name: Install existing application and isolated browser test dependencies
+        run: python -m pip install -r requirements.txt -r tests/requirements-browser.txt pytest httpx imageio-ffmpeg
+      - name: Install browser engine and system dependencies
+        run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify rendered portal and persistent outcomes
+        env:
+          PYTHONPATH: .
+          DATA_DIR: ${{ runner.temp }}/portal-data
+          PORTAL_BROWSER_TESTS: '1'
+          PORTAL_BROWSER: ${{ matrix.browser }}
+        run: python -m pytest tests/test_portal_browser.py tests/test_portal_capabilities.py -vv --junitxml=portal-${{ matrix.browser }}.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portal-${{ matrix.browser }}-results
+          path: portal-${{ matrix.browser }}.xml
+          retention-days: 7

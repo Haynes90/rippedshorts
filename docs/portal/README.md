@@ -1,0 +1,64 @@
+# Production portal reference and protected baseline
+
+This reference indexes the existing website. Requirements remain in AGENTS.md, the Portfolio Engineering Standard, MOBILE_REVIEW.md and REVIEW_COPY_FINALIZATION.md. Machine-readable capabilities and test references: [capabilities.json](capabilities.json). Technical acceptance never supplies owner editorial consent.
+
+## Illustrated production baseline
+
+Private captures use the actual owner-facing page with every non-GET request blocked. Chromium desktop and 390px viewport screenshots; these are not physical iPhone/Safari acceptance. Yellow numbers are temporary screenshot annotations, not deployed controls.
+
+| Reference | Visible control and purpose | Handler / API | Persistence and prerequisites |
+|---|---|---|---|
+| 1 | Review progress | `updateProgress`, review GET | Authoritative current-media owner decisions; completion differs from clip preparation |
+| 2 | Featured people / collaborator confirmation | `saveCreators`, POST `/review/{token}/creators` | Existing creator approval/revision; native invite intent is separate from provider acceptance |
+| 3 | Video, audio, reload and resume | existing preview player, GET `/review/{token}/clip/{asset}/media` | Retained verified media, authorized request identity and byte ranges; no rendering |
+| 4 | Transcript and sentence context | rendered details; comparison GET | Retained final excerpt and supported boundaries; no new transcription |
+| 5 | Playback/framing confirmations | `clipRequirements`, `clipDecision` | Required for exact render approval; viewing alone is not approval |
+| 6–8 | Approve, reject, adjustment | `clipDecision`, POST `/review/{token}/clip/{asset}` | Version/revision guard, visible rejection reason or adjustment feedback; durable acknowledgment |
+| 9 | Previous/Next, Approve & Next | `navigateReview`, `approveAndNext` | Existing navigation; approve/save confirmation before moving |
+| 10 | Complete caption/title/description, hashtags, favorite, feedback, hold; Keep/Regenerate/Save | `saveAsset`, `regenAsset`, POST `/review/{token}/asset/{index}` | Exact owner text, editor revision, persisted drafts; regeneration cannot overwrite edits |
+| 11 | Finish & Schedule / Check scheduling status | `finishReview`, POST `/review/{token}/finish` | Verified approved unheld media, complete copy, creator approval; reconcile uncertain existing receipt without repeating intake |
+| 12 | Actionable errors and acknowledgment | `globalStatus`, per-card status | 404/502/timeout preserve input; accepted queue receipt does not claim publication |
+
+Leave unused appears for preview-first cards and remains distinct from rejection. Edit/compare alternatives opens the existing boundary/framing review. Problem reporting uses the existing reason/adjustment feedback controls; no separate reporting service exists. Incomplete candidate diagnostics remain in the existing processing section. Telegram remains intake/notification/navigation only.
+
+Private annotated screenshots are retained in the Tech Wizardry workspace at `railway-workflow/repository-docs/rippedshorts/PORTAL_REFERENCE_ILLUSTRATED.md`. They are intentionally not uploaded to GitHub.
+
+## Workflow and dependency map
+
+```mermaid
+flowchart LR
+ Intake[Existing intake / duplicate identity] --> Evidence[Retained source, transcript and topic map]
+ Evidence --> Preview[Existing validation / FFmpeg / Drive receipts]
+ Preview --> Gallery[Verified website gallery + processing status]
+ Gallery --> Decisions[Versioned owner review decisions]
+ Decisions --> Copy[Exact copy + creator approval + per-clip hold]
+ Copy --> Finish[Guarded final approval]
+ Finish --> Outbox[Existing durable Schedule Handoff Outbox]
+ Outbox --> SM[ScheduleMaster intake / queue / receipt]
+ SM --> Reconcile[Authenticated receipt reconciliation]
+ Reconcile --> Gallery
+ SM --> Provider[Authorized destination dispatch and publication verification]
+```
+
+`caption_review_web` is the frontend/API coordinator. `clip_review_ui` and `mobile_review_ui` implement the existing controls. `finished_clip_review` and `clip_review_state` own revision-bound decisions. `caption_checkpoints` preserves editable copy; `creator_approval` owns collaborator revision. `telegram_intake._handoff_shorts_to_schedule_master` retains the existing outbox contract. ScheduleMaster remains a separate dependency and is not redeployed for this correction.
+
+## Shared defects and change impact
+
+* Per-clip scheduling holds were treated as whole-batch blockers even though the existing handoff excludes only held assets. Align frontend and finalization eligibility with the existing handoff; preserve held media and owner decisions.
+* A clean editor could receive a newer revision without its corresponding saved text. Update clean values and revision together. Retain dirty text separately and require conflict reconciliation. The deterministic probe fails on the prior implementation and passes on the correction.
+* Downstream acceptance can commit despite an interrupted upstream response. The prior readback ran only when local state already said accepted, leaving recovered outbox deliveries displayed as pending. Reconcile the authenticated existing receipt on status check before any repeated intake, with exact source, media, copy, collaborator, delivery-manifest and concurrency guards. Preserve the original diagnostic.
+* A historical error without retained request correlation cannot be assigned a precise cause. Current persisted outcomes and isolated precommit404/committed-response502 fault tests are different evidence and must be reported separately.
+
+Production-derived incident records, job identifiers, receipt details and screenshots remain in the private local acceptance evidence, not this repository reference.
+
+Protected: existing media and receipts, all decisions and owner text, held/rejected/unused distinctions, actor provenance, framing/boundary checks, creator metadata, output ceilings, source cleanup, idempotency, ScheduleMaster queue policy, Agape isolation and production publishing authorization.
+
+Rollback: restore the previous reviewed application revision using the established Railway release procedure. No schema migration or destructive data repair. Reconciled receipts retain the original failure evidence and downstream immutable IDs; never delete accepted receipts or replay intake as rollback.
+
+## Coverage and acceptance rules
+
+The register is a lookup inventory, not proof that every capability is verified. Existing API/integration suites cover revision conflicts, decisions, adjustments, copy generation/manual precedence, creators, technical-session denial, held/rejected/unused selections, outbox/restart and duplicate protection. `test_portal_browser.py` adds real rendered Chromium/WebKit desktop/mobile tests: playback progression/seek/pause, decoded audio, input/durable save/reload, committed502 reconciliation, precommit404 draft recovery, finalization and receipt, duplicate decision clicks, rejection/adjustment and 20+20 mixed capacity/navigation. Browser scheduling is an isolated mock with SQLite persistence, never a live provider action.
+
+Windows Playwright WebKit lacks Web Audio: its decoded-audio test is explicitly skipped on that platform; the Linux WebKit CI gate must run it. Mobile viewport tests do not establish physical iPhone/Safari behavior. Technical acceptance does not create production owner decisions. Actual publication requires provider evidence, not queue acceptance.
+
+Before release: required existing CI plus dedicated Chromium/WebKit gates, fresh affected index/diff-impact, targeted source review and preservation baseline. After release: verify exact deployment and real sessions; reconcile Steven once, do not resubmit; verify Richie saved work and preserved hold with final approval still pending. Record actual deployed revision and results here and in the existing reliability register.

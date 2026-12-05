@@ -262,7 +262,10 @@ def _payload_for_session(token: str) -> dict[str, Any]:
     if website or state.get('preview_first_version') == 1:
         if state.get('acceptance_demo'):
             schedule_blockers.append('This acceptance review is not yet enabled for scheduling.')
-        approved = [c for c in gallery if c['approval_current']]
+        # Match the existing handoff's per-clip hold exclusion. A held clip is
+        # retained for later review; it must not block unrelated eligible media.
+        held_ids = {d.get('asset_id') for d in drafts if d.get('editorial_hold')}
+        approved = [c for c in gallery if c['approval_current'] and c['asset_id'] not in held_ids]
         if not approved:
             schedule_blockers.append('Select at least one verified preview.')
         if creator_required and not creator_approval:
@@ -287,10 +290,10 @@ def _payload_for_session(token: str) -> dict[str, Any]:
         "candidates": candidates,
         "candidate_total": len(candidates),
         "candidate_reviewed": sum(bool(c['choice']) for c in candidates),
-        "processing_status": (('Partial preview review — candidate processing remains unresolved' if gallery and len(gallery)<len(verified_clips) else
+        "processing_status": (('Partial preview review â€” candidate processing remains unresolved' if gallery and len(gallery)<len(verified_clips) else
             'Finished-video review ready' if gallery else
             'Preparing rendered previews' if any(c['render_status']=='preview_pending' for c in verified_clips) else
-            'No playable previews — candidate validation needs review') if state.get('preview_first_version')==1
+            'No playable previews â€” candidate validation needs review') if state.get('preview_first_version')==1
             else processing_label(row['status'],state,candidates,gallery)),
         "processing_stage": state.get('stage') or row['status'],
         "preview_first": state.get('preview_first_version')==1,
@@ -367,7 +370,7 @@ def _card_html(item: dict[str, Any], token: str) -> str:
         {preview}
         <label><input type="checkbox" id="playback-{index}" style="width:auto" /> I played this clip and confirmed audible audio</label>
         <div class="fields">{fields}</div>
-        <label><input type="checkbox" id="favorite-{index}" style="width:auto" {'checked' if item.get('favorite') else ''} /> Favorite — suggest more related quality material</label>
+        <label><input type="checkbox" id="favorite-{index}" style="width:auto" {'checked' if item.get('favorite') else ''} /> Favorite â€” suggest more related quality material</label>
         <label><input type="checkbox" id="hold-{index}" style="width:auto" {'checked' if item.get('editorial_hold') else ''} /> Hold this clip from scheduling</label>
         <label>Selection feedback (optional)</label>
         <textarea id="feedback-{index}" rows="2">{html.escape(item.get('selection_feedback',''))}</textarea>
@@ -441,7 +444,7 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
 </head>
 <body>
 <main>
-  {'<p role="status">ISOLATED ACCEPTANCE DEMO — decisions here do not change the production TDOG request.</p>' if payload.get('acceptance_demo') else ''}
+  {'<p role="status">ISOLATED ACCEPTANCE DEMO â€” decisions here do not change the production TDOG request.</p>' if payload.get('acceptance_demo') else ''}
   <section class="source">
     {thumb}
     <div class="source-copy">
@@ -456,7 +459,7 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
     <p>Internal checks do not publish content. Live testing requires separate owner approval.</p>
     <button type="button" id="refreshWorkflow">Refresh test status</button>
     <p id="processingStatus" role="status">{html.escape(payload.get('processing_status') or 'Loading processing status')}</p>
-    <pre id="workflowStatus" style="white-space:pre-wrap">Loading status…</pre>
+    <pre id="workflowStatus" style="white-space:pre-wrap">Loading statusâ€¦</pre>
   </section>
   <script>
   async function refreshWorkflow(){{
@@ -505,19 +508,28 @@ let state = INITIAL;
 function pageScheduleBlockers(data) {{
   const copyBlocks=data.schedule_copy_blockers||[];
   const blockers=(data.schedule_blockers||[]).filter(b=>!copyBlocks.some(c=>c.message===b&&(data.items||[]).some(i=>i.asset_id===c.asset_id)));
+  let eligible=0,held=0;
   for(const item of data.items||[]){{
     if(!(data.clips||[]).some(c=>c.asset_id===item.asset_id&&c.approval_current))continue;
     const index=item.index,card=document.getElementById('asset-'+index);
+    if(card?document.getElementById('hold-'+index)?.checked:item.editorial_hold){{held++;continue;}}
+    eligible++;
     const text=card?document.getElementById((item.asset_type==='9:16_SHORT'?'caption-':'description-')+index)?.value:item.complete_post;
     const title=card?document.getElementById('title-'+index)?.value:item.video_title;
     const label=item.asset_type==='9:16_SHORT'?'Short '+item.candidate_number:'Highlight '+item.candidate_number;
     if(!text?.trim())blockers.push('Enter the '+(item.asset_type==='9:16_SHORT'?'caption':'description')+' for '+label+'.');
     if(!title?.trim())blockers.push('Enter the video title for '+label+'.');
-    if(card?document.getElementById('hold-'+index)?.checked:item.editorial_hold)blockers.push('Resolve the scheduling hold for '+label+'.');
   }}
+  if(held&&!eligible)blockers.push('All approved clips have a scheduling hold. Keep the holds or release one explicitly before scheduling.');
   return blockers;
 }}
 function updateProgress(data=state) {{
+  if(data.schedule_requested){{
+    const accepted=data.scheduling_result?.status==='scheduler_accepted';
+    document.getElementById('finishButton').disabled=accepted;
+    document.getElementById('finishButton').textContent=accepted?'Schedule Master acknowledged âœ“':'Check scheduling status';
+    document.getElementById('globalStatus').textContent=accepted?'Durable Schedule Master receipt confirmed. This does not claim publication.':'Final approval is saved. Check the existing scheduling receipt; your batch will not be resubmitted.';
+  }}
   if(data.website_first&&!data.preview_first){{
     const total=data.candidate_total||0,done=data.candidate_reviewed||0;
     document.getElementById('progressText').textContent=total?`${{done}}/${{total}} candidates reviewed`:data.processing_status;
@@ -531,15 +543,17 @@ function updateProgress(data=state) {{
     document.getElementById('progressText').textContent=total?`${{completed}}/${{total}} playable previews reviewed`:data.processing_status;
     document.getElementById('bar').style.width=total?`${{Math.round(completed/total*100)}}%`:'0%';
     const blockers=pageScheduleBlockers(data);
-    document.getElementById('finishButton').disabled=blockers.length>0;
-    document.getElementById('globalStatus').textContent=blockers.join(' ')||'Selected finished videos are ready for your final scheduling approval.';
+    if(!data.schedule_requested){{
+      document.getElementById('finishButton').disabled=blockers.length>0;
+      document.getElementById('globalStatus').textContent=blockers.join(' ')||'Selected finished videos are ready for your final scheduling approval.';
+    }}
     return;
   }}
   const total = data.total || data.items.length || 0;
   const completed = data.completed || 0;
   const regenerated = data.regenerated || 0;
   document.getElementById('progressText').textContent =
-    `${{completed}}/${{total}} reviewed • ${{regenerated}} regenerated`;
+    `${{completed}}/${{total}} reviewed â€¢ ${{regenerated}} regenerated`;
   document.getElementById('bar').style.width =
     total ? `${{Math.round((completed/total)*100)}}%` : '0%';
 }}
@@ -576,7 +590,17 @@ function applyReviewState(data) {{
     const card=document.getElementById('asset-'+item.index);if(!card)continue;
     const previous=(state.items||[]).find(i=>i.asset_id===item.asset_id);
     const dirty=previous&&!sameCopy(bodyFor(item.index),previous);
-    if(!dirty||sameCopy(bodyFor(item.index),item))card.dataset.copyRevision=item.copy_revision;
+    if(!dirty){{
+      // A status refresh may observe a save from another tab. Advance the
+      // editor and its revision together, never a new revision with old text.
+      const text=document.getElementById((item.asset_type==='9:16_SHORT'?'caption-':'description-')+item.index);
+      if(text)text.value=item.complete_post||'';
+      const title=document.getElementById('title-'+item.index);if(title)title.value=item.video_title||'';
+      const favorite=document.getElementById('favorite-'+item.index);if(favorite)favorite.checked=item.favorite===true;
+      const hold=document.getElementById('hold-'+item.index);if(hold)hold.checked=item.editorial_hold===true;
+      const feedback=document.getElementById('feedback-'+item.index);if(feedback)feedback.value=item.selection_feedback||'';
+      card.dataset.copyRevision=item.copy_revision;
+    }}else if(sameCopy(bodyFor(item.index),item))card.dataset.copyRevision=item.copy_revision;
     else if(card.dataset.copyRevision!==item.copy_revision){{
       rememberDraft(item.index);
       document.getElementById('saved-'+item.index).textContent='Saved copy changed elsewhere. Your unsaved text is retained; reconcile before saving.';
@@ -593,7 +617,7 @@ async function refreshReviewState() {{
 async function performCopySave(index, action) {{
   const saved = document.getElementById(`saved-${{index}}`);
   const submitted=bodyFor(index,action);rememberDraft(index);
-  saved.textContent = 'Saving…';
+  saved.textContent = 'Savingâ€¦';
   try {{
     const response = await fetch(`/api/ripped-shorts/review/${{TOKEN}}/asset/${{index}}`, {{
       method:'POST',
@@ -605,10 +629,10 @@ async function performCopySave(index, action) {{
     const acknowledged=(data.review?.items||[]).find(i=>i.index===index);
     if(acknowledged&&sameCopy(acknowledged,submitted))document.getElementById('asset-'+index).dataset.copyRevision=acknowledged.copy_revision;
     if(sameCopy(bodyFor(index),submitted))clearDraft(index);else rememberDraft(index);
-    saved.textContent = `Saved ✓ ${{new Date().toLocaleTimeString([],{{hour:'numeric',minute:'2-digit'}})}}`;
-    if(data.checkpoint_pending)saved.textContent+=' — learning sync pending; your edit is saved.';
+    saved.textContent = `Saved âœ“ ${{new Date().toLocaleTimeString([],{{hour:'numeric',minute:'2-digit'}})}}`;
+    if(data.checkpoint_pending)saved.textContent+=' â€” learning sync pending; your edit is saved.';
     const item=(data.review?.items||[]).find(i=>i.index===index);
-    document.getElementById(`status-${{index}}`).textContent = item?.copy_status==='pending'?'Saved draft — incomplete':action === 'keep' ? 'Kept' : 'Edited';
+    document.getElementById(`status-${{index}}`).textContent = item?.copy_status==='pending'?'Saved draft â€” incomplete':action === 'keep' ? 'Kept' : 'Edited';
     return data;
   }} catch (error) {{
     // A failed response can follow a committed save. Read back once, never POST twice.
@@ -618,11 +642,11 @@ async function performCopySave(index, action) {{
       if(current&&['approved','edited'].includes(current.copy_status)&&sameCopy(current,submitted)){{
         document.getElementById('asset-'+index).dataset.copyRevision=current.copy_revision;
         if(sameCopy(bodyFor(index),submitted))clearDraft(index);else rememberDraft(index);
-        saved.textContent='Saved ✓ — confirmed by server readback after an interrupted response.';
+        saved.textContent='Saved âœ“ â€” confirmed by server readback after an interrupted response.';
         return {{status:'saved_reconciled',review:data}};
       }}
     }}catch(_){{}}
-    saved.textContent = `Save not confirmed — ${{error.message}} Your text is retained; check saved copy before retrying.`;
+    saved.textContent = `Save not confirmed â€” ${{error.message}} Your text is retained; check saved copy before retrying.`;
     throw error;
   }}
 }}
@@ -662,7 +686,7 @@ async function regenAsset(index, missingOnly=false) {{
   if(stored&&!sameCopy(original,stored)){{
     rememberDraft(index);saved.textContent='Your unsaved edits are retained. Save or reconcile them before generating copy.';return;
   }}
-  saved.textContent = 'Regenerating…';
+  saved.textContent = 'Regeneratingâ€¦';
   try {{
     const response = await fetch(`/api/ripped-shorts/review/${{TOKEN}}/asset/${{index}}/regenerate?missing_only=${{missingOnly}}`, {{method:'POST'}});
     const data = await response.json();
@@ -678,11 +702,11 @@ async function regenAsset(index, missingOnly=false) {{
       document.getElementById(`description-${{index}}`).value = data.complete_post || '';
     }}
     document.getElementById(`status-${{index}}`).textContent = 'Pending';
-    saved.textContent = 'New draft generated — review and Save or Keep.';
+    saved.textContent = 'New draft generated â€” review and Save or Keep.';
     if(data.review)applyReviewState(data.review);
     clearDraft(index);
   }} catch(error) {{
-    saved.textContent = `Regeneration failed — ${{error.message}}`;
+    saved.textContent = `Regeneration failed â€” ${{error.message}}`;
   }}
 }}
 
@@ -693,17 +717,17 @@ async function finishReview() {{
   const button = document.getElementById('finishButton');
   const globalStatus = document.getElementById('globalStatus');
   button.disabled = true;
-  button.textContent = 'Saving edits…';
+  button.textContent = 'Saving editsâ€¦';
   try {{
     // Finish must use exactly what is currently written in the review fields,
     // even if the user did not tap Save on each individual card first.
     const cards = Array.from(document.querySelectorAll('.asset')).filter(card => card.hasAttribute('data-index')&&
       (!state.preview_first&&!state.website_first||(state.clips||[]).some(c=>c.asset_id===card.dataset.asset&&c.approval_current)));
-    for (const card of cards) {{
+    for (const card of state.schedule_requested?[]:cards) {{
       const index = Number(card.dataset.index);
       await saveAsset(index, 'save');
     }}
-    button.textContent = 'Finishing…';
+    button.textContent = 'Finishingâ€¦';
     let data;
     try{{data=await reviewJson(await fetch(`/api/ripped-shorts/review/${{TOKEN}}/finish`, {{method:'POST'}}));}}
     catch(error){{
@@ -711,7 +735,7 @@ async function finishReview() {{
       if(!current.schedule_requested)throw error;
       data=current.scheduling_result||{{status:'schedule_requested'}};
     }}
-    button.textContent = data.status === 'scheduler_accepted' ? 'Schedule Master acknowledged ✓' : 'Scheduling requested';
+    button.textContent = data.status === 'scheduler_accepted' ? 'Schedule Master acknowledged âœ“' : 'Scheduling requested';
     globalStatus.textContent = data.status === 'scheduler_accepted' ? 'Receipt confirmed. Check the actual delivery dates below.' : 'Your copy and scheduling request were saved. Scheduling is pending; no successful handoff is claimed.';
   }} catch(error) {{
     button.disabled = false;
@@ -1197,6 +1221,57 @@ async def confirm_review_creators(token: str, request: Request):
     return {"status":"approved", "creator_approval":approved}
 
 
+def _reconcile_schedule_acceptance(request_id, state):
+    """Read back an uncertain committed handoff; never repeat intake here."""
+    if not state.get('schedule_requested_at'):
+        return False
+    from finished_clip_review import clips, blocked_assets
+    from workflow_test_status import context, copy_revision, journal
+    from creator_approval import approved_batch
+    held = {d.get('asset_id') for d in state.get('copy_drafts') or [] if d.get('editorial_hold')}
+    selected = {c['asset_id']: c for c in clips(request_id,state)
+                if c['finished'] and c['approval_current'] and c['asset_id'] not in held
+                and c['asset_id'] not in blocked_assets(request_id,state)}
+    receipt = _scheduler_readback(request_id,state)
+    if not receipt or not selected:
+        return False
+    identity = context(request_id,state)
+    if any(receipt.get(k) != identity.get(k) for k in
+           ('request_id','ripped_shorts_job_id','source_video_id','source_channel_id')):
+        return False
+    if str(receipt.get('brand_id') or '').upper()!=str(identity.get('brand_id') or '').upper():
+        return False
+    creators = approved_batch(request_id)
+    drafts = [d for d in state.get('copy_drafts') or [] if d.get('asset_id') in selected]
+    media = {a.get('asset_id'):a.get('media_url') for a in
+             ((receipt.get('upstream_checkpoints') or {}).get('RENDERS_VERIFIED') or {}).get('evidence',{}).get('assets',[])}
+    deliveries = receipt.get('delivery_manifest') or []
+    if (set(receipt.get('asset_group_ids') or []) != set(selected)
+            or receipt.get('approved_caption_revision') != copy_revision(drafts)
+            or receipt.get('approved_collaborator_revision') != (creators or {}).get('approval_revision')
+            or not receipt.get('scheduler_accepted_at') or not receipt.get('acknowledged_at')
+            or any(media.get(asset) != clip['media_url'] for asset,clip in selected.items())
+            or {d.get('asset_group_id') for d in deliveries} != set(selected)
+            or {d.get('delivery_id') for d in deliveries} != set(receipt.get('delivery_ids') or [])
+            or len(deliveries)!=len(set(receipt.get('delivery_ids') or []))
+            or any(not str(d.get('delivery_id') or '').startswith(str(d.get('asset_group_id'))+':') for d in deliveries)):
+        return False
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        current=json.loads(db.execute('SELECT state_json FROM telegram_requests WHERE request_id=?',(request_id,)).fetchone()['state_json'])
+        if any(current.get(k)!=state.get(k) for k in ('copy_drafts','website_clip_reviews','candidate_reviews','topic_reviews','creator_approval','result','topic_result','schedule_requested_at','parsed','youtube_channel_id','schedule_master')):
+            raise HTTPException(status_code=409,detail='Review changed during receipt reconciliation. Saved work is preserved; no handoff was repeated.')
+        schedule=dict(current.get('schedule_master') or {})
+        schedule.update(shorts_status='accepted',shorts_response=receipt,
+                        shorts_completed_at=receipt['acknowledged_at'],
+                        shorts_reconciled_at=_iso(_now()))
+        current['schedule_master']=schedule  # Keep the original failure diagnostic.
+        journal(request_id,current,creators)
+        db.execute('UPDATE telegram_requests SET state_json=?, updated_at=? WHERE request_id=?',
+                   (json.dumps(current),_iso(_now()),request_id))
+    return True
+
+
 @router.post("/api/ripped-shorts/review/{token}/finish")
 def finish_review(token: str):
     session = _session(token)
@@ -1209,7 +1284,13 @@ def finish_review(token: str):
     accepted = (state.get('schedule_master') or {}).get('shorts_response') or {}
     if (state.get('schedule_master') or {}).get('shorts_status') == 'accepted' and accepted.get('asset_group_ids'):
         return {'status':'scheduler_accepted','request_id':request_id,'receipt':accepted}
-    finished = [c for c in clips(request_id,state) if c['finished'] and c['approval_current'] and c['asset_id'] not in blocked_assets(request_id,state)]
+    if state.get('schedule_requested_at'):
+        if _reconcile_schedule_acceptance(request_id,state):
+            return _scheduling_result(request_id,json.loads(_request_row(request_id)['state_json']))
+        return {**_scheduling_result(request_id,state),
+                'message':'Final approval is saved. Existing Schedule Master acceptance is not yet confirmed; no handoff was repeated.'}
+    held_ids = {d.get('asset_id') for d in state.get('copy_drafts') or [] if d.get('editorial_hold')}
+    finished = [c for c in clips(request_id,state) if c['finished'] and c['approval_current'] and c['asset_id'] not in blocked_assets(request_id,state) and c['asset_id'] not in held_ids]
     if not finished:
         raise HTTPException(status_code=409, detail='No approved verified final renders are available. Your saved review choices are preserved; nothing was sent to Schedule Master.')
     eligible_ids = {c['asset_id'] for c in finished}
@@ -1219,10 +1300,6 @@ def finish_review(token: str):
     drafts = list(state.get("copy_drafts") or [])
     if not drafts:
         raise HTTPException(status_code=409, detail="No copy drafts are available")
-    if state.get("schedule_requested_at"):
-        import telegram_intake as tg
-        tg._notify_render_queue_complete(request_id,str(row['chat_id']))
-        return _scheduling_result(request_id,json.loads(_request_row(request_id)['state_json']))
     from creator_approval import approved_batch
     if str(state.get("show_id") or "").upper() in {"TCB", "TDOG"} and not approved_batch(request_id):
         raise HTTPException(status_code=409, detail="Confirm the featured creators once at the top of this page")
@@ -1230,7 +1307,7 @@ def finish_review(token: str):
     from caption_checkpoints import missing_copy_fields
     for draft in drafts:
         if draft.get('asset_id') in eligible_ids and missing_copy_fields(draft):
-            raise HTTPException(status_code=409,detail='Enter the complete caption or description and required video title before scheduling: '+str(draft['asset_id'])+' — '+', '.join(missing_copy_fields(draft)))
+            raise HTTPException(status_code=409,detail='Enter the complete caption or description and required video title before scheduling: '+str(draft['asset_id'])+' â€” '+', '.join(missing_copy_fields(draft)))
         if draft.get('asset_id') in eligible_ids and (draft.get('copy_status') not in {'approved','edited'} or draft.get('editorial_hold')):
             raise HTTPException(status_code=409,detail='Finalize selected copy and resolve any scheduling hold for '+str(draft['asset_id']))
     if eligible_ids - {d.get('asset_id') for d in drafts}:
@@ -1303,7 +1380,7 @@ def _scheduler_readback(request_id, state):
     scheduler=None
     target=(os.getenv('SCHEDULE_MASTER_INTERNAL_URL') or os.getenv('SCHEDULE_MASTER_URL') or '').strip().rstrip('/')
     secret=os.getenv('SCHEDULE_MASTER_SHARED_SECRET','').strip()
-    if (state.get('schedule_master') or {}).get('shorts_status')=='accepted' and target and secret:
+    if ((state.get('schedule_master') or {}).get('shorts_status')=='accepted' or state.get('schedule_requested_at')) and target and secret:
         import requests
         from urllib.parse import quote
         try:
