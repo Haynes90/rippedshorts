@@ -28,8 +28,10 @@ def missing_copy_fields(draft):
     missing = []
     if not complete_post(draft).strip():
         missing.append('caption' if draft.get('asset_type') == '9:16_SHORT' else 'description')
-    if draft.get('asset_type') == '16:9_HIGHLIGHT' and not str(draft.get('video_title') or '').strip():
+    if draft.get('asset_type') in {'9:16_SHORT','16:9_HIGHLIGHT'} and not str(draft.get('video_title') or '').strip():
         missing.append('video title')
+    elif len(str(draft.get('video_title') or ''))>100:
+        missing.append('video title (maximum 100 characters)')
     return missing
 
 
@@ -41,7 +43,7 @@ def transport_copy(asset, draft=None):
     field = 'social_caption' if draft.get('asset_type') == '9:16_SHORT' else 'video_description'
     return {**asset, field:complete_post(draft), 'hashtags':'',
             'post_editor_version':1, 'post_text':complete_post(draft),
-            **({'video_title':draft.get('video_title','')} if field=='video_description' else {})}
+            'video_title':draft.get('video_title','')}
 
 
 def _recorded_time(value):

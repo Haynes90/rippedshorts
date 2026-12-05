@@ -269,7 +269,7 @@ def _payload_for_session(token: str) -> dict[str, Any]:
             schedule_blockers.append('Confirm the batch collaborators.')
         for clip in approved:
             draft = next((d for d in drafts if d.get('asset_id') == clip['asset_id']), None)
-            if not draft or draft.get('copy_status') not in {'approved', 'edited'} or draft.get('editorial_hold') or not complete_post(draft).strip() or (clip['format']=='16:9' and not str(draft.get('video_title') or '').strip()):
+            if not draft or draft.get('copy_status') not in {'approved', 'edited'} or draft.get('editorial_hold') or not complete_post(draft).strip() or not str(draft.get('video_title') or '').strip() or len(str(draft.get('video_title') or ''))>100:
                 from caption_checkpoints import missing_copy_fields
                 missing = missing_copy_fields(draft) if draft else ['copy draft']
                 requirement = ', '.join(missing) or ('remove the scheduling hold' if draft.get('editorial_hold') else 'save and approve the copy')
@@ -339,19 +339,22 @@ def _card_html(item: dict[str, Any], token: str) -> str:
 
     if kind == "9:16_SHORT":
         fields = f"""
+          <label for="title-{index}">Video Title</label>
+          <input id="title-{index}" maxlength="100" value="{html.escape(item["video_title"])}">
           <label>Complete caption, including hashtags</label>
           <textarea id="caption-{index}" rows="10">{html.escape(item["complete_post"])}</textarea>
         """
     else:
         fields = f"""
-          <label>Title</label>
-          <input id="title-{index}" value="{html.escape(item["video_title"])}">
+          <label for="title-{index}">Video Title</label>
+          <input id="title-{index}" maxlength="100" value="{html.escape(item["video_title"])}">
           <label>Complete description, including hashtags</label>
           <textarea id="description-{index}" rows="10">{html.escape(item["complete_post"])}</textarea>
         """
 
-    missing_button = (f'<button class="secondary" onclick="regenAsset({index}, true)">Generate missing copy</button>'
-                      if not item['user_edited'] and not item['complete_post'].strip() else '')
+    missing_title=not item['video_title'].strip()
+    missing_button = (f'<button class="secondary" onclick="regenAsset({index}, true)">Generate missing {"title" if missing_title and item["complete_post"].strip() else "copy"}</button>'
+                      if missing_title or (not item['user_edited'] and not item['complete_post'].strip()) else '')
     return f"""
       <article class="asset" id="asset-{index}" data-index="{index}" data-asset="{html.escape(item['asset_id'],quote=True)}" data-type="{html.escape(kind)}" data-copy-revision="{item['copy_revision']}">
         <div class="asset-head">
@@ -509,7 +512,7 @@ function pageScheduleBlockers(data) {{
     const title=card?document.getElementById('title-'+index)?.value:item.video_title;
     const label=item.asset_type==='9:16_SHORT'?'Short '+item.candidate_number:'Highlight '+item.candidate_number;
     if(!text?.trim())blockers.push('Enter the '+(item.asset_type==='9:16_SHORT'?'caption':'description')+' for '+label+'.');
-    if(item.asset_type==='16:9_HIGHLIGHT'&&!title?.trim())blockers.push('Enter the video title for '+label+'.');
+    if(!title?.trim())blockers.push('Enter the video title for '+label+'.');
     if(card?document.getElementById('hold-'+index)?.checked:item.editorial_hold)blockers.push('Resolve the scheduling hold for '+label+'.');
   }}
   return blockers;
@@ -548,10 +551,10 @@ function bodyFor(index, action='save') {{
   const body = {{action,copy_revision:card.dataset.copyRevision,favorite:document.getElementById('favorite-'+index)?.checked===true,
     editorial_hold:document.getElementById('hold-'+index)?.checked===true,
     selection_feedback:document.getElementById('feedback-'+index)?.value||''}};
+  body.video_title = document.getElementById(`title-${{index}}`).value;
   if (type === '9:16_SHORT') {{
     body.complete_post = document.getElementById(`caption-${{index}}`).value;
   }} else {{
-    body.video_title = document.getElementById(`title-${{index}}`).value;
     body.complete_post = document.getElementById(`description-${{index}}`).value;
   }}
   return body;
@@ -905,7 +908,8 @@ async def save_clip_decision(token: str, asset_id: str, request: Request):
     if result.get('copy_review_ready') and result['decision']['choice']=='approve':
         state=json.loads(_request_row(str(session['request_id']))['state_json'])
         for index,draft in enumerate(state.get('copy_drafts') or []):
-            if draft.get('asset_id')==asset_id and draft.get('asset_type')=='16:9_HIGHLIGHT':
+            if draft.get('asset_id')==asset_id and (draft.get('asset_type')=='16:9_HIGHLIGHT' or
+                    (draft.get('asset_type')=='9:16_SHORT' and not str(draft.get('video_title') or '').strip())):
                 try:
                     regenerate_review_asset(token,index,missing_only=True)
                 except Exception:
@@ -989,7 +993,7 @@ async def save_review_asset(token: str, index: int, request: Request):
         draft.update(post_editor_version=1,post_text=body['complete_post'])
 
     if asset_type == "9:16_SHORT":
-        for key in ("social_caption", "hashtags"):
+        for key in ("social_caption", "video_title", "hashtags"):
             if key in body:
                 value = str(body.get(key) or "")
                 if value != str(draft.get(key) or ""):
@@ -1103,10 +1107,11 @@ def regenerate_review_asset(token: str, index: int, missing_only: bool = False):
 
     old = drafts[index]
     from caption_checkpoints import editor_revision, missing_copy_fields
-    if missing_only and (old.get('user_edited') or not missing_copy_fields(old)):
+    title_only=missing_only and not str(old.get('video_title') or '').strip() and bool(old.get('user_edited'))
+    if missing_only and ((old.get('user_edited') and not title_only) or not missing_copy_fields(old)):
         payload=_payload_for_session(token)
         return {**next(item for item in payload['items'] if item['index']==index), 'status':'preserved','review':payload}
-    if old.get('user_edited'):
+    if old.get('user_edited') and not title_only:
         raise HTTPException(status_code=409,detail='Owner-edited copy is preserved. Edit it directly; automatic regeneration cannot replace it.')
     if not str(old.get('transcript') or '').strip():
         raise HTTPException(status_code=409,detail='Clip transcript is missing; copy generation is held. Your saved text is preserved.')
@@ -1118,7 +1123,8 @@ def regenerate_review_asset(token: str, index: int, missing_only: bool = False):
         # Existing immutable cache/lease, bound to this clip, transcript, brand,
         # media and prompt version. No full-episode analysis or new cache system.
         clip=next(c for c in __import__('finished_clip_review').clips(request_id,state) if c['asset_id']==old['asset_id'])
-        key='review-copy:v1:'+evidence.identity(request_id,old['asset_id'],clip['media_revision'],
+        recipe='review-copy:short-title-v2:' if old.get('asset_type')=='9:16_SHORT' else 'review-copy:v1:'
+        key=recipe+evidence.identity(request_id,old['asset_id'],clip['media_revision'],
             old['transcript'],state.get('show_id'),__import__('os').getenv('OPENAI_METADATA_MODEL','gpt-5-mini'))
         fresh=evidence.cached_analysis(key,generate)
     else:
@@ -1128,8 +1134,12 @@ def regenerate_review_asset(token: str, index: int, missing_only: bool = False):
     fresh.pop('post_text',None)
     fresh["ai_video_title"] = fresh.get("video_title", "")
     fresh["ai_video_description"] = fresh.get("video_description", "")
+    if title_only:
+        fresh={**old,'video_title':fresh['video_title'],'ai_video_title':fresh['video_title']}
+    elif old.get('video_title') and ('video_title' in (old.get('edited_fields') or []) or old.get('copy_status') in {'approved','edited'}):
+        fresh['video_title']=old['video_title']
     fresh["copy_status"] = "pending"
-    fresh["user_edited"] = False
+    fresh["user_edited"] = bool(old.get('user_edited')) if title_only else False
     fresh["regenerated_at"] = _iso(_now())
     fresh["regeneration_count"] = int(old.get("regeneration_count") or 0) + 1
     drafts[index] = fresh
