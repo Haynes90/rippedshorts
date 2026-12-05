@@ -65,3 +65,7 @@ only the untouched missing highlight copy, preserve edited copy, let the owner
 review/finalize it and explicitly finish scheduling. Read back the existing outbox
 and authoritative Schedule Master deliveries, destinations and dates before claiming
 end-to-end completion. Global publishing and Agape remain disabled.
+
+### Production portal regression baseline
+
+See [the illustrated portal reference and impact record](portal/README.md) and [the capability register](portal/capabilities.json) before shared review/finalization changes. The dedicated browser CI workflow exercises isolated persistent outcomes; passing it does not authorize production approvals or publication. Hold semantics follow the existing handoff: exclude the held clip, preserve its record and allow other eligible clips. A previously committed final approval checks its existing exact downstream receipt before any repeated intake.

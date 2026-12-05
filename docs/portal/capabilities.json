@@ -1,0 +1,526 @@
+{
+  "schema_version": 1,
+  "authority": "Existing Portfolio Engineering Standard / RS-01, RS-03, SM-01; this is a functionality index, not new policy",
+  "capabilities": [
+    {
+      "id": "P01",
+      "capability": "Source identity and duplicate prevention",
+      "intended_behavior": "Existing intake \u2192 request identity; no source resubmission in this repair.",
+      "implementation": [
+        "source_ingestion.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Existing intake \u2192 request identity; no source resubmission in this repair.",
+      "tests": [
+        "tests/test_source_ingestion.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P02",
+      "capability": "Owner session and technical-session isolation",
+      "intended_behavior": "Only a genuine owner session may create decisions; technical sessions remain read-only.",
+      "implementation": [
+        "caption_review_web.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Only a genuine owner session may create decisions; technical sessions remain read-only.",
+      "tests": [
+        "tests/test_integrity_closeout.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P03",
+      "capability": "Authoritative progress and candidate dispositions",
+      "intended_behavior": "Persisted current-media decisions determine progress; held and unreviewed are distinct.",
+      "implementation": [
+        "batch_progress.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Persisted current-media decisions determine progress; held and unreviewed are distinct.",
+      "tests": [
+        "tests/test_finished_clip_review.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P04",
+      "capability": "Video, sound, seeking and independent players",
+      "intended_behavior": "Progressing video, decoded audio where supported, seek, pause/resume; only one active player.",
+      "implementation": [
+        "mobile_review_ui.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Progressing video, decoded audio where supported, seek, pause/resume; only one active player.",
+      "tests": [
+        "tests/test_portal_browser.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P05",
+      "capability": "Transcript and sentence review",
+      "intended_behavior": "Show retained transcript and boundaries without modifying speech evidence.",
+      "implementation": [
+        "clip_review_ui.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Show retained transcript and boundaries without modifying speech evidence.",
+      "tests": [
+        "tests/test_finished_clip_review.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P06",
+      "capability": "Approve and reject",
+      "intended_behavior": "Required playback/framing/rejection reason, versioned durable acknowledgment, no inferred consent.",
+      "implementation": [
+        "finished_clip_review.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Required playback/framing/rejection reason, versioned durable acknowledgment, no inferred consent.",
+      "tests": [
+        "tests/test_finished_clip_review.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P07",
+      "capability": "Adjustments and alternatives",
+      "intended_behavior": "Explicit versioned edit choice; no silent media replacement or transferred approval.",
+      "implementation": [
+        "clip_review_state.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Explicit versioned edit choice; no silent media replacement or transferred approval.",
+      "tests": [
+        "tests/test_editorial_framing_review.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P08",
+      "capability": "Previous, Next, Approve & Next",
+      "intended_behavior": "Move only after confirmed save/approval; preserve active clip and drafts.",
+      "implementation": [
+        "mobile_review_ui.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Move only after confirmed save/approval; preserve active clip and drafts.",
+      "tests": [
+        "tests/test_mobile_review_portal.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P09",
+      "capability": "Unused and problem reporting",
+      "intended_behavior": "Unused is distinct from rejected; problems use existing reason/adjustment feedback, not a new reporting system.",
+      "implementation": [
+        "clip_review_ui.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Unused is distinct from rejected; problems use existing reason/adjustment feedback, not a new reporting system.",
+      "tests": [
+        "tests/test_mobile_review_portal.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P10",
+      "capability": "Editable titles, descriptions and hashtags",
+      "intended_behavior": "One exact editable post; correct highlight title, clip-specific copy, no overwritten human wording.",
+      "implementation": [
+        "caption_review_web.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "One exact editable post; correct highlight title, clip-specific copy, no overwritten human wording.",
+      "tests": [
+        "tests/test_review_copy_save.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P11",
+      "capability": "Keep, Regenerate, Save and reload recovery",
+      "intended_behavior": "No generation over owner edits; compare revisions; update clean editors and preserve dirty text.",
+      "implementation": [
+        "caption_checkpoints.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "No generation over owner edits; compare revisions; update clean editors and preserve dirty text.",
+      "tests": [
+        "tests/test_review_finalization.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P12",
+      "capability": "Collaborators",
+      "intended_behavior": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance.",
+      "implementation": [
+        "creator_review_ui.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance.",
+      "tests": [
+        "tests/test_creator_media_workflow.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P13",
+      "capability": "Favorite and learning feedback",
+      "intended_behavior": "Preserve favorites/feedback; technical failures are not editorial rejection.",
+      "implementation": [
+        "caption_review_web.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Preserve favorites/feedback; technical failures are not editorial rejection.",
+      "tests": [
+        "tests/test_review_copy_save.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P14",
+      "capability": "Per-clip scheduling hold",
+      "intended_behavior": "Held clips remain retained and excluded from handoff; eligible siblings can finish.",
+      "implementation": [
+        "caption_review_web.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Held clips remain retained and excluded from handoff; eligible siblings can finish.",
+      "tests": [
+        "tests/test_review_finalization.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P15",
+      "capability": "Finish eligibility and exact selection",
+      "intended_behavior": "Only approved verified unheld assets with complete approved copy and creators can finish.",
+      "implementation": [
+        "caption_review_web.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Only approved verified unheld assets with complete approved copy and creators can finish.",
+      "tests": [
+        "tests/test_review_finalization.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P16",
+      "capability": "Ambiguous finalization and receipt recovery",
+      "intended_behavior": "Reconcile exact source, media, copy, creator revision and delivery manifest before any retry; preserve original diagnostic.",
+      "implementation": [
+        "caption_review_web.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Reconcile exact source, media, copy, creator revision and delivery manifest before any retry; preserve original diagnostic.",
+      "tests": [
+        "tests/test_review_finalization.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P17",
+      "capability": "Durable handoff and duplicate prevention",
+      "intended_behavior": "Existing outbox and ScheduleMaster identities; accepted receipt survives notification failure and restart.",
+      "implementation": [
+        "telegram_intake.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Existing outbox and ScheduleMaster identities; accepted receipt survives notification failure and restart.",
+      "tests": [
+        "tests/test_handoff_failure_paths.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P18",
+      "capability": "Desktop and mobile rendered layout",
+      "intended_behavior": "Chromium/WebKit engine tests, no horizontal overflow; emulation is not physical iOS acceptance.",
+      "implementation": [
+        "mobile_review_ui.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Chromium/WebKit engine tests, no horizontal overflow; emulation is not physical iOS acceptance.",
+      "tests": [
+        "tests/test_portal_browser.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P19",
+      "capability": "404, 502, timeout and concurrency",
+      "intended_behavior": "Actionable errors, retained input, reconcile uncertain commits, prevent duplicate submissions.",
+      "implementation": [
+        "clip_review_ui.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "Actionable errors, retained input, reconcile uncertain commits, prevent duplicate submissions.",
+      "tests": [
+        "tests/test_review_copy_save.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    },
+    {
+      "id": "P20",
+      "capability": "Maximum mixed-format capacity",
+      "intended_behavior": "20 Shorts and 20 highlights supported as ceilings; do not treat ceilings as editorial quotas.",
+      "implementation": [
+        "caption_review_web.py"
+      ],
+      "upstream": [
+        "retained request/media/transcript identity"
+      ],
+      "downstream": [
+        "authoritative review state",
+        "approved copy and creator revisions",
+        "existing ScheduleMaster outbox/receipt"
+      ],
+      "acceptance_criteria": "20 Shorts and 20 highlights supported as ceilings; do not treat ceilings as editorial quotas.",
+      "tests": [
+        "tests/test_portal_browser.py"
+      ],
+      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
+      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "limitations": [
+        "No editorial decisions performed in production by technical acceptance",
+        "Physical iPhone/Safari not verified"
+      ]
+    }
+  ]
+}
