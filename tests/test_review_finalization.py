@@ -104,7 +104,7 @@ def test_empty_highlight_save_is_durable_but_never_copy_approval(editor,monkeypa
 
 
 def test_missing_copy_uses_clip_transcript_cache_and_never_owner_edits(editor,monkeypatch):
-    r=editor;s=read_state(r);s['vid_title']='Plantcon plants';s['copy_drafts'][0].update(asset_type='16:9_HIGHLIGHT',video_title='Birkin',video_description='',transcript='Hold the pot. Backfill gently. Firm with your thumbs.',user_edited=False)
+    r=editor;s=read_state(r);s['vid_title']='Plantcon plants';s['copy_drafts'][0].update(asset_type='16:9_HIGHLIGHT',video_title='Birkin',video_description='',transcript='Hold the pot. Backfill gently. Firm with your thumbs.',user_edited=False,copy_status='pending')
     save_state(r,s);base='/api/ripped-shorts/review/'+r['token']
     generate=Mock(side_effect=lambda assets,*a:[{**assets[0],'video_title':'How to Repot a Philodendron Birkin','video_description':'Backfill and firm the soil gently.','hashtags':'#Philodendron #Repotting'}])
     monkeypatch.setattr(r['tg'],'_generate_schedule_copy',generate)

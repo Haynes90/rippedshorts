@@ -468,7 +468,7 @@ def _copy_review_assets(state: dict[str, Any], request_id: str) -> list[dict[str
             "asset_type": "9:16_SHORT",
             "candidate_number": number,
             "transcript": str(clip.get("transcript") or ""),
-            "title": "",
+            "title": str(clip.get("title") or clip.get("subject_description") or ""),
         })
     topic_reviews = dict(state.get("topic_reviews") or {})
     topics = (state.get("topic_result") or {}).get("segments", [])
@@ -988,7 +988,9 @@ def _generate_schedule_copy(
     fallback = []
     for asset in assets:
         transcript = str(asset.get("transcript") or "").strip()
-        title = str(asset.get("title") or "").strip() or source_title or "Video Highlight"
+        title = str(asset.get("video_title") or asset.get("title") or "").strip()
+        if not title and asset.get('asset_type')!='9:16_SHORT':
+            title=source_title or 'Video Highlight'
         excerpt = re.sub(r"\s+", " ", transcript)[:280].strip()
         caption = excerpt or f"A highlight from {source_title or 'this conversation'}."
         if brand.startswith("AGAPE"):
@@ -1049,8 +1051,9 @@ def _generate_schedule_copy(
         "Create publication-ready metadata for each supplied video asset. "
         "Return JSON with an assets array; every item must contain asset_id, "
         "social_caption, video_title, video_description, and hashtags. "
-        "For 9:16, write an engaging natural social caption with a hook, useful "
-        "context, attribution when known, and a light CTA. Return hashtags only in the "
+        "For 9:16, write an engaging natural social caption with a hook, useful context, "
+        "attribution when known, and a light CTA. Also write a specific searchable video_title "
+        "based only on that Short's transcript. Return hashtags only in the "
         "separate hashtags field; do not put hashtags inside social_caption. Do not label "
         "sections with Hook:, Caption:, CTA:, or Hashtags:. "
         "For 16:9, write an SEO-focused YouTube/Facebook title naming the main search topic "

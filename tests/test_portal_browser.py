@@ -61,6 +61,8 @@ def test_rendered_copy_save_refresh_fault_reconciliation_and_finish(portal_serve
         errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort());page.goto(url,wait_until='domcontentloaded'); assert errors==[], errors
         expect(page.locator('#caption-0')).to_have_value('Exact approved words')
+        expect(page.locator('#title-0')).to_be_visible()
+        page.locator('#title-0').fill('Exact owner title: Seeds & soil 🌱')
         video=page.locator('.clip-card video').first
         page.locator('.clip-card').first.scroll_into_view_if_needed()
         video.evaluate('(v)=>{v.muted=false;v.volume=1;return v.play();}')
@@ -82,10 +84,13 @@ def test_rendered_copy_save_refresh_fault_reconciliation_and_finish(portal_serve
         page.route('**/asset/0',interrupted)
         page.evaluate('saveAsset(0)')
         assert len(writes)==1
+        assert writes[0]['video_title']=='Exact owner title: Seeds & soil 🌱'
+        assert read_state(r)['copy_drafts'][0]['video_title']=='Exact owner title: Seeds & soil 🌱'
         assert read_state(r)['copy_drafts'][0]['post_text']=='Exact owner browser wording 🌱\n#Garden'
         page.unroute('**/asset/0',interrupted)
         page.reload();expect(page.locator('#caption-0')).to_have_value('Exact owner browser wording 🌱\n#Garden')
         expect(page.locator('#favorite-0')).to_be_checked()
+        expect(page.locator('#title-0')).to_have_value('Exact owner title: Seeds & soil 🌱')
         assert read_state(r)['copy_drafts'][0]['selection_feedback']=='Keep the complete explanation'
         # A precommit 404 is actionable and retains unsaved input after reload.
         page.locator('#caption-0').fill('Unsaved owner draft after 404')

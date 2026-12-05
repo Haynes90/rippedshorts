@@ -21,9 +21,9 @@ def review(tmp_path, monkeypatch):
     telegram = Mock(return_value={'ok': True, 'result': {'message_id': 7}})
     monkeypatch.setattr(tg, 'telegram', telegram)
     state = {'show_id': 'TDOG', 'parsed': {'video_id': 'source'},
-             'result': {'segments': [{'start': 10., 'end': 30., 'duration': 20., 'transcript': 'Original complete thought.', 'category': 'education', 'candidate_id': 'candidate'}]},
+             'result': {'segments': [{'start': 10., 'end': 30., 'duration': 20., 'transcript': 'Original complete thought.', 'category': 'education', 'candidate_id': 'candidate','title':'Clip-specific title'}]},
              'candidate_reviews': {'0': {'status': 'render_failed', 'render_error': 'Retained diagnostic'}},
-             'copy_drafts': [{'asset_id': 'existing:short:1', 'asset_type': '9:16_SHORT', 'social_caption': 'Exact approved words', 'copy_status': 'edited'}]}
+             'copy_drafts': [{'asset_id': 'existing:short:1', 'asset_type': '9:16_SHORT', 'social_caption': 'Exact approved words', 'video_title':'Approved clip title','copy_status': 'edited'}]}
     with tg._telegram_db() as db:
         db.execute('INSERT INTO telegram_requests VALUES (?,?,?,?,?,?,?,?,?,?,?)', ('existing','key','saved-chat','owner','awaiting_render_retry','both','youtube','source',json.dumps(state),'now','now'))
         db.execute('INSERT INTO telegram_requests VALUES (?,?,?,?,?,?,?,?,?,?,?)', ('other','key2','saved-chat','owner','review','both','youtube','source',json.dumps(state),'now','now'))
