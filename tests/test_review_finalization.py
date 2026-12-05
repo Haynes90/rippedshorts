@@ -6,6 +6,89 @@ from test_review_copy_save import editor
 from test_finished_clip_review import read_state, save_state
 
 
+@pytest.mark.parametrize('mismatch',[None,'copy','media','source','partial'])
+def test_uncertain_finish_reconciles_exact_receipt_without_intake(editor,monkeypatch,mismatch):
+    from workflow_test_status import context,copy_revision
+    r=editor;s=read_state(r)
+    s['schedule_requested_at']='prior-owner-final-approval'
+    s['schedule_master']={'shorts_status':'failed','shorts_error':'retained HTTP 502'}
+    save_state(r,s)
+    creators={'approved_at':'now','approval_revision':1}
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:creators)
+    receipt={**context('existing',s),'asset_group_ids':['existing:short:1'],
+             'approved_caption_revision':copy_revision(s['copy_drafts']),
+             'approved_collaborator_revision':1,'scheduler_accepted_at':'accepted','acknowledged_at':'accepted',
+             'delivery_ids':['existing:short:1:FACEBOOK'],
+             'delivery_manifest':[{'asset_group_id':'existing:short:1','delivery_id':'existing:short:1:FACEBOOK'}],
+             'upstream_checkpoints':{'RENDERS_VERIFIED':{'evidence':{'assets':[{
+                 'asset_id':'existing:short:1','media_url':s['candidate_reviews']['0']['clip_url']}]}}}}
+    if mismatch=='copy':receipt['approved_caption_revision']='other-copy'
+    if mismatch=='source':receipt['source_video_id']='other-source'
+    if mismatch=='media':receipt['upstream_checkpoints']['RENDERS_VERIFIED']['evidence']['assets'][0]['media_url']='other-media'
+    if mismatch=='partial':receipt['delivery_manifest']=[]
+    monkeypatch.setattr(r['web'],'_scheduler_readback',lambda *a:receipt)
+    handoff=Mock();monkeypatch.setattr(r['tg'],'_notify_render_queue_complete',handoff)
+    response=r['client'].post('/api/ripped-shorts/review/'+r['token']+'/finish')
+    assert response.status_code==200
+    assert response.json()['status']==('scheduler_accepted' if mismatch is None else 'schedule_requested')
+    handoff.assert_not_called()
+    saved=read_state(r)
+    assert saved['copy_drafts']==s['copy_drafts'] and saved['website_clip_reviews']==s['website_clip_reviews']
+    assert saved['schedule_master']['shorts_error']=='retained HTTP 502'
+    if mismatch is None:
+        assert saved['schedule_master']['shorts_response']==receipt
+        assert r['client'].post('/api/ripped-shorts/review/'+r['token']+'/finish').json()['receipt']==receipt
+    else:assert saved==s
+
+
+def test_held_clip_does_not_block_approved_unheld_sibling(editor,monkeypatch):
+    import copy
+    r=editor;s=read_state(r)
+    sibling=copy.deepcopy(s['result']['segments'][0]);sibling['candidate_number']=2
+    s['result']['segments'].append(sibling)
+    s['candidate_reviews']['1']=copy.deepcopy(s['candidate_reviews']['0'])
+    s['website_clip_reviews']['existing:short:2']=copy.deepcopy(s['website_clip_reviews']['existing:short:1'])
+    s['copy_drafts'].append(dict(s['copy_drafts'][0],asset_id='existing:short:2',editorial_hold=True))
+    save_state(r,s)
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1))
+    monkeypatch.setattr(r['tg'],'_notify_render_queue_complete',Mock())
+    monkeypatch.setattr(r['tg'],'_log_copy_learning',Mock())
+    monkeypatch.setattr(r['tg'],'send',Mock())
+    base='/api/ripped-shorts/review/'+r['token']
+    payload=r['client'].get(base).json()
+    assert payload['schedule_blockers']==[]
+    assert r['client'].post(base+'/finish').status_code==200
+    assert read_state(r)['copy_drafts'][1]['editorial_hold'] is True
+    assert read_state(r)['website_clip_reviews']==s['website_clip_reviews']
+
+
+def test_refresh_updates_clean_editor_but_preserves_dirty_copy(editor,tmp_path):
+    import subprocess,shutil
+    if not shutil.which('node'):pytest.skip('Node required for frontend regression')
+    page=editor['client'].get('/review/'+editor['token']).text
+    same='function sameCopy'+page.split('function sameCopy',1)[1].split('async function reviewJson',1)[0]
+    apply='function applyReviewState'+page.split('function applyReviewState',1)[1].split('async function refreshReviewState',1)[0]
+    harness=r'''
+const assert=require('node:assert/strict');
+const card={dataset:{copyRevision:'r1'}}, fields={
+ 'caption-0':{value:'old'},'title-0':{value:''},'description-0':{value:''},
+ 'favorite-0':{checked:false},'hold-0':{checked:false},'feedback-0':{value:''},'saved-0':{textContent:''}};
+const document={getElementById:id=>id==='asset-0'?card:fields[id]};
+let state={items:[{index:0,asset_id:'a',asset_type:'9:16_SHORT',complete_post:'old',copy_revision:'r1',favorite:false,editorial_hold:false,selection_feedback:''}]};
+let remembered=0;function rememberDraft(){remembered++;}function updateProgress(){}
+function bodyFor(){return {complete_post:fields['caption-0'].value,video_title:'',favorite:fields['favorite-0'].checked,editorial_hold:fields['hold-0'].checked,selection_feedback:fields['feedback-0'].value};}
+'''+same+apply+r'''
+const fresh={items:[{...state.items[0],complete_post:'Owner saved elsewhere',copy_revision:'r2',favorite:true}]};
+applyReviewState(fresh);
+assert.equal(fields['caption-0'].value,'Owner saved elsewhere');assert.equal(card.dataset.copyRevision,'r2');assert.equal(fields['favorite-0'].checked,true);
+fields['caption-0'].value='New unsaved owner wording';
+applyReviewState({items:[{...fresh.items[0],complete_post:'Concurrent save',copy_revision:'r3'}]});
+assert.equal(fields['caption-0'].value,'New unsaved owner wording');assert.equal(card.dataset.copyRevision,'r2');assert.equal(remembered,1);
+'''
+    path=tmp_path/'refresh-copy.cjs';path.write_text(harness,encoding='utf-8')
+    subprocess.run(['node',str(path)],check=True,capture_output=True,text=True)
+
+
 def test_empty_highlight_save_is_durable_but_never_copy_approval(editor,monkeypatch):
     r=editor;s=read_state(r)
     s['copy_drafts'][0].update(asset_type='16:9_HIGHLIGHT',video_title='Repot a Birkin',video_description='',hashtags='',user_edited=False)

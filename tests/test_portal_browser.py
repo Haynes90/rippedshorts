@@ -1,0 +1,186 @@
+"""Rendered portal tests: isolated SQLite, real browser, synthetic media, no providers."""
+import json
+import os
+import socket
+import subprocess
+import threading
+import time
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+from test_editorial_framing_review import review
+from test_review_copy_save import editor
+from test_finished_clip_review import read_state, save_state
+
+pytestmark = pytest.mark.skipif(os.getenv('PORTAL_BROWSER_TESTS') != '1', reason='Dedicated Chromium/WebKit CI gate')
+
+
+@pytest.fixture(scope='session')
+def tone_media(tmp_path_factory):
+    import imageio_ffmpeg
+    path=tmp_path_factory.mktemp('portal-media')/'preview.mp4'
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-y','-f','lavfi','-i','color=c=green:s=160x284:r=24','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','3','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',str(path)],check=True,capture_output=True)
+    return path
+
+
+@pytest.fixture
+def portal_server(editor,monkeypatch,tone_media):
+    import uvicorn
+    from fastapi.responses import FileResponse
+    r=editor
+    monkeypatch.setattr(r['web'],'_preview_response',lambda artifact:FileResponse(tone_media,media_type='video/mp4'))
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(request_id='existing',approved_at='fixture',approval_revision=1,creators=[]))
+    monkeypatch.setattr(r['tg'],'_log_copy_learning',Mock())
+    monkeypatch.setattr(r['tg'],'send',Mock())
+    calls=[]
+    def handoff(rid,chat):
+        calls.append(rid);state=read_state(r)
+        state['schedule_master']={'shorts_status':'accepted','shorts_response':{'asset_group_ids':['existing:short:1'],'delivery_ids':['existing:short:1:FACEBOOK']}}
+        save_state(r,state)
+    monkeypatch.setattr(r['tg'],'_notify_render_queue_complete',handoff)
+    listener=socket.socket();listener.bind(('127.0.0.1',0));listener.listen(16)
+    port=listener.getsockname()[1]
+    server=uvicorn.Server(uvicorn.Config(r['client'].app,log_level='error',lifespan='off'))
+    thread=threading.Thread(target=server.run,kwargs={'sockets':[listener]},daemon=True);thread.start()
+    deadline=time.monotonic()+10
+    while not server.started and thread.is_alive() and time.monotonic()<deadline:time.sleep(.02)
+    assert server.started
+    yield r,f'http://127.0.0.1:{port}/review/{r["token"]}',calls
+    server.should_exit=True;thread.join(10);listener.close()
+
+
+@pytest.mark.parametrize('width',[1365,390])
+def test_rendered_copy_save_refresh_fault_reconciliation_and_finish(portal_server,width,tmp_path):
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls=portal_server
+    engine=os.getenv('PORTAL_BROWSER','chromium')
+    with sync_playwright() as pw:
+        browser=getattr(pw,engine).launch()
+        page=browser.new_page(viewport={'width':width,'height':900})
+        errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+        page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort());page.goto(url,wait_until='domcontentloaded'); assert errors==[], errors
+        expect(page.locator('#caption-0')).to_have_value('Exact approved words')
+        video=page.locator('.clip-card video').first
+        page.locator('.clip-card').first.scroll_into_view_if_needed()
+        video.evaluate('(v)=>{v.muted=false;v.volume=1;return v.play();}')
+        page.wait_for_function('document.querySelector(".clip-card video").currentTime>.1')
+        video.evaluate('(v)=>{v.pause();v.currentTime=.5;}')
+        page.wait_for_function('Math.abs(document.querySelector(".clip-card video").currentTime-.5)<.2')
+        video.evaluate('(v)=>v.play()');video.evaluate('(v)=>v.pause()')
+        page.locator('#caption-0').fill('Exact owner browser wording 🌱\n#Garden')
+        page.locator('#favorite-0').check()
+        page.locator('#feedback-0').fill('Keep the complete explanation')
+        # The server commits; the browser receives an ambiguous 502. Existing
+        # readback must reconcile persistence, not issue a second save.
+        writes=[]
+        def interrupted(route):
+            if route.request.method=='POST':
+                writes.append(route.request.post_data_json)
+                route.fetch();route.fulfill(status=502,content_type='text/plain',body='Interrupted after commit')
+            else:route.continue_()
+        page.route('**/asset/0',interrupted)
+        page.evaluate('saveAsset(0)')
+        assert len(writes)==1
+        assert read_state(r)['copy_drafts'][0]['post_text']=='Exact owner browser wording 🌱\n#Garden'
+        page.unroute('**/asset/0',interrupted)
+        page.reload();expect(page.locator('#caption-0')).to_have_value('Exact owner browser wording 🌱\n#Garden')
+        expect(page.locator('#favorite-0')).to_be_checked()
+        assert read_state(r)['copy_drafts'][0]['selection_feedback']=='Keep the complete explanation'
+        # A precommit 404 is actionable and retains unsaved input after reload.
+        page.locator('#caption-0').fill('Unsaved owner draft after 404')
+        page.route('**/asset/0',lambda route:route.fulfill(status=404,content_type='application/json',body='{"detail":"Review asset not found"}'))
+        page.evaluate('saveAsset(0).catch(()=>null)')
+        expect(page.locator('#saved-0')).to_contain_text('Save not confirmed')
+        page.reload();expect(page.locator('#caption-0')).to_have_value('Unsaved owner draft after 404')
+        page.unroute('**/asset/0')
+        page.evaluate('saveAsset(0)')
+        expect(page.locator('#finishButton')).to_be_enabled()
+        page.locator('#finishButton').click()
+        expect(page.locator('#globalStatus')).to_contain_text('Receipt confirmed')
+        assert calls==['existing']
+        assert read_state(r)['copy_drafts'][0]['post_text']=='Unsaved owner draft after 404'
+        assert read_state(r)['schedule_requested_at']
+        page.reload();expect(page.locator('#finishButton')).to_have_text('Schedule Master acknowledged ✓')
+        expect(page.locator('#finishButton')).to_be_disabled()
+        assert calls==['existing'] and errors==[]
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        browser.close()
+
+
+
+
+def test_rendered_review_actions_persist_without_scheduling(portal_server):
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls=portal_server
+    state=read_state(r);state['website_clip_reviews']={};save_state(r,state)
+    key='existing-short-1'
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        page=browser.new_page(viewport={'width':390,'height':900});page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort());page.goto(url,wait_until='domcontentloaded')
+        page.locator('#clip-reason-'+key).select_option('poor_topic')
+        page.locator('[data-clip-action="reject"]').click()
+        expect(page.locator('#clip-status-'+key)).to_contain_text('Saved')
+        assert read_state(r)['website_clip_reviews']['existing:short:1']['choice']=='reject'
+        page.locator('#clip-feedback-'+key).fill('Preserve the complete answer')
+        page.locator('[data-clip-action="request_adjustment"]').click()
+        expect(page.locator('#clip-status-'+key)).to_contain_text('Saved')
+        assert read_state(r)['website_clip_reviews']['existing:short:1']['choice']=='request_adjustment'
+        page.reload();expect(page.locator('#clip-feedback-'+key)).to_have_value('Preserve the complete answer')
+        page.locator('#clip-playback-'+key).check()
+        page.wait_for_function('document.querySelector(".clip-card video").readyState>=2')
+        before=read_state(r)['website_clip_reviews']['existing:short:1']['version']
+        page.evaluate("Promise.all([clipDecision('existing:short:1','approve'),clipDecision('existing:short:1','approve')])")
+        saved=read_state(r)['website_clip_reviews']['existing:short:1']
+        assert saved['choice']=='approve' and saved['version']==before+1
+        page.reload();expect(page.locator('#progressText')).to_contain_text('1/1')
+        assert calls==[] and not read_state(r).get('schedule_requested_at')
+        browser.close()
+
+
+def test_rendered_maximum_mixed_capacity_preserves_navigation(portal_server):
+    import copy
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls=portal_server;state=read_state(r);template=copy.deepcopy(state['result']['segments'][0]);review=copy.deepcopy(state['candidate_reviews']['0'])
+    state['result']['segments']=[dict(template,candidate_number=n+1) for n in range(20)]
+    state['candidate_reviews']={str(n):copy.deepcopy(review) for n in range(20)}
+    state['topic_result']={'segments':[dict(template,title='Distinct highlight '+str(n+1)) for n in range(20)]}
+    state['topic_reviews']={str(n):dict(status='rendered',segment_url=review['clip_url']) for n in range(20)}
+    state['website_clip_reviews']={};save_state(r,state)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        page=browser.new_page(viewport={'width':390,'height':900});page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort());page.goto(url,wait_until='domcontentloaded')
+        expect(page.locator('.clip-card')).to_have_count(40)
+        payload=page.request.get(url.replace('/review/','/api/ripped-shorts/review/')).json()
+        assert payload['preview_review_total']==40 and payload['preview_review_completed']==0
+        page.evaluate('navigateReview(1)');assert page.evaluate('activeReviewAsset')=='existing:short:2'
+        page.evaluate('navigateReview(-1)');assert page.evaluate('activeReviewAsset')=='existing:short:1'
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        assert len(read_state(r)['result']['segments'])==20 and len(read_state(r)['topic_result']['segments'])==20
+        assert calls==[] and not read_state(r).get('schedule_requested_at')
+        browser.close()
+
+
+def test_rendered_audio_has_nonzero_decoded_samples(portal_server):
+    import platform
+    from playwright.sync_api import sync_playwright
+    r,url,calls=portal_server;engine=os.getenv('PORTAL_BROWSER','chromium')
+    if engine=='webkit' and platform.system()=='Windows':
+        pytest.skip('Windows Playwright WebKit has no Web Audio; Linux CI must verify decoded audio. Physical iOS remains separate.')
+    with sync_playwright() as pw:
+        browser=getattr(pw,engine).launch();page=browser.new_page();page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort());page.goto(url,wait_until='domcontentloaded')
+        video=page.locator('.clip-card video').first
+        video.evaluate('(v)=>{v.muted=false;v.volume=1;return v.play();}')
+        assert video.evaluate("""async v=>{
+            const context=new (window.AudioContext||window.webkitAudioContext)();
+            const source=context.createMediaElementSource(v),analyser=context.createAnalyser();
+            source.connect(analyser);analyser.connect(context.destination);await context.resume();
+            const samples=new Float32Array(analyser.fftSize);let peak=0;
+            for(let i=0;i<40&&peak<.01;i++){
+                await new Promise(resolve=>setTimeout(resolve,25));analyser.getFloatTimeDomainData(samples);
+                peak=Math.max(...samples.map(Math.abs));
+            }
+            window.portalAudioContext=context;return peak>.01;
+        }""")
+        assert calls==[]
+        browser.close()

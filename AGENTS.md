@@ -25,3 +25,7 @@ For enchanting-fascination / production, start at `railway-workflow/AGENTS.md` i
 - The CI smoke test builds a temporary index on push/PR; it is not shared with local or cloud Codex workspaces.
 - On each local checkout/pull, run `codebase-index update`. For continuous local updates, run `codebase-index watch --debounce 500` with the `[watch]` extra.
 - For local and cloud installation, parser preflight, and optional MCP setup, follow `docs/CODEBASE_INDEX.md`.
+
+## Protected website baseline
+
+For portal, approval, copy, collaborator, finalization or handoff changes, consult `docs/portal/README.md` and its `capabilities.json` component/test register. Reuse the existing requirements and regression suites; update affected capability evidence and the change-impact record. Run the existing required checks and dedicated Chromium/WebKit portal workflow. Production acceptance must verify saved outcomes and downstream receipts; technical sessions must not create owner decisions. Preserve documented physical-device and historical-log limitations.
