@@ -70,7 +70,7 @@ def test_rendered_copy_save_refresh_fault_reconciliation_and_finish(portal_serve
         video.evaluate('(v)=>{v.pause();v.currentTime=.5;}')
         page.wait_for_function('Math.abs(document.querySelector(".clip-card video").currentTime-.5)<.2')
         video.evaluate('(v)=>v.play()');video.evaluate('(v)=>v.pause()')
-        page.locator('#caption-0').fill('Exact owner browser wording ðŸŒ±\n#Garden')
+        page.locator('#caption-0').fill('Exact owner browser wording 🌱\n#Garden')
         page.locator('#favorite-0').check()
         page.locator('#feedback-0').fill('Keep the complete explanation')
         # The server commits; the browser receives an ambiguous 502. Existing
@@ -86,9 +86,9 @@ def test_rendered_copy_save_refresh_fault_reconciliation_and_finish(portal_serve
         assert len(writes)==1
         assert writes[0]['video_title']=='Exact owner title: Seeds & soil 🌱'
         assert read_state(r)['copy_drafts'][0]['video_title']=='Exact owner title: Seeds & soil 🌱'
-        assert read_state(r)['copy_drafts'][0]['post_text']=='Exact owner browser wording ðŸŒ±\n#Garden'
+        assert read_state(r)['copy_drafts'][0]['post_text']=='Exact owner browser wording 🌱\n#Garden'
         page.unroute('**/asset/0',interrupted)
-        page.reload();expect(page.locator('#caption-0')).to_have_value('Exact owner browser wording ðŸŒ±\n#Garden')
+        page.reload();expect(page.locator('#caption-0')).to_have_value('Exact owner browser wording 🌱\n#Garden')
         expect(page.locator('#favorite-0')).to_be_checked()
         expect(page.locator('#title-0')).to_have_value('Exact owner title: Seeds & soil 🌱')
         assert read_state(r)['copy_drafts'][0]['selection_feedback']=='Keep the complete explanation'
@@ -106,7 +106,7 @@ def test_rendered_copy_save_refresh_fault_reconciliation_and_finish(portal_serve
         assert calls==['existing']
         assert read_state(r)['copy_drafts'][0]['post_text']=='Unsaved owner draft after 404'
         assert read_state(r)['schedule_requested_at']
-        page.reload();expect(page.locator('#finishButton')).to_have_text('Schedule Master acknowledged âœ“')
+        page.reload();expect(page.locator('#finishButton')).to_have_text('Schedule Master acknowledged ✓')
         expect(page.locator('#finishButton')).to_be_disabled()
         assert calls==['existing'] and errors==[]
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')

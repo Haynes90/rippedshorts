@@ -290,10 +290,10 @@ def _payload_for_session(token: str) -> dict[str, Any]:
         "candidates": candidates,
         "candidate_total": len(candidates),
         "candidate_reviewed": sum(bool(c['choice']) for c in candidates),
-        "processing_status": (('Partial preview review â€” candidate processing remains unresolved' if gallery and len(gallery)<len(verified_clips) else
+        "processing_status": (('Partial preview review — candidate processing remains unresolved' if gallery and len(gallery)<len(verified_clips) else
             'Finished-video review ready' if gallery else
             'Preparing rendered previews' if any(c['render_status']=='preview_pending' for c in verified_clips) else
-            'No playable previews â€” candidate validation needs review') if state.get('preview_first_version')==1
+            'No playable previews — candidate validation needs review') if state.get('preview_first_version')==1
             else processing_label(row['status'],state,candidates,gallery)),
         "processing_stage": state.get('stage') or row['status'],
         "preview_first": state.get('preview_first_version')==1,
@@ -370,7 +370,7 @@ def _card_html(item: dict[str, Any], token: str) -> str:
         {preview}
         <label><input type="checkbox" id="playback-{index}" style="width:auto" /> I played this clip and confirmed audible audio</label>
         <div class="fields">{fields}</div>
-        <label><input type="checkbox" id="favorite-{index}" style="width:auto" {'checked' if item.get('favorite') else ''} /> Favorite â€” suggest more related quality material</label>
+        <label><input type="checkbox" id="favorite-{index}" style="width:auto" {'checked' if item.get('favorite') else ''} /> Favorite — suggest more related quality material</label>
         <label><input type="checkbox" id="hold-{index}" style="width:auto" {'checked' if item.get('editorial_hold') else ''} /> Hold this clip from scheduling</label>
         <label>Selection feedback (optional)</label>
         <textarea id="feedback-{index}" rows="2">{html.escape(item.get('selection_feedback',''))}</textarea>
@@ -444,7 +444,7 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
 </head>
 <body>
 <main>
-  {'<p role="status">ISOLATED ACCEPTANCE DEMO â€” decisions here do not change the production TDOG request.</p>' if payload.get('acceptance_demo') else ''}
+  {'<p role="status">ISOLATED ACCEPTANCE DEMO — decisions here do not change the production TDOG request.</p>' if payload.get('acceptance_demo') else ''}
   <section class="source">
     {thumb}
     <div class="source-copy">
@@ -459,7 +459,7 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
     <p>Internal checks do not publish content. Live testing requires separate owner approval.</p>
     <button type="button" id="refreshWorkflow">Refresh test status</button>
     <p id="processingStatus" role="status">{html.escape(payload.get('processing_status') or 'Loading processing status')}</p>
-    <pre id="workflowStatus" style="white-space:pre-wrap">Loading statusâ€¦</pre>
+    <pre id="workflowStatus" style="white-space:pre-wrap">Loading status…</pre>
   </section>
   <script>
   async function refreshWorkflow(){{
@@ -527,7 +527,7 @@ function updateProgress(data=state) {{
   if(data.schedule_requested){{
     const accepted=data.scheduling_result?.status==='scheduler_accepted';
     document.getElementById('finishButton').disabled=accepted;
-    document.getElementById('finishButton').textContent=accepted?'Schedule Master acknowledged âœ“':'Check scheduling status';
+    document.getElementById('finishButton').textContent=accepted?'Schedule Master acknowledged ✓':'Check scheduling status';
     document.getElementById('globalStatus').textContent=accepted?'Durable Schedule Master receipt confirmed. This does not claim publication.':'Final approval is saved. Check the existing scheduling receipt; your batch will not be resubmitted.';
   }}
   if(data.website_first&&!data.preview_first){{
@@ -553,7 +553,7 @@ function updateProgress(data=state) {{
   const completed = data.completed || 0;
   const regenerated = data.regenerated || 0;
   document.getElementById('progressText').textContent =
-    `${{completed}}/${{total}} reviewed â€¢ ${{regenerated}} regenerated`;
+    `${{completed}}/${{total}} reviewed • ${{regenerated}} regenerated`;
   document.getElementById('bar').style.width =
     total ? `${{Math.round((completed/total)*100)}}%` : '0%';
 }}
@@ -617,7 +617,7 @@ async function refreshReviewState() {{
 async function performCopySave(index, action) {{
   const saved = document.getElementById(`saved-${{index}}`);
   const submitted=bodyFor(index,action);rememberDraft(index);
-  saved.textContent = 'Savingâ€¦';
+  saved.textContent = 'Saving…';
   try {{
     const response = await fetch(`/api/ripped-shorts/review/${{TOKEN}}/asset/${{index}}`, {{
       method:'POST',
@@ -629,10 +629,10 @@ async function performCopySave(index, action) {{
     const acknowledged=(data.review?.items||[]).find(i=>i.index===index);
     if(acknowledged&&sameCopy(acknowledged,submitted))document.getElementById('asset-'+index).dataset.copyRevision=acknowledged.copy_revision;
     if(sameCopy(bodyFor(index),submitted))clearDraft(index);else rememberDraft(index);
-    saved.textContent = `Saved âœ“ ${{new Date().toLocaleTimeString([],{{hour:'numeric',minute:'2-digit'}})}}`;
-    if(data.checkpoint_pending)saved.textContent+=' â€” learning sync pending; your edit is saved.';
+    saved.textContent = `Saved ✓ ${{new Date().toLocaleTimeString([],{{hour:'numeric',minute:'2-digit'}})}}`;
+    if(data.checkpoint_pending)saved.textContent+=' — learning sync pending; your edit is saved.';
     const item=(data.review?.items||[]).find(i=>i.index===index);
-    document.getElementById(`status-${{index}}`).textContent = item?.copy_status==='pending'?'Saved draft â€” incomplete':action === 'keep' ? 'Kept' : 'Edited';
+    document.getElementById(`status-${{index}}`).textContent = item?.copy_status==='pending'?'Saved draft — incomplete':action === 'keep' ? 'Kept' : 'Edited';
     return data;
   }} catch (error) {{
     // A failed response can follow a committed save. Read back once, never POST twice.
@@ -642,11 +642,11 @@ async function performCopySave(index, action) {{
       if(current&&['approved','edited'].includes(current.copy_status)&&sameCopy(current,submitted)){{
         document.getElementById('asset-'+index).dataset.copyRevision=current.copy_revision;
         if(sameCopy(bodyFor(index),submitted))clearDraft(index);else rememberDraft(index);
-        saved.textContent='Saved âœ“ â€” confirmed by server readback after an interrupted response.';
+        saved.textContent='Saved ✓ — confirmed by server readback after an interrupted response.';
         return {{status:'saved_reconciled',review:data}};
       }}
     }}catch(_){{}}
-    saved.textContent = `Save not confirmed â€” ${{error.message}} Your text is retained; check saved copy before retrying.`;
+    saved.textContent = `Save not confirmed — ${{error.message}} Your text is retained; check saved copy before retrying.`;
     throw error;
   }}
 }}
@@ -686,7 +686,7 @@ async function regenAsset(index, missingOnly=false) {{
   if(stored&&!sameCopy(original,stored)){{
     rememberDraft(index);saved.textContent='Your unsaved edits are retained. Save or reconcile them before generating copy.';return;
   }}
-  saved.textContent = 'Regeneratingâ€¦';
+  saved.textContent = 'Regenerating…';
   try {{
     const response = await fetch(`/api/ripped-shorts/review/${{TOKEN}}/asset/${{index}}/regenerate?missing_only=${{missingOnly}}`, {{method:'POST'}});
     const data = await response.json();
@@ -702,11 +702,11 @@ async function regenAsset(index, missingOnly=false) {{
       document.getElementById(`description-${{index}}`).value = data.complete_post || '';
     }}
     document.getElementById(`status-${{index}}`).textContent = 'Pending';
-    saved.textContent = 'New draft generated â€” review and Save or Keep.';
+    saved.textContent = 'New draft generated — review and Save or Keep.';
     if(data.review)applyReviewState(data.review);
     clearDraft(index);
   }} catch(error) {{
-    saved.textContent = `Regeneration failed â€” ${{error.message}}`;
+    saved.textContent = `Regeneration failed — ${{error.message}}`;
   }}
 }}
 
@@ -717,7 +717,7 @@ async function finishReview() {{
   const button = document.getElementById('finishButton');
   const globalStatus = document.getElementById('globalStatus');
   button.disabled = true;
-  button.textContent = 'Saving editsâ€¦';
+  button.textContent = 'Saving edits…';
   try {{
     // Finish must use exactly what is currently written in the review fields,
     // even if the user did not tap Save on each individual card first.
@@ -727,7 +727,7 @@ async function finishReview() {{
       const index = Number(card.dataset.index);
       await saveAsset(index, 'save');
     }}
-    button.textContent = 'Finishingâ€¦';
+    button.textContent = 'Finishing…';
     let data;
     try{{data=await reviewJson(await fetch(`/api/ripped-shorts/review/${{TOKEN}}/finish`, {{method:'POST'}}));}}
     catch(error){{
@@ -735,7 +735,7 @@ async function finishReview() {{
       if(!current.schedule_requested)throw error;
       data=current.scheduling_result||{{status:'schedule_requested'}};
     }}
-    button.textContent = data.status === 'scheduler_accepted' ? 'Schedule Master acknowledged âœ“' : 'Scheduling requested';
+    button.textContent = data.status === 'scheduler_accepted' ? 'Schedule Master acknowledged ✓' : 'Scheduling requested';
     globalStatus.textContent = data.status === 'scheduler_accepted' ? 'Receipt confirmed. Check the actual delivery dates below.' : 'Your copy and scheduling request were saved. Scheduling is pending; no successful handoff is claimed.';
   }} catch(error) {{
     button.disabled = false;
@@ -1307,7 +1307,7 @@ def finish_review(token: str):
     from caption_checkpoints import missing_copy_fields
     for draft in drafts:
         if draft.get('asset_id') in eligible_ids and missing_copy_fields(draft):
-            raise HTTPException(status_code=409,detail='Enter the complete caption or description and required video title before scheduling: '+str(draft['asset_id'])+' â€” '+', '.join(missing_copy_fields(draft)))
+            raise HTTPException(status_code=409,detail='Enter the complete caption or description and required video title before scheduling: '+str(draft['asset_id'])+' — '+', '.join(missing_copy_fields(draft)))
         if draft.get('asset_id') in eligible_ids and (draft.get('copy_status') not in {'approved','edited'} or draft.get('editorial_hold')):
             raise HTTPException(status_code=409,detail='Finalize selected copy and resolve any scheduling hold for '+str(draft['asset_id']))
     if eligible_ids - {d.get('asset_id') for d in drafts}:
