@@ -103,26 +103,19 @@ def _seconds(h: str, m: str, s: str, ms: str | None) -> float:
 
 def parse_transcript(path: Path) -> list[dict]:
     raw = path.read_text(encoding="utf-8", errors="replace")
+    from transcript_timing import normalize_transcript
     try:
         value = json.loads(raw)
-        items = value.get("segments") if isinstance(value, dict) else value
-        if isinstance(items, list):
-            result = []
-            for item in items:
-                if not isinstance(item, dict) or not str(item.get("text", "")).strip():
-                    continue
-                start = float(item.get("start", item.get("start_seconds", 0)))
-                end = float(item.get("end", item.get("end_seconds", start + float(item.get("duration", 0)))))
-                segment = {**item, "start": start, "end": end, "text": str(item["text"]).strip()}
-                if not segment.get('words') and isinstance(value, dict) and value.get('words'):
-                    from transcript_timing import normalize_words
-                    words, _ = normalize_words(value['words'])
-                    segment['words'] = [w for w in words if w['start'] >= start and w['end'] <= end]
-                result.append(segment)
-            if result:
-                return result
-    except (json.JSONDecodeError, ValueError, TypeError):
-        pass
+    except json.JSONDecodeError:
+        value=None
+    if value is not None:
+        result=normalize_transcript(value,origin='audio_master_handoff')['segments']
+        original=value.get('segments') if isinstance(value,dict) else value
+        # Keep the legacy public projection for already-valid segment records.
+        if len(result)==len(original or []):
+            for item,source in zip(result,original):
+                if 'duration' not in source:item.pop('duration',None)
+        return result
     result = []
     for line in raw.splitlines():
         match = STAMP.match(line.strip())
@@ -130,7 +123,7 @@ def parse_transcript(path: Path) -> list[dict]:
             result.append({"start": _seconds(*match.groups()[0:4]), "end": _seconds(*match.groups()[4:8]), "text": match.group(9).strip()})
     if not result:
         raise RuntimeError("Transcript contains no parseable timed segments")
-    return result
+    return normalize_transcript(result,origin='audio_master_timed_text')['segments']
 
 
 def normalize_sermon(segments: list[dict], manifest: dict) -> list[dict]:
@@ -149,7 +142,7 @@ def normalize_sermon(segments: list[dict], manifest: dict) -> list[dict]:
         local_start = max(0.0, local_start)
         local_end = min(end - start, local_end)
         if local_end > local_start:
-            normalized = {**segment, "start": round(local_start, 3), "end": round(local_end, 3), "duration": round(local_end-local_start, 3)}
+            normalized = {**segment, "start": local_start, "end": local_end, "duration": local_end-local_start}
             offset = 0.0 if relative else -start
             for field, text_field in [('words', 'word'), ('sentences', 'text')]:
                 if segment.get(field):

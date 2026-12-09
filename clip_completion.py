@@ -30,6 +30,10 @@ class CompletionReviewRequired(RuntimeError):
 
 class TimingReviewRequired(CompletionReviewRequired):
     """Deterministic timing failure: preserve evidence and stop identical retries."""
+    def __init__(self,message,diagnostics=None):
+        from transcript_timing import TranscriptTimingError
+        super().__init__(message,diagnostics or TranscriptTimingError(
+            'provider_timing_invalid',origin='transcription_provider').diagnostics)
 
 
 def _run(args):
@@ -92,7 +96,7 @@ def transcribe_window(video, start, end):
                 try:
                     timing = normalize_response(payload, duration=end-start, offset=start)
                 except TranscriptTimingError as exc:
-                    raise TimingReviewRequired(str(exc)) from None
+                    raise TimingReviewRequired(str(exc),exc.diagnostics) from None
                 if timing['words']:
                     if not any(re.search(r'[.!?][\"\u201d\u2019\')\]]*$',w['word'].strip()) for w in timing['words']) and timing['segments']:
                         # Some providers omit all punctuation from word tokens.
@@ -150,11 +154,9 @@ def transcribe_source(video, progress=None):
     if any(w.get('timing_basis') == 'provider_segment_timing' for w in words):
         # Keep provider segments as segments. Never distribute their times among
         # caption words. Rendering still checks actual speech and acoustic edges.
-        return [{**w, 'text': w.get('text') or w.get('word'),
-                 'duration': w['end']-w['start'],
-                 'words': [w] if 'word' in w else [],
-                 'timing_basis': 'provider_word_timing' if 'word' in w else 'provider_segment_timing',
-                 'requires_acoustic_boundary_validation': True} for w in words]
+        from transcript_timing import segments_from_units, normalize_transcript
+        return normalize_transcript(segments_from_units(words),duration=duration,
+                                    origin='mixed_transcription_windows')['segments']
     # Independent ASR calls can shift a word across the seam. Remove overlapping
     # copies only; repetitions spoken at distinct times remain intact.
     unique = []
