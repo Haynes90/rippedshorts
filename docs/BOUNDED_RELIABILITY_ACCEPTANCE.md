@@ -1,5 +1,38 @@
 # Bounded review-to-scheduling reliability assessment
 
+## Transcript integrity corrective action — request 97dab588
+
+Baseline `d93d4ecb076628c157bc23822ec7269b13ef9c2a`. The authorized read-only
+capture retained 15,399 bytes in four fragments, checksum
+`05ff59781652de0f4685402575731f80e030c0d844d4bacb4be1638f2bc96db3`.
+Of 6,274 persisted transcript units, 209 were nonblank zero-duration measured-word
+wrappers. Mixed word/segment transcription windows caused `transcribe_source` to
+emit each measured word as a standalone segment. Topic mapping correctly rejected
+the resulting invalid segment intervals; the generic late error obscured the cause.
+Audio Master's separate timing hold preceded the fallback; its unavailable raw
+response is not reconstructed or attributed to this composition defect.
+
+Reuse `transcript_timing` for versioned ordered/finite interval validation, aliases,
+word/speaker retention and explicit measured-word reassembly without padding.
+Apply it at mixed-window composition, JSON/text ingress, retained request admission
+and topic mapping. Preserve the valid topic-map projection and cache identity.
+Remove invented cache durations and sermon millisecond rounding. Typed deterministic
+holds preserve source/transcript evidence and are excluded from watchdog retries.
+The existing doubly authenticated operator GET exposes bounded content-free timing
+diagnostics; no new endpoint, service, storage or provider operation is introduced.
+
+Impact: both formats and all intake brands use the shared transcript evidence.
+Protect boundary/acoustic checks, source identity, valid caches, owner decisions,
+captions, collaborators, immutable media, scheduling and publication safeguards.
+Rollback is the prior revision, without deleting records or rewriting transcripts.
+Recovery revalidates the retained source-bound transcript before analysis, preserving
+measured words and the original diagnostic receipt. It requires no new acquisition
+or transcription if the retained evidence passes the canonical validator.
+
+Production effectiveness and engineering-assisted recovery remain pending until
+the release gates and actual request continuation pass; local tests are not proof
+of autonomous success or the 90% reliability target.
+
 ## Autonomous construction corrective action — November 30
 
 Current scope extends the existing contracts below, not the earlier source's

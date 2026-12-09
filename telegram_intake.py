@@ -3100,6 +3100,16 @@ def _process(request_id: str) -> None:
                 else:
                     state.setdefault("warnings", []).append("Approved sermon boundary did not contain reusable transcript segments.")
 
+        # Validate every intake/cache route before admitting transcript evidence.
+        # Keep the retained input intact on failure; recovery reuses measured words.
+        from transcript_timing import normalize_transcript as validate_transcript
+        transcript_contract=validate_transcript(segments,
+            duration=(retained_validation or state.get('source_validation') or {}).get('duration'),
+            source_id=video_id,
+            source_sha256=(retained_validation or state.get('source_validation') or {}).get('source_sha256'),
+            origin='request_intake')
+        segments=transcript_contract['segments']
+        state['transcript_contract']={key:value for key,value in transcript_contract.items() if key!='segments'}
         # Preserve source and transcript before later analysis, Drive or
         # notification work can fail. The mandatory source gate stays below.
         state.update(video_path=str(video),topic_source_segments=segments)
@@ -3454,7 +3464,22 @@ def _process(request_id: str) -> None:
         candidates_exist = bool(
             (latest_state.get("result") or {}).get("segments")
         )
-        if validation_held:
+        from transcript_timing import TranscriptTimingError
+        from clip_completion import TimingReviewRequired
+        timing_held=isinstance(exc,(TranscriptTimingError,TimingReviewRequired))
+        if timing_held:
+            latest_state.update(stage='transcript_integrity_blocked',retryable=False,
+                rebuild_in_progress=False,error_type=type(exc).__name__,
+                error='Transcript integrity requires evidence-supported recovery',
+                transcript_integrity_hold={**exc.diagnostics,
+                    'transcript_revision':__import__('transcript_timing').transcript_revision(
+                        latest_state.get('topic_source_segments') or locals().get('segments') or []),
+                    'origin':(latest_state.get('transcript_contract') or {}).get('origin','request_intake')})
+            _save(request_id,'transcript_integrity_blocked',latest_state)
+            failure_text=(f'⏸ Transcript validation held\nJob ID: {request_id}\n'
+                'Completed source media and transcript evidence are preserved. '
+                'Unchanged automatic retries are disabled; retained evidence must be reconciled.')
+        elif validation_held:
             _save(request_id, 'awaiting_topic_map_review', latest_state)
             failure_text = (
                 f'⏸ Source-map validation held\nJob ID: {request_id}\n'
@@ -3488,7 +3513,7 @@ def _process(request_id: str) -> None:
             )
         try:
             send(chat_id, failure_text)
-            if not validation_held and latest_state.get('source_intelligence') and row['mode']=='both' and latest_state.get('topic_source_segments'):
+            if not validation_held and not timing_held and latest_state.get('source_intelligence') and row['mode']=='both' and latest_state.get('topic_source_segments'):
                 send(chat_id,'The format analysis failure is preserved. You may retry it explicitly or continue to the independently saved 16:9 review; no clips are selected automatically.')
                 _send_short_confirmation(chat_id,request_id)
         except Exception:
@@ -5248,6 +5273,10 @@ def _resume_stale_jobs() -> int:
                 continue
 
             from production_intelligence import analysis_recovery_blocked
+            if state.get('transcript_integrity_hold') or stage=='transcript_integrity_blocked':
+                if video_id:seen_video_ids.add(video_id)
+                logger.info('RIPPED_JOB_WATCHDOG_SKIP_TRANSCRIPT_HOLD request_id=%s',row['request_id'])
+                continue
             if analysis_recovery_blocked(state):
                 if video_id:
                     seen_video_ids.add(video_id)

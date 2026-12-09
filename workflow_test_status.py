@@ -22,6 +22,14 @@ def operational_snapshot(db, request_id, state):
     tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     out={'stage':state.get('stage'),'candidates':[],'discovery':{},'failures':[],
          'recovery_history':[],'provider_usage':[],'usage_complete':False,'review_url':None}
+    # Existing operator authentication protects this bounded, content-free view.
+    contract=state.get('transcript_contract') or {}
+    hold=state.get('transcript_integrity_hold') or {}
+    if contract or hold:
+        out['transcript_integrity']={key:contract.get(key) for key in
+            ('contract_version','transcript_revision','input_revision','origin','timestamp_unit','offset_seconds')}
+        out['transcript_integrity']['hold']={key:hold.get(key) for key in
+            ('category','condition','segment_position','transcript_revision','origin','retryable','recovery_eligible')}
     if 'intelligence_records' in tables:
         from render_recovery import preview_items,PROOF
         from clip_review_ui import preview_status_items

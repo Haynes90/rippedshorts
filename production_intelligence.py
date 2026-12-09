@@ -258,6 +258,12 @@ def analysis_status(map_id):
 
 
 def normalize_transcript(segments):
+    from transcript_timing import normalize_transcript as validate_transcript, TranscriptTimingError
+    try:
+        segments=validate_transcript(segments,origin='topic_mapping')['segments']
+    except TranscriptTimingError as exc:
+        raise TranscriptTimingError('Topic mapping requires a valid ordered timed transcript: '+str(exc),
+                                    **exc.diagnostics) from exc
     result = []
     prior = -1
     for index, item in enumerate(segments):

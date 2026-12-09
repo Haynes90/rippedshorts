@@ -47,11 +47,9 @@ def parse_timed_transcript(text: str) -> list[dict[str, Any]]:
         start = float(match.group("start") or _clock_seconds(match.group("clock")))
         duration = float(match.group("duration") or 0.0)
         segments.append({"start": start, "duration": duration, "text": match.group("text").strip()})
-    for index, item in enumerate(segments[:-1]):
-        if item["duration"] <= 0:
-            item["duration"] = max(0.01, segments[index + 1]["start"] - item["start"])
-    if segments and segments[-1]["duration"] <= 0:
-        segments[-1]["duration"] = 2.0
+    if segments:
+        from transcript_timing import normalize_transcript
+        normalize_transcript(segments,origin='drive_timed_text')
     return segments
 
 
@@ -123,24 +121,9 @@ def _segments_from_json(payload: Any) -> list[dict[str, Any]]:
                 break
     if not isinstance(payload, list):
         return []
-    segments = []
-    for item in payload:
-        if not isinstance(item, dict) or not str(item.get("text") or "").strip():
-            continue
-        start = float(item.get("start", item.get("start_seconds", 0)) or 0)
-        duration = item.get("duration")
-        if duration is None and item.get("end") is not None:
-            duration = float(item["end"]) - start
-        if duration is None and item.get("end_seconds") is not None:
-            duration = float(item["end_seconds"]) - start
-        # Preserve measured word/speaker evidence instead of flattening it to punctuation.
-        end = start + max(.01, float(duration or .01))
-        segments.append({**item, "start": start, "end": end, "duration": end-start,
-                         "text": str(item["text"]).strip(), "words": item.get("words", [])})
-    if evidence.get('words') and segments:
-        from transcript_timing import attach_timed_words
-        segments=attach_timed_words(segments,evidence['words'])
-    return segments
+    if not payload:return []
+    from transcript_timing import normalize_transcript
+    return normalize_transcript({**evidence,'segments':payload},origin='retained_json')['segments']
 
 
 def _sermon_boundary(payload: Any) -> dict[str, float] | None:

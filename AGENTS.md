@@ -11,6 +11,7 @@ For enchanting-fascination / production, start at `railway-workflow/AGENTS.md` i
 - For changes to the Audio Master handoff, inspect `Haynes90/audiomaster` independently. This tool does not provide a unified multi-repository graph.
 
 ## Change discipline
+- Timed transcripts share `transcript_timing.normalize_transcript` across acquisition, retained caches, Audio Master ingress and topic mapping. Preserve measured words/speakers, ordering and source identity; only explicit measured word wrappers may be reassembled. Never invent duration or sort uncertain input. Keep deterministic transcript holds out of unchanged watchdog retries. See `tests/test_transcript_contract.py` and the existing bounded reliability record.
 - Follow Portfolio Engineering Standard §18 for external AI data. Reuse `selection_specs` envelope/candidate contracts and the existing evidence/cache ledger. Preserve candidate-level failure evidence and incomplete coverage; never turn an operational failure into valid empty content. Add deterministic recorded-response/adversarial and checkpoint regression tests to existing CI. Keep editorial frameworks and owner approvals independent of technical validation.
 - For source/provider failures, distinguish acquisition from verification and
   inspect retained file/transcript checkpoints before any retry. Preserve exact
