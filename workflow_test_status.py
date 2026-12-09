@@ -30,6 +30,9 @@ def operational_snapshot(db, request_id, state):
             ('contract_version','transcript_revision','input_revision','origin','timestamp_unit','offset_seconds')}
         out['transcript_integrity']['hold']={key:hold.get(key) for key in
             ('category','condition','segment_position','transcript_revision','origin','retryable','recovery_eligible')}
+        out['transcript_integrity']['recovery_history']=[{key:event.get(key) for key in
+            ('input_revision','transcript_revision','contract_version','observed_at','recovery')}
+            for event in (state.get('transcript_recovery_history') or [])[-10:]]
     if 'intelligence_records' in tables:
         from render_recovery import preview_items,PROOF
         from clip_review_ui import preview_status_items
@@ -152,6 +155,11 @@ def project(request_id, state, creators=None, scheduler=None):
         failed_stage='TRANSCRIPT_READY' if auth or stages['MEDIA_READY']['status']=='PASSED' else 'MEDIA_READY'
         stage(failed_stage,'BLOCKED' if auth else 'FAILED',{},
               'TRANSCRIPTION_AUTHENTICATION_BLOCKED: owner action required' if auth else 'PROCESSING_FAILED: inspect sanitized service diagnostics')
+    hold=state.get('transcript_integrity_hold') or {}
+    if hold:
+        stage('TRANSCRIPT_READY','BLOCKED',{key:hold.get(key) for key in
+            ('segment_position','transcript_revision','retryable','recovery_eligible')},
+            'TRANSCRIPT_INTEGRITY_BLOCKED: retained evidence requires reconciliation')
     candidates = list((state.get('result') or {}).get('segments') or []) + list((state.get('topic_result') or {}).get('segments') or [])
     stage('CLIPS_SELECTED','PASSED' if candidates else 'NOT_STARTED',{'candidate_count':len(candidates)})
     accepted=[]

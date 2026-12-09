@@ -139,3 +139,13 @@ def test_operator_diagnostics_are_read_only_and_exclude_private_text():
         assert snapshot['transcript_integrity']['hold']['segment_position']==247
         assert db.execute('SELECT name FROM sqlite_master').fetchall()==[]
     assert 'Private speech' not in json.dumps(snapshot)
+
+
+def test_integrity_hold_overrides_generic_failure_and_never_confers_approval():
+    from workflow_test_status import project
+    state=dict(show_id='TDOG',source_validation={'status':'verified'},error='prior failure',
+        transcript_integrity_hold={'condition':'invalid_interval','segment_position':247,'retryable':False})
+    report=project('request',state)
+    assert report['checkpoints']['TRANSCRIPT_READY']['status']=='BLOCKED'
+    assert report['checkpoints']['TRANSCRIPT_READY']['failure_category']=='TRANSCRIPT_INTEGRITY_BLOCKED'
+    assert report['checkpoints']['CLIPS_APPROVED']['status']=='WAITING_FOR_HUMAN'

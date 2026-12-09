@@ -3109,6 +3109,15 @@ def _process(request_id: str) -> None:
             source_sha256=(retained_validation or state.get('source_validation') or {}).get('source_sha256'),
             origin='request_intake')
         segments=transcript_contract['segments']
+        prior_hold=state.pop('transcript_integrity_hold',None)
+        if prior_hold or any(r.get('kind')=='measured_word_unit_reassembly' for r in transcript_contract['diagnostics']['repairs']):
+            history=state.setdefault('transcript_recovery_history',[])
+            if not any(e.get('input_revision')==transcript_contract['input_revision'] for e in history):
+                history.append(dict(input_revision=transcript_contract['input_revision'],
+                    transcript_revision=transcript_contract['transcript_revision'],
+                    contract_version=transcript_contract['contract_version'],prior_hold=prior_hold,
+                    prior_error_type=state.get('error_type'),observed_at=now(),
+                    recovery='validated_retained_evidence'))
         state['transcript_contract']={key:value for key,value in transcript_contract.items() if key!='segments'}
         # Preserve source and transcript before later analysis, Drive or
         # notification work can fail. The mandatory source gate stays below.
