@@ -170,7 +170,7 @@ def normalize_transcript(payload, *, duration=None, offset=0, source_id=None,
         raise TranscriptTimingError('transcript_media_mismatch',origin=origin)
     units=document.get('segments') if isinstance(payload,dict) else payload
     if not isinstance(units,list) or not units:raise TranscriptTimingError('missing_text',origin=origin)
-    prepared=[];repairs=[]
+    prepared=[];repairs=[];blank_units=0
     try:
         offset=float(offset)
         if not math.isfinite(offset) or offset<0:raise ValueError()
@@ -192,6 +192,12 @@ def normalize_transcript(payload, *, duration=None, offset=0, source_id=None,
             row['start'],row['end']=float(row['start']),float(row['end'])
         except (KeyError,TypeError,ValueError,OverflowError):
             raise TranscriptTimingError('malformed_timestamp',segment_position=index,origin=origin) from None
+        if row.get('text') is None or (isinstance(row.get('text'),str) and not row['text'].strip()):
+            if row.get('words') or row.get('word'):
+                raise TranscriptTimingError('empty_text_with_word_evidence',segment_position=index,origin=origin)
+            if math.isfinite(row['start']) and row['start']>=0 and row['start']==row['end']:
+                blank_units+=1
+                continue
         prepared.append(row)
     # Only an explicitly measured word wrapper can be reassembled. An arbitrary
     # zero-length sentence remains an integrity failure, regardless of its text.
@@ -203,6 +209,8 @@ def normalize_transcript(payload, *, duration=None, offset=0, source_id=None,
                 measured,_=normalize_words(row.get('words'))
                 if len(measured)!=1 or measured[0]['word']!=row.get('text') or float(row['start'])!=measured[0]['start'] or float(row['end'])!=measured[0]['end']:
                     raise TranscriptTimingError('atomic_word_binding_mismatch',segment_position=index,origin=origin)
+                for key in ('speaker','speaker_verified'):
+                    if key in row and key not in measured[0]:measured[0][key]=row[key]
                 row.clear();row.update(measured[0])
         # Validate the complete mixed order before grouping; grouping is not an
         # ordering or offset repair and cannot discard meaningful source text.
@@ -229,7 +237,7 @@ def normalize_transcript(payload, *, duration=None, offset=0, source_id=None,
         transcript_revision=revision,source_video_id=source_id or supplied_source,
         source_sha256=source_sha256 or document.get('source_sha256'),timestamp_unit='seconds',
         offset_seconds=offset,origin=origin,input_revision=transcript_revision(payload),
-        diagnostics=dict(repairs=repairs,discarded_blank_zero_duration_segments=blank))
+        diagnostics=dict(repairs=repairs,discarded_blank_zero_duration_segments=blank+blank_units))
 
 
 def normalize_response(data, duration=None, offset=0):

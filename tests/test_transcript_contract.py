@@ -79,6 +79,19 @@ def test_blank_zero_duration_unit_is_only_safe_omission():
     assert result['diagnostics']['discarded_blank_zero_duration_segments']==1
 
 
+def test_blank_point_in_retained_mixed_windows_does_not_destroy_measured_siblings():
+    rows=recorded_units();rows.insert(1,dict(text='',start=604.7600002288818,end=604.7600002288818))
+    result=normalize_transcript(rows)
+    assert sum(len(s.get('words',[])) for s in result['segments'])==3
+    assert result['diagnostics']['discarded_blank_zero_duration_segments']==1
+
+
+def test_blank_segment_cannot_discard_nonblank_nested_word_evidence():
+    with pytest.raises(TranscriptTimingError):
+        normalize_transcript([dict(text='',start=1,end=1,words=[dict(word='Speech',start=1,end=1)]),
+                              dict(text='Next.',start=2,end=3)])
+
+
 def test_handoff_and_drive_cache_reject_same_unordered_data(tmp_path):
     import json
     from audio_master_handoff import parse_transcript
