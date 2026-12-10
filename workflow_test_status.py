@@ -5,12 +5,32 @@ No worker, database or publishing side effect. Unknown legacy evidence stays unk
 import hashlib
 import json
 import os
+import re
 from datetime import datetime, timezone
 
 STAGES = ('SOURCE_ACCEPTED', 'MEDIA_READY', 'TRANSCRIPT_READY', 'CLIPS_SELECTED',
           'CLIPS_APPROVED', 'RENDERS_VERIFIED', 'CREATORS_APPROVED', 'COPY_APPROVED',
           'SCHEDULER_ACCEPTED', 'DELIVERY_VALIDATED', 'READY_FOR_LIVE_CANARY')
 HUMAN = {'CLIPS_APPROVED', 'CREATORS_APPROVED', 'COPY_APPROVED'}
+
+
+def _candidate_diagnostics(value):
+    """Expose retained machine codes/assessment identity, never free-form speech.
+
+    Keep the existing two-secret operator boundary. The complete private evidence
+    stays in the ledger; an absent code is unknown, not an editorial rejection.
+    """
+    from tools.export_preview_diagnostics import sanitized
+    value = sanitized(value) if isinstance(value, dict) else {}
+    def code(v):
+        return v if isinstance(v, str) and re.fullmatch(r'[A-Z][A-Z0-9_]{1,80}', v) else None
+    reasons = value.get('reasons')
+    reasons = reasons if isinstance(reasons, list) else []
+    reference = value.get('assessment_id')
+    return dict(category=code(value.get('category')),
+        reasons=list(dict.fromkeys(v for v in reasons[:100] if code(v)))[:30],
+        assessment_id=reference if isinstance(reference, str) and
+            re.fullmatch(r'boundary-assessment:[A-Za-z0-9:_-]{1,220}', reference) else None)
 
 
 def operational_snapshot(db, request_id, state):
@@ -47,6 +67,14 @@ def operational_snapshot(db, request_id, state):
         out['candidate_total']=len(items);out['candidates_truncated']=len(items)>1000
         out['candidates']=[{k:s[k] for k in ('asset_id','format','number','finished','disposition','label')}
                            for s in preview_status_items(items[:1000])]
+        for projected, item in zip(out['candidates'], items):
+            projected['diagnostics'] = _candidate_diagnostics(item['diagnostics'])
+            # Exception classes are machine identifiers, never raw exception text.
+            error = item.get('error')
+            from tools.export_preview_diagnostics import sanitized
+            error = sanitized(error)
+            projected['error_type'] = error if isinstance(error, str) and re.fullmatch(
+                r'[A-Za-z]{0,64}(?:Error|Required|Conflict|Stopped|Timeout)', error) else None
         out['verified_previews']={fmt:sum(s['finished'] and s['format']==fmt for s in items) for fmt in ('9:16','16:9')}
         for lane in ('short','highlight'):
             def payload(kind):

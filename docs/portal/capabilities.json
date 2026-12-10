@@ -71,13 +71,15 @@
       ],
       "acceptance_criteria": "Persisted current-media decisions determine progress; held and unreviewed are distinct.",
       "tests": [
-        "tests/test_finished_clip_review.py"
+        "tests/test_finished_clip_review.py",
+        "tests/test_operational_candidate_diagnostics.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
-        "Physical iPhone/Safari not verified"
+        "Physical iPhone/Safari not verified",
+        "Operator GET previously dropped retained failure categories and assessment IDs; bounded code-only regression added. Technical partial completion remains distinct from owner review."
       ]
     },
     {
@@ -123,13 +125,15 @@
       ],
       "acceptance_criteria": "Show retained transcript and boundaries without modifying speech evidence.",
       "tests": [
-        "tests/test_finished_clip_review.py"
+        "tests/test_finished_clip_review.py",
+        "tests/test_transcript_contract.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
-        "Physical iPhone/Safari not verified"
+        "Physical iPhone/Safari not verified",
+        "Shared timed-transcript contract is a completed implementation milestone; physical iOS and autonomous production reliability remain separate acceptance gates."
       ]
     },
     {
@@ -305,7 +309,8 @@
       ],
       "acceptance_criteria": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance.",
       "tests": [
-        "tests/test_creator_media_workflow.py"
+        "tests/test_creator_media_workflow.py",
+        "tests/test_portal_browser.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
@@ -357,7 +362,8 @@
       ],
       "acceptance_criteria": "Held clips remain retained and excluded from handoff; eligible siblings can finish.",
       "tests": [
-        "tests/test_review_finalization.py"
+        "tests/test_review_finalization.py",
+        "tests/test_portal_browser.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",

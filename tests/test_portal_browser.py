@@ -29,6 +29,7 @@ def portal_server(editor,monkeypatch,tone_media):
     import uvicorn
     from fastapi.responses import FileResponse
     r=editor
+    r['creator_batch_reader']=__import__('creator_approval').approved_batch
     monkeypatch.setattr(r['web'],'_preview_response',lambda artifact:FileResponse(tone_media,media_type='video/mp4'))
     monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(request_id='existing',approved_at='fixture',approval_revision=1,creators=[]))
     monkeypatch.setattr(r['tg'],'_log_copy_learning',Mock())
@@ -183,4 +184,41 @@ def test_rendered_audio_has_nonzero_decoded_samples(portal_server):
             window.portalAudioContext=context;return peak>.01;
         }""")
         assert calls==[]
+        browser.close()
+
+
+def test_rendered_collaborators_and_scheduling_hold_survive_reload(portal_server,monkeypatch,tmp_path):
+    """Exercise real creator persistence; no live approval or scheduling request."""
+    from playwright.sync_api import sync_playwright,expect
+    import creator_approval as creators
+    r,url,calls=portal_server
+    monkeypatch.setattr(creators,'connect',r['storage'].connect)
+    monkeypatch.setattr(creators,'DEFAULTS_PATH',tmp_path/'no-defaults.json')
+    monkeypatch.setattr(creators,'approved_batch',r['creator_batch_reader'])
+    state=read_state(r);state['show_id']='TCB';save_state(r,state)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        page=browser.new_page(viewport={'width':390,'height':900})
+        page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort())
+        page.goto(url,wait_until='domcontentloaded')
+        page.evaluate('addCreator()')
+        person=page.locator('.creator-choice').last
+        person.locator('.creator-selected').check()
+        person.locator('.creator-name').fill('Fixture Guest')
+        person.locator('.creator-handle').fill('fixture_guest')
+        person.locator('.creator-intent').select_option('invite')
+        page.locator('#creatorConfirmed').check()
+        page.evaluate('saveCreators()')
+        expect(page.locator('#creatorStatus')).to_contain_text('Batch creators confirmed')
+        saved=creators.approved_batch('existing')
+        assert saved['creators'][0]['instagram_handle']=='fixture_guest'
+        assert saved['creators'][0]['intent']=='invite'
+        page.locator('#hold-0').check();page.evaluate('saveAsset(0)')
+        expect(page.locator('#saved-0')).to_contain_text('Saved')
+        page.reload()
+        expect(page.locator('#hold-0')).to_be_checked()
+        expect(page.locator('.creator-handle')).to_have_value('fixture_guest')
+        assert read_state(r)['copy_drafts'][0]['editorial_hold'] is True
+        assert read_state(r)['copy_drafts'][0]['post_text']=='Exact approved words'
+        assert calls==[] and not read_state(r).get('schedule_requested_at')
         browser.close()
