@@ -179,8 +179,9 @@ def transcribe_source(video, progress=None):
 
 
 def _sentence(words):
-    return {"start": words[0]["start"], "end": words[-1]["end"],
-            "duration": words[-1]["end"] - words[0]["start"],
+    end=max(w['end'] for w in words)
+    return {"start": words[0]["start"], "end": end,
+            "duration": end - words[0]["start"],
             "text": " ".join(w["word"] for w in words), "words": words}
 
 

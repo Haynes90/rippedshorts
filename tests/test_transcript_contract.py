@@ -149,3 +149,30 @@ def test_integrity_hold_overrides_generic_failure_and_never_confers_approval():
     assert report['checkpoints']['TRANSCRIPT_READY']['status']=='BLOCKED'
     assert report['checkpoints']['TRANSCRIPT_READY']['failure_category']=='TRANSCRIPT_INTEGRITY_BLOCKED'
     assert report['checkpoints']['CLIPS_APPROVED']['status']=='WAITING_FOR_HUMAN'
+
+
+@pytest.mark.parametrize('duration',['missing',None,1])
+def test_measured_end_cannot_escape_approved_scope_when_duration_missing_or_stale(duration):
+    from source_ingestion import _segments_from_json,restrict_to_boundary
+    rows=[dict(text='Inside.',start=0,end=2),dict(text='Crossing.',start=5,end=15)]
+    if duration!='missing':rows[1]['duration']=duration
+    before=deepcopy(rows)
+    retained=_segments_from_json(dict(segments=rows))
+    assert [r['text'] for r in restrict_to_boundary(retained,dict(start=0,end=10))]==['Inside.']
+    assert [r['text'] for r in restrict_to_boundary(rows,dict(start=0,end=10))]==['Inside.']
+    assert rows==before
+
+
+@pytest.mark.parametrize('path',['mixed','word_response','sentence'])
+def test_all_word_composition_paths_enclose_every_measured_end(path):
+    from transcript_timing import segments_from_units,normalize_response
+    from clip_completion import _sentence
+    words=[dict(word='Overlapping',start=0,end=2),
+           dict(word='speech.',start=1,end=1.5,provider_segment_end=True)]
+    before=deepcopy(words)
+    if path=='mixed':result=segments_from_units(words)
+    elif path=='word_response':result=normalize_response(dict(words=words))['segments']
+    else:result=[_sentence(words)]
+    assert result[0]['start']==0 and result[0]['end']==2
+    assert normalize_transcript(result)['segments'][0]['words']==words
+    assert words==before

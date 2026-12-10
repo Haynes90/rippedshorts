@@ -1137,10 +1137,16 @@ def restrict_to_boundary(segments: list[dict[str, Any]], boundary: dict[str, flo
     if not boundary:
         return segments
     start, end = float(boundary["start"]), float(boundary["end"])
-    return [
+    selected = [
         item for item in segments
-        if float(item["start"]) >= start and float(item["start"]) + float(item.get("duration", 0)) <= end
+        if float(item["start"]) >= start and
+        (float(item['end']) if 'end' in item else float(item['start']) + float(item.get('duration', 0))) <= end
     ]
+    if not selected:
+        from transcript_timing import TranscriptTimingError
+        raise TranscriptTimingError('no_transcript_within_approved_boundary',
+            stage='approved_scope',origin='retained_approved_scope')
+    return selected
 
 
 def select_non_overlapping(

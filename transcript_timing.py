@@ -122,7 +122,7 @@ def segments_from_units(units):
     def flush():
         nonlocal pending
         if not pending:return
-        start,end=pending[0]['start'],pending[-1]['end']
+        start,end=pending[0]['start'],max(w['end'] for w in pending)
         if end<=start:
             if result and result[-1].get('words') and result[-1]['end']<=end:
                 previous=result[-1]
@@ -271,12 +271,12 @@ def normalize_response(data, duration=None, offset=0):
             pending.append(word)
             if re.search(r'[.!?]["\u201d\u2019\)\]]*$', word['word']):
                 segments.append({'text': ' '.join(w['word'] for w in pending),
-                                 'start': pending[0]['start'], 'end': pending[-1]['end'],
+                                 'start': pending[0]['start'], 'end': max(w['end'] for w in pending),
                                  'words': pending, 'timing_basis': 'provider_word_timing'})
                 pending = []
         if pending:
             segments.append({'text': ' '.join(w['word'] for w in pending),
-                             'start': pending[0]['start'], 'end': pending[-1]['end'],
+                             'start': pending[0]['start'], 'end': max(w['end'] for w in pending),
                              'words': pending, 'timing_basis': 'provider_word_timing', 'needs_review': True})
     basis = 'provider_word_timing' if words else 'provider_segment_timing'
     return {'words': words, 'segments': segments, 'timing_basis': basis,

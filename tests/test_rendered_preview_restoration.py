@@ -155,7 +155,8 @@ def test_resolved_preview_export_uses_completion_clock_not_old_mtime(owned,emerg
 
 
 @pytest.mark.parametrize('mode',['both','shorts','topics'])
-def test_fresh_website_processing_reaches_preview_dispatch_after_cached_selection(previews,monkeypatch,mode):
+@pytest.mark.parametrize('approved_scope',[False,True])
+def test_fresh_website_processing_reaches_preview_dispatch_after_cached_selection(previews,monkeypatch,mode,approved_scope):
     p=previews;tg=p['tg'];original=website(p);state=copy.deepcopy(original)
     for key in ('result','topic_result','topic_source_segments'):
         state.pop(key,None)
@@ -169,7 +170,8 @@ def test_fresh_website_processing_reaches_preview_dispatch_after_cached_selectio
     monkeypatch.setattr(tg,'_ensure_storage_headroom',lambda:{'free_bytes':2**40})
     monkeypatch.setattr(tg,'_resume_saved_copy_review',lambda row:False)
     monkeypatch.setattr(tg,'send',Mock())
-    monkeypatch.setattr(tg,'reuse_from_drive',lambda *a:{'video_path':p['source'],'segments':original['topic_source_segments']})
+    monkeypatch.setattr(tg,'reuse_from_drive',lambda *a:{'video_path':p['source'],'segments':original['topic_source_segments'],
+        'sermon_boundary':{'start':5,'end':7} if approved_scope else None})
     monkeypatch.setattr(tg,'_reusable_youtube_job',lambda *a:None)
     monkeypatch.setattr(__import__('source_ingestion'),'verify_youtube_source',lambda *a,**k:state['source_validation'])
     monkeypatch.setattr(tg,'_approved_clip_history_from_sheet',lambda *a:{'unfinished':[],'rendered':[]})
@@ -185,6 +187,12 @@ def test_fresh_website_processing_reaches_preview_dispatch_after_cached_selectio
     seen=[];monkeypatch.setattr(tg,'RENDER_EXECUTOR',ImmediateExecutor())
     monkeypatch.setattr(recovery,'preview_lane',lambda rid,lane,source:seen.append(lane))
     tg._process.__wrapped__('request')
+    if approved_scope:
+        assert seen==[], 'No analysis/render may consume speech outside the approved scope'
+        assert p['read']()['stage']=='transcript_integrity_blocked'
+        assert p['read']()['transcript_integrity_hold']['condition']=='no_transcript_within_approved_boundary'
+        forbidden.assert_not_called()
+        return
     assert seen==({'both':['short','highlight'],'shorts':['short'],'topics':['highlight']}[mode]),p['read']()
     assert p['read']()['topic_source_segments']==original['topic_source_segments']
     forbidden.assert_not_called()
