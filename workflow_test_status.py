@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import math
 from datetime import datetime, timezone
 
 STAGES = ('SOURCE_ACCEPTED', 'MEDIA_READY', 'TRANSCRIPT_READY', 'CLIPS_SELECTED',
@@ -33,6 +34,40 @@ def _candidate_diagnostics(value):
             re.fullmatch(r'boundary-assessment:[A-Za-z0-9:_-]{1,220}', reference) else None)
 
 
+def _construction_diagnostics(db, request_id, asset, clip, state):
+    """Join exact retained construction evidence, with current identity guards."""
+    from render_recovery import _get, digest
+    prefix='candidate-construction:v1:'+asset
+    result=_get(db,prefix+':result','candidate_construction_result') or {}
+    intent=_get(db,prefix+':intent','candidate_construction_intent') or {}
+    status=result.get('status')
+    expected=result.get('candidate') if status=='VALIDATED' else intent.get('candidate')
+    if status not in {'VALIDATED','HELD'} or expected!=clip:
+        return {'status':'UNAVAILABLE_OR_CHANGED','assessment_available':False}
+    out={'status':status,'assessment_available':False}
+    diagnostics=result.get('diagnostics') or {}
+    assessment_id=diagnostics.get('assessment_id')
+    assessment=_get(db,assessment_id,'boundary_assessment') if assessment_id else None
+    binding=(assessment or {}).get('binding') or {}
+    if (not assessment or binding.get('request_id')!=request_id or binding.get('asset_id')!=asset
+        or binding.get('candidate_id')!=clip.get('candidate_id')
+        or not binding.get('source_sha256') or binding['source_sha256']!=(state.get('source_validation') or {}).get('source_sha256')
+        or binding.get('transcript_revision')!=digest(state.get('topic_source_segments') or [])):
+        return out
+    out.update(assessment_available=True,diagnostics=_candidate_diagnostics(
+        {**diagnostics,'reasons':assessment.get('reasons') or diagnostics.get('reasons') or []}))
+    semantic=assessment.get('semantic') or {}
+    out['semantic']={k:semantic[k] for k in ('complete_start','complete_end','complete_thought','context_sufficient')
+                     if type(semantic.get(k)) is bool}
+    out['acoustic']={}
+    for edge in ('start','end'):
+        measured=(assessment.get('acoustic') or {}).get(edge) or {}
+        out['acoustic'][edge]={k:v for k in ('measured_clear','timed_capture_supported',
+            'neighboring_timing_crosses_cut','captured_margin_seconds','source_sample_rate')
+            if type(v:=measured.get(k)) is bool or type(v) in (int,float) and math.isfinite(v)}
+    return out
+
+
 def operational_snapshot(db, request_id, state):
     """Bounded projection for the doubly authenticated operator GET only.
 
@@ -57,6 +92,7 @@ def operational_snapshot(db, request_id, state):
         from render_recovery import preview_items,PROOF
         from clip_review_ui import preview_status_items
         items=[]
+        constructions={}
         for asset,lane,review,clip in preview_items(request_id,state,db=db):
             url=review.get('clip_url') or review.get('segment_url')
             items.append(dict(asset_id=asset,format='9:16' if lane=='short' else '16:9',
@@ -64,11 +100,15 @@ def operational_snapshot(db, request_id, state):
                 error=review.get('render_error'),diagnostics=review.get('render_diagnostics') or {},
                 finished=bool(review.get('status')=='rendered' and url and
                     all((clip.get('completion_check') or {}).get(k) is True for k in PROOF))))
+            if review.get('status')=='preview_held':
+                constructions[asset]=_construction_diagnostics(db,request_id,asset,clip,state)
         out['candidate_total']=len(items);out['candidates_truncated']=len(items)>1000
         out['candidates']=[{k:s[k] for k in ('asset_id','format','number','finished','disposition','label')}
                            for s in preview_status_items(items[:1000])]
         for projected, item in zip(out['candidates'], items):
             projected['diagnostics'] = _candidate_diagnostics(item['diagnostics'])
+            if item['asset_id'] in constructions:
+                projected['construction'] = constructions[item['asset_id']]
             # Exception classes are machine identifiers, never raw exception text.
             error = item.get('error')
             from tools.export_preview_diagnostics import sanitized

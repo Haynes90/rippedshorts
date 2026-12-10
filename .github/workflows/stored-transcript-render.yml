@@ -21,6 +21,7 @@ on:
       - 'creator_review_ui.py'
       - 'workflow_test_status.py'
       - 'tests/test_operational_candidate_diagnostics.py'
+      - 'tests/test_export_sample_origin.py'
       - 'clip_review_ui.py'
       - 'tests/test_completion_cache_expiry.py'
       - 'finished_clip_review.py'

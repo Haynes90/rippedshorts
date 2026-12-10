@@ -1,5 +1,22 @@
 # Production portal reference and protected baseline
 
+## Stateful audio export verification
+
+The independent export check must decode both source and output edges relative
+to the approved passage origin. Re-seeking the source tail changes stateful codec
+history (reproduced with retained HE-AAC), causing false mismatch holds even for
+lossless exports. Keep the existing 0.985 correlation threshold, interval/volume
+checks and rejection of shifted audio. Select edge samples after decoding using
+the existing 8 kHz comparison grid; do not search for a lag or move approved cuts.
+`tests/test_export_sample_origin.py` covers stateful-decoder fault injection,
+44.1/48 kHz AAC/lossless controls and shifted-audio rejection. Filtered PCM stdout
+remains bounded to one edge; tail decoding may process the full approved passage.
+
+Operator diagnostics also join exact retained construction intent/result and
+assessment records with candidate, source and transcript-revision guards. Only
+machine codes, semantic booleans and finite acoustic measurements are projected;
+private explanations remain in the existing ledger. No assessments are rerun.
+
 ## Retained hold diagnostics and transcript milestone
 
 The shared timed-transcript correction is an implementation milestone, not a

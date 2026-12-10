@@ -99,13 +99,15 @@
       ],
       "acceptance_criteria": "Progressing video, decoded audio where supported, seek, pause/resume; only one active player.",
       "tests": [
-        "tests/test_portal_browser.py"
+        "tests/test_portal_browser.py",
+        "tests/test_export_sample_origin.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
-        "Physical iPhone/Safari not verified"
+        "Physical iPhone/Safari not verified",
+        "Stateful source tail-seek false mismatch reproduced locally; same approved interval origin fixes it without reducing correlation threshold. Production affected-asset recovery remains separate."
       ]
     },
     {

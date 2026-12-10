@@ -640,13 +640,20 @@ def verify_export(source, output, start, end):
     """
     from array import array
     import subprocess
-    def pcm(path, position, duration):
+    def pcm(path, position, duration, *, sample_offset=None, sample_count=None):
+        filters = 'aresample=8000:first_pts=0'
+        if sample_offset is not None:
+            # Decode from the approved passage origin before selecting samples.
+            # A new tail seek can reset stateful codec/resampler history and
+            # disagree with the exact audio used by the existing renderer.
+            # atrim bounds stdout; even long highlights retain only this edge.
+            filters += f',atrim=start_sample={sample_offset}:end_sample={sample_offset+sample_count}'
         result = subprocess.run([os.getenv("FFMPEG_BINARY", "ffmpeg"), "-v", "error",
             "-ss", str(position), "-i", str(path), "-t", str(duration), "-vn",
             # Respect the requested media timeline, including encoded start PTS.
             # Raw PCM otherwise drops a leading timestamp gap on some builds.
             # No lag search or time stretching: changed speech still fails correlation.
-            "-ac", "1", "-af", "aresample=8000:first_pts=0", "-ar", "8000",
+            "-ac", "1", "-af", filters, "-ar", "8000",
             "-f", "s16le", "pipe:1"], capture_output=True, timeout=60)
         if result.returncode:
             raise BoundaryReviewRequired("EXPORTED_AUDIO_UNREADABLE")
@@ -656,7 +663,10 @@ def verify_export(source, output, start, end):
     measurements = []
     length = min(2., end-start)
     for edge, position in [("start",0.), ("end",end-start-length)]:
-        expected, actual = pcm(source, start+position, length), pcm(output, position, length)
+        offset = int((Decimal(str(position))*8000).to_integral_value(rounding=ROUND_HALF_EVEN))
+        window = int((Decimal(str(length))*8000).to_integral_value(rounding=ROUND_HALF_EVEN))
+        expected = pcm(source, start, position+length, sample_offset=offset, sample_count=window)
+        actual = pcm(output, 0., position+length, sample_offset=offset, sample_count=window)
         count = min(len(expected), len(actual))
         if count < 400 or abs(len(expected)-len(actual)) > 16:
             raise BoundaryReviewRequired("EXPORTED_AUDIO_INTERVAL_MISMATCH", edge=edge,
