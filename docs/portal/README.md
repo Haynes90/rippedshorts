@@ -1,5 +1,24 @@
 # Production portal reference and protected baseline
 
+## Retained hold diagnostics and transcript milestone
+
+The shared timed-transcript correction is an implementation milestone, not a
+systemic reliability closeout. The existing two-secret operational GET must
+preserve bounded retained candidate failure codes and assessment identifiers.
+It must not export speech, owner copy, credentials or raw exception text. See
+`tests/test_operational_candidate_diagnostics.py` for both format routes and
+read-only/privacy invariants. Detailed semantic responses remain in the ledger;
+an unavailable response must not be inferred from a presentation summary.
+
+At baseline `3d0a1e468179a5fea14bd35eee406832898f06fa`, the current recovery has
+24 verified media and 14 unresolved technical holds. Discovery completion is not
+construction completion. Deferred holds permit local-source cleanup only after
+the existing retained-source identity check, output-retention checks and worker
+dependency checks; review and publication remain independent. Historical recovery
+does not count as first-pass autonomous success. Physical iOS acceptance remains
+unverified. Existing isolated Chromium/WebKit finalization uses a scheduler double,
+not proof of a new live ScheduleMaster intake.
+
 This reference indexes the existing website. Requirements remain in AGENTS.md, the Portfolio Engineering Standard, MOBILE_REVIEW.md and REVIEW_COPY_FINALIZATION.md. Machine-readable capabilities and test references: [capabilities.json](capabilities.json). Technical acceptance never supplies owner editorial consent.
 
 ## Illustrated production baseline
