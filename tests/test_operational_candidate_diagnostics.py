@@ -3,6 +3,7 @@ import json
 import sqlite3
 
 import pytest
+from test_boundary_specification import passage
 
 
 @pytest.mark.parametrize('lane', ['short', 'highlight'])
@@ -20,7 +21,7 @@ def test_retained_hold_causes_survive_operator_projection(monkeypatch, lane, err
         (asset, lane, {'status': 'preview_held', 'render_error': error_type,
                       'render_diagnostics': diagnostic}, {'candidate_id': 'candidate'})])
     with sqlite3.connect(':memory:') as db:
-        db.execute('CREATE TABLE intelligence_records(record_id TEXT,kind TEXT,payload TEXT,updated_at TEXT)')
+        db.execute('CREATE TABLE intelligence_records(record_id TEXT,kind TEXT,payload TEXT,digest TEXT,updated_at TEXT)')
         before = db.total_changes
         result = operational_snapshot(db, 'request', state)['candidates'][0]
         assert db.total_changes == before
@@ -41,3 +42,58 @@ def test_diagnostic_projection_rejects_arbitrary_text_and_bounds_output():
     assert result['reasons'] == ['ACOUSTIC_EDGE_UNRESOLVED']
     assert result['assessment_id'] is None
     assert 'private' not in json.dumps(result)
+
+
+@pytest.mark.parametrize('changed',[None,'candidate','source','transcript'])
+def test_retained_assessment_join_requires_current_identity(changed):
+    from workflow_test_status import _construction_diagnostics
+    from render_recovery import digest
+    from production_intelligence import identity as fingerprint
+    asset='request:short:12';clip={'candidate_id':'candidate'}
+    state={'source_validation':{'source_sha256':'source'},'topic_source_segments':[]}
+    assessment={'binding':{'request_id':'request','asset_id':asset,'candidate_id':'candidate',
+        'source_sha256':'source','transcript_revision':digest([])},
+        'reasons':['ACOUSTIC_EDGE_UNRESOLVED'],'semantic':{'complete_thought':True,'reason':'Private words'},
+        'acoustic':{'end':{'measured_clear':False,'captured_margin_seconds':.019977,'private_key':'secret'}}}
+    if changed=='candidate':assessment['binding']['candidate_id']='other'
+    if changed=='source':assessment['binding']['source_sha256']='other'
+    if changed=='transcript':assessment['binding']['transcript_revision']='other'
+    with sqlite3.connect(':memory:') as db:
+        db.row_factory=sqlite3.Row
+        db.execute('CREATE TABLE intelligence_records(record_id TEXT,kind TEXT,payload TEXT,digest TEXT)')
+        for identity,kind,payload in [
+            ('candidate-construction:v1:'+asset+':intent','candidate_construction_intent',{'candidate':clip}),
+            ('candidate-construction:v1:'+asset+':result','candidate_construction_result',
+             {'status':'HELD','diagnostics':{'assessment_id':'boundary-assessment:fixture'}}),
+            ('boundary-assessment:fixture','boundary_assessment',assessment)]:
+            db.execute('INSERT INTO intelligence_records VALUES(?,?,?,?)',
+                       (identity,kind,json.dumps(payload),fingerprint(payload)))
+        before=db.total_changes
+        result=_construction_diagnostics(db,'request',asset,clip,state)
+        assert db.total_changes==before
+    assert result['assessment_available'] is (changed is None)
+    assert 'Private words' not in json.dumps(result) and 'secret' not in json.dumps(result)
+    if changed is None:
+        assert result['diagnostics']['reasons']==['ACOUSTIC_EDGE_UNRESOLVED']
+        assert result['acoustic']['end']['captured_margin_seconds']==.019977
+
+
+@pytest.mark.parametrize('lane,length',[('short',28.),('highlight',200.)])
+@pytest.mark.parametrize('changed',[False,True])
+def test_actual_validated_construction_schema_is_joined(passage,monkeypatch,lane,length,changed):
+    import boundary_specification as boundary
+    import production_intelligence as evidence
+    from test_construction_timing import draft_fixture
+    from workflow_test_status import _construction_diagnostics
+    p=passage
+    draft_fixture(p,monkeypatch,lane=lane,start=10.,end=10.+length,speech_end=9.8+length)
+    boundary.construct_preview_candidate('request',lane,0,p['source'])
+    state=p['read']();key='result' if lane=='short' else 'topic_result'
+    clip=state[key]['segments'][0]
+    if changed:state['source_validation']['source_sha256']='different-source'
+    with evidence.database() as db:
+        result=_construction_diagnostics(db,'request','request:'+lane+':1',clip,state)
+    assert result['assessment_available'] is (not changed)
+    if not changed:
+        assert result['status']=='VALIDATED'
+        assert result['semantic']['complete_thought'] is True
