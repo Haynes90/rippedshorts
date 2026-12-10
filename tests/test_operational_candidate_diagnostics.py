@@ -3,6 +3,7 @@ import json
 import sqlite3
 
 import pytest
+from test_boundary_specification import passage
 
 
 @pytest.mark.parametrize('lane', ['short', 'highlight'])
@@ -75,3 +76,24 @@ def test_retained_assessment_join_requires_current_identity(changed):
     if changed is None:
         assert result['diagnostics']['reasons']==['ACOUSTIC_EDGE_UNRESOLVED']
         assert result['acoustic']['end']['captured_margin_seconds']==.019977
+
+
+@pytest.mark.parametrize('lane,length',[('short',28.),('highlight',200.)])
+@pytest.mark.parametrize('changed',[False,True])
+def test_actual_validated_construction_schema_is_joined(passage,monkeypatch,lane,length,changed):
+    import boundary_specification as boundary
+    import production_intelligence as evidence
+    from test_construction_timing import draft_fixture
+    from workflow_test_status import _construction_diagnostics
+    p=passage
+    draft_fixture(p,monkeypatch,lane=lane,start=10.,end=10.+length,speech_end=9.8+length)
+    boundary.construct_preview_candidate('request',lane,0,p['source'])
+    state=p['read']();key='result' if lane=='short' else 'topic_result'
+    clip=state[key]['segments'][0]
+    if changed:state['source_validation']['source_sha256']='different-source'
+    with evidence.database() as db:
+        result=_construction_diagnostics(db,'request','request:'+lane+':1',clip,state)
+    assert result['assessment_available'] is (not changed)
+    if not changed:
+        assert result['status']=='VALIDATED'
+        assert result['semantic']['complete_thought'] is True

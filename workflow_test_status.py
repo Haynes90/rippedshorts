@@ -36,18 +36,27 @@ def _candidate_diagnostics(value):
 
 def _construction_diagnostics(db, request_id, asset, clip, state):
     """Join exact retained construction evidence, with current identity guards."""
-    from render_recovery import _get, digest
+    from render_recovery import _get, digest, preview_ticket, RenderReviewRequired
     prefix='candidate-construction:v1:'+asset
     result=_get(db,prefix+':result','candidate_construction_result') or {}
     intent=_get(db,prefix+':intent','candidate_construction_intent') or {}
     status=result.get('status')
-    expected=result.get('candidate') if status=='VALIDATED' else intent.get('candidate')
-    if status not in {'VALIDATED','HELD'} or expected!=clip:
-        return {'status':'UNAVAILABLE_OR_CHANGED','assessment_available':False}
+    unavailable={'status':'UNAVAILABLE_OR_CHANGED','assessment_available':False}
+    if status=='VALIDATED':
+        try:revision=preview_ticket(request_id,state,asset)['revision']
+        except RenderReviewRequired:return unavailable
+        if result.get('revision')!=revision or result.get('specification_id')!=clip.get('boundary_specification_id'):
+            return unavailable
+    elif status!='HELD' or intent.get('candidate')!=clip:
+        return unavailable
     out={'status':status,'assessment_available':False}
     diagnostics=result.get('diagnostics') or {}
-    assessment_id=diagnostics.get('assessment_id')
-    assessment=_get(db,assessment_id,'boundary_assessment') if assessment_id else None
+    if status=='VALIDATED':
+        assessment=_get(db,result['specification_id'],'boundary_specification')
+        diagnostics={**diagnostics,'assessment_id':(assessment or {}).get('assessment_id')}
+    else:
+        assessment_id=diagnostics.get('assessment_id')
+        assessment=_get(db,assessment_id,'boundary_assessment') if assessment_id else None
     binding=(assessment or {}).get('binding') or {}
     if (not assessment or binding.get('request_id')!=request_id or binding.get('asset_id')!=asset
         or binding.get('candidate_id')!=clip.get('candidate_id')
