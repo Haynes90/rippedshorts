@@ -1139,7 +1139,8 @@ def restrict_to_boundary(segments: list[dict[str, Any]], boundary: dict[str, flo
     start, end = float(boundary["start"]), float(boundary["end"])
     return [
         item for item in segments
-        if float(item["start"]) >= start and float(item["start"]) + float(item.get("duration", 0)) <= end
+        if float(item["start"]) >= start and
+        (float(item['end']) if 'end' in item else float(item['start']) + float(item.get('duration', 0))) <= end
     ]
 
 

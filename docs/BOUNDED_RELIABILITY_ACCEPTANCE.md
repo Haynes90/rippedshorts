@@ -2,6 +2,16 @@
 
 ## Transcript integrity corrective action — request 97dab588
 
+Post-release contract review reproduced two further shared defects. Approved-scope
+filtering still assumed a duration field even when a measured end existed; it now
+consumes the measured end and retains duration-only compatibility. Word composition
+in mixed windows, word-only provider responses and sentence joining now encloses
+the maximum measured word end, including overlapping words with ordered starts.
+Neither correction changes individual word times, editorial rules or approved scope.
+Regression fixtures fail on the prior implementation and protect the three composition
+paths plus missing/null/stale redundant durations. Existing verified media is reused;
+no historical candidate, decision, transcript or render is rewritten to test this.
+
 Baseline `d93d4ecb076628c157bc23822ec7269b13ef9c2a`. The authorized read-only
 capture retained 15,399 bytes in four fragments, checksum
 `05ff59781652de0f4685402575731f80e030c0d844d4bacb4be1638f2bc96db3`.
