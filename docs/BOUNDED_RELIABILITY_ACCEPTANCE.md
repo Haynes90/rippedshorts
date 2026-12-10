@@ -4,7 +4,9 @@
 
 Post-release contract review reproduced two further shared defects. Approved-scope
 filtering still assumed a duration field even when a measured end existed; it now
-consumes the measured end and retains duration-only compatibility. Word composition
+consumes the measured end and retains duration-only compatibility. An empty approved
+scope raises a typed hold instead of warning and continuing with the full transcript.
+Both-format request integration fixtures protect that fail-closed behavior. Word composition
 in mixed windows, word-only provider responses and sentence joining now encloses
 the maximum measured word end, including overlapping words with ordered starts.
 Neither correction changes individual word times, editorial rules or approved scope.

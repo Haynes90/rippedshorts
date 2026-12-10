@@ -3089,16 +3089,12 @@ def _process(request_id: str) -> None:
                 reused = bool(reused or cache.get("video_path") or cache.get("segments"))
 
             if boundary:
-                bounded = restrict_to_boundary(segments, boundary)
-                if bounded:
-                    segments = bounded
-                    state["sermon_boundary"] = boundary
-                    send(
-                        chat_id,
-                        f"✂️ Reusing approved sermon boundary: {_timecode(boundary['start'])}–{_timecode(boundary['end'])}.",
-                    )
-                else:
-                    state.setdefault("warnings", []).append("Approved sermon boundary did not contain reusable transcript segments.")
+                segments = restrict_to_boundary(segments, boundary)
+                state["sermon_boundary"] = boundary
+                send(
+                    chat_id,
+                    f"✂️ Reusing approved sermon boundary: {_timecode(boundary['start'])}–{_timecode(boundary['end'])}.",
+                )
 
         # Validate every intake/cache route before admitting transcript evidence.
         # Keep the retained input intact on failure; recovery reuses measured words.
