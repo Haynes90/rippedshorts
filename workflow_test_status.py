@@ -74,7 +74,7 @@ def operational_snapshot(db, request_id, state):
             from tools.export_preview_diagnostics import sanitized
             error = sanitized(error)
             projected['error_type'] = error if isinstance(error, str) and re.fullmatch(
-                r'[A-Za-z]{1,64}(?:Error|Required|Conflict|Stopped)', error) else None
+                r'[A-Za-z]{0,64}(?:Error|Required|Conflict|Stopped|Timeout)', error) else None
         out['verified_previews']={fmt:sum(s['finished'] and s['format']==fmt for s in items) for fmt in ('9:16','16:9')}
         for lane in ('short','highlight'):
             def payload(kind):

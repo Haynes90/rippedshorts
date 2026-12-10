@@ -6,7 +6,8 @@ import pytest
 
 
 @pytest.mark.parametrize('lane', ['short', 'highlight'])
-def test_retained_hold_causes_survive_operator_projection(monkeypatch, lane):
+@pytest.mark.parametrize('error_type', ['BoundaryReviewRequired', 'ReadTimeout', 'ConnectTimeout', 'Timeout'])
+def test_retained_hold_causes_survive_operator_projection(monkeypatch, lane, error_type):
     import render_recovery
     from workflow_test_status import operational_snapshot
     asset = 'request:' + lane + ':12'
@@ -16,7 +17,7 @@ def test_retained_hold_causes_survive_operator_projection(monkeypatch, lane):
         'assessment_id': 'boundary-assessment:retained',
         'reason': 'Private speech must not be exported', 'token': 'private-token'}
     monkeypatch.setattr(render_recovery, 'preview_items', lambda *a, **k: [
-        (asset, lane, {'status': 'preview_held', 'render_error': 'BoundaryReviewRequired',
+        (asset, lane, {'status': 'preview_held', 'render_error': error_type,
                       'render_diagnostics': diagnostic}, {'candidate_id': 'candidate'})])
     with sqlite3.connect(':memory:') as db:
         db.execute('CREATE TABLE intelligence_records(record_id TEXT,kind TEXT,payload TEXT,updated_at TEXT)')
@@ -26,7 +27,7 @@ def test_retained_hold_causes_survive_operator_projection(monkeypatch, lane):
     assert result['diagnostics']['category'] == diagnostic['category']
     assert result['diagnostics']['reasons'] == diagnostic['reasons']
     assert result['diagnostics']['assessment_id'] == diagnostic['assessment_id']
-    assert result['error_type'] == 'BoundaryReviewRequired'
+    assert result['error_type'] == error_type
     assert 'Private speech' not in json.dumps(result)
     assert 'private-token' not in json.dumps(result)
 
