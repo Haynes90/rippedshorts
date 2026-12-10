@@ -4,6 +4,14 @@ import pytest
 from transcript_timing import normalize_transcript, TranscriptTimingError
 
 
+def test_shared_transcript_ingress_changes_trigger_contract_ci():
+    from pathlib import Path
+    root=Path(__file__).resolve().parents[1]
+    triggers=(root/'.github/workflows/stored-transcript-render.yml').read_text().split('permissions:',1)[0]
+    for path in ('transcript_timing.py','audio_master_handoff.py','tests/test_transcript_contract.py'):
+        assert "      - '"+path+"'" in triggers,path
+
+
 def retained_word(word,start,end,edge=False):
     measured=dict(word=word,start=start,end=end,provider_segment_end=edge)
     return dict(**measured,text=word,words=[measured],timing_basis='provider_word_timing')
