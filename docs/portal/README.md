@@ -98,3 +98,11 @@ The register is a lookup inventory, not proof that every capability is verified.
 Windows Playwright WebKit lacks Web Audio: its decoded-audio test is explicitly skipped on that platform; the Linux WebKit CI gate must run it. Mobile viewport tests do not establish physical iPhone/Safari behavior. Technical acceptance does not create production owner decisions. Actual publication requires provider evidence, not queue acceptance.
 
 Before release: required existing CI plus dedicated Chromium/WebKit gates, fresh affected index/diff-impact, targeted source review and preservation baseline. After release: verify exact deployment and real sessions; reconcile Steven once, do not resubmit; verify Richie saved work and preserved hold with final approval still pending. Record actual deployed revision and results here and in the existing reliability register.
+
+## AutoClip vertical component integration
+
+`vertical_engine` replaces the 9:16 FFmpeg/planning entry using the reviewed AutoClip component subset pinned in `autoclip_components/PROVENANCE.json`. Existing native horizontal rendering, editorial selectors, transcript authority, Google Docs/Sheets, owner-review history, collaborators and scheduling remain authoritative. No AutoClip app, queue, installer or publisher is started.
+
+Per-asset portal settings persist in the existing request row and immutable audit ledger. `vertical_edits` runs on the existing executor and fenced leases, reuses exact validated speech for visual-only changes, retains prior playable media, and requires renewed review for changed media. Deterministic holds do not retry unchanged. Current clip titles drive source-frame covers; `vertical_covers` reconciles existing Drive intents before upload. Titles/collaborators never require video rendering. Retained media and original approvals/history remain available; rendering a cover is not provider thumbnail upload or publication evidence.
+
+New required checks extend the existing stored-transcript and portal workflows. Use P21–P23 plus protected P01–P20. Local actual-render and isolated contract evidence is tracked in the portfolio AutoClip integration register; production and physical-device acceptance remain separate gates.

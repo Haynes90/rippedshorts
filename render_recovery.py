@@ -116,6 +116,7 @@ def ticket(request_id, state, lane, index):
     prepared, revisions = prepare_segment(request_id, identity, clip)
     inputs = {k: prepared.get(k) for k in ('start', 'end', 'duration', 'framing_mode')}
     inputs['transcript'] = prepared.get('transcript')
+    if lane=='short' and prepared.get('vertical_settings') is not None:inputs['vertical_settings']=prepared['vertical_settings']
     inputs.update(candidate_id=clip.get('candidate_id') or identity, review_revisions=revisions,
                   source_sha256=(state.get('source_validation') or {}).get('source_sha256'))
     revision = digest(inputs)
@@ -267,6 +268,7 @@ def preview_ticket(request_id, state, identity):
             inputs={k:clip.get(k) for k in ('start','end','framing_mode','transcript')}
             # Duration is derived, never a second identity for the same bounds.
             # Real exports recalculate it (e.g. 4.1-.9 != literal 3.2).
+            if lane=='short' and clip.get('vertical_settings') is not None:inputs['vertical_settings']=clip['vertical_settings']
             inputs['duration']=float(clip['end'])-float(clip['start'])
             inputs.update(candidate_id=clip.get('candidate_id') or identity,review_revisions=revisions,
                 source_sha256=(state.get('source_validation') or {}).get('source_sha256'))
@@ -331,6 +333,11 @@ def preview_items(request_id,state,*,db=None):
                 prefix='preview:'+identity+':'+item['revision']
                 saved=_get(db,prefix+':success','preview_success')
                 held=_get(db,prefix+':hold','preview_hold')
+                edit=(state.get('vertical_edits') or {}).get(identity) or {}
+                if not saved and edit.get('status') in {'pending','running'}:
+                    audit=_get(db,'vertical-edit:'+str(edit.get('id')),'vertical_edit')
+                    retained_clip=(audit or {}).get('verified_clip')
+                    if retained_clip:saved={'clip':retained_clip}
                 clip=saved['clip'] if saved else candidate
                 review=(state.get(review_key) or {}).get(str(index)) or {}
                 outcome=(audited_preview_outcome(db,request_id,state,item,candidate,intents,active=lane in active_lanes)
@@ -445,7 +452,7 @@ def generate_preview(request_id,lane,index,source):
         done=_get(db,prefix+':success','preview_success')
         if done:
             return done['clip']  # no provider, FFmpeg or upload repeated after restart
-        if sum(kind==lane and review.get('status')=='rendered' for _,kind,review,_ in preview_items(request_id,state))>=MAX_PREVIEW_CANDIDATES:
+        if sum(other_id!=identity and kind==lane and review.get('status')=='rendered' for other_id,kind,review,_ in preview_items(request_id,state))>=MAX_PREVIEW_CANDIDATES:
             raise RenderReviewRequired('Qualified preview output limit reached; historical records are preserved')
         held=_get(db,prefix+':hold','preview_hold')
         exported=_get(db,prefix+':export','preview_export')
@@ -503,6 +510,8 @@ def generate_preview(request_id,lane,index,source):
             from functools import partial
             renderer=(partial(main.create_clip_file,framing_mode=prepared.get('framing_mode'))
                       if lane=='short' else main.create_topic_segment_file)
+            if lane=='short' and not prepared.get('words'):
+                prepared['caption_units']=[u for u in state.get('topic_source_segments') or [] if u['end']>prepared['start'] and u['start']<prepared['end']]
             rendered=render_complete_clip(source,prepared,output,renderer,aspect)
             with evidence.database() as db:
                 preview_authority(db,request_id)

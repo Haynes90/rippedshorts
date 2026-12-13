@@ -994,63 +994,15 @@ def _assert_render_audio(
 
 
 def create_clip_file(video_path: Path, start: float, duration: float, output_path: Path, *, framing_mode=None) -> None:
-    from active_speaker import reset_framing_plan
-    reset_framing_plan()
-    if framing_mode == 'blurred':
-        from camera_layout import blurred_full_frame
-        vertical_filter, complex_filter = blurred_full_frame(), True
-    else:
-        vertical_filter, complex_filter = _build_vertical_filter(video_path, start, duration)
-    command = [
-        "ffmpeg",
-        "-y",
-        "-ss",
-        str(float(start)),
-        "-t",
-        str(float(duration)),
-        "-i",
-        str(video_path),
-    ]
-    if complex_filter:
-        command.extend([
-            "-filter_complex", vertical_filter,
-            "-map", "[v]",
-            "-map", "0:a?",
-        ])
-    else:
-        command.extend([
-            "-vf", f"{vertical_filter},scale=1080:1920",
-            "-map", "0:v:0",
-            "-map", "0:a:0?",
-        ])
-    command.extend([
-        "-c:v",
-        "libx264",
-        "-preset",
-        "fast",
-        "-c:a",
-        "aac",
-        "-movflags",
-        "+faststart",
-        str(output_path),
-    ])
-    completed = subprocess.run(command, capture_output=True, text=True, timeout=3600)
-    if completed.returncode != 0:
-        raise RuntimeError(
-            f"FFmpeg render failed with code {completed.returncode}: "
-            f"{(completed.stderr or completed.stdout)[-3000:]}"
-        )
-    if not output_path.is_file() or output_path.stat().st_size == 0:
-        raise RuntimeError(f"FFmpeg render produced no usable clip: {output_path}")
-    _assert_render_audio(video_path, output_path, start=start, duration=duration, aspect="9:16")
-    from active_speaker import last_framing_plan
-    plan = last_framing_plan()
-    if not plan:
-        plan = {'layout':'blurred_full_frame','framing_method':'blurred_full_frame','framing_policy':'whole-tile-or-blurred-v2','speaker_confidence':'uncertain','requires_framing_review':True,'basis':'tracking_disabled_or_insufficient'}
-    if framing_mode == 'blurred':
-        plan = {'layout': 'blurred_full_frame', 'framing_method':'blurred_full_frame', 'framing_policy':'whole-tile-or-blurred-v2', 'speaker_confidence':'not_inferred_owner_chose_full_frame', 'basis': 'owner_selected_full_frame', 'requires_framing_review': False}
-    if plan:
-        output_path.with_suffix('.framing.json').write_text(json.dumps(plan),encoding='utf-8')
+    from vertical_engine import render, _CONTEXT
+    context=_CONTEXT.get() or {}
+    options=dict(context.get('vertical_settings') or {})
+    if framing_mode=='blurred' and not context.get('vertical_settings'):options['mode']='blurred'
+    # Comparison-only renders have no transcript and must not invent captions.
+    if not context:options['captions']=False
+    units=context.get('caption_units') or context.get('words') or []
+    render(video_path,float(start),float(duration),output_path,options=options,units=units)
+    _assert_render_audio(video_path,output_path,start=start,duration=duration,aspect='9:16')
 
 
 def create_topic_segment_file(

@@ -2,6 +2,11 @@ name: Stored transcript render regression
 on:
   pull_request:
     paths:
+      - 'vertical_engine.py'
+      - 'vertical_edits.py'
+      - 'vertical_covers.py'
+      - 'autoclip_components/**'
+      - 'tests/test_autoclip*'
       - 'schedule_route_gate.py'
       - 'tests/test_intake_brand_context.py'
       - 'mobile_review_ui.py'
@@ -84,6 +89,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install video tools
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install existing renderer dependencies
+        run: python -m pip install -r requirements.txt
       - name: Test stored transcript rendering
         run: python tests/test_stored_transcript_render.py -v
   topic-contract:

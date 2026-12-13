@@ -74,6 +74,9 @@ def test_operational_details_require_both_existing_secrets_and_are_read_only(pre
     assert 'operations' not in client.get(endpoint,headers=headers).json()
     assert client.get(endpoint+'?include_operations=true',headers=headers).status_code==401
     headers['x-ripped-shorts-secret']='operator-fixture'
+    # Settle fixture writes in WAL before comparing the main file. A read-only
+    # connection can otherwise coincide with a prior connection's checkpoint.
+    with sqlite3.connect(storage.DB_PATH) as db:db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
     before=storage.DB_PATH.read_bytes()
     result=client.get(endpoint+'?include_operations=true',headers=headers)
     assert result.status_code==200,result.text

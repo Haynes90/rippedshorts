@@ -1,0 +1,109 @@
+"""Title covers on existing retained media and evidence ledger; no publishing."""
+from pathlib import Path
+import hashlib,json,tempfile,uuid
+
+
+def generate(request_id,asset_id):
+    import production_intelligence as evidence
+    import render_recovery as recovery
+    import durable_jobs as leases
+    import caption_review_web as web
+    from audio_master_handoff import DB_PATH,DATA_DIR
+    from batch_progress import copy_frozen
+    from caption_checkpoints import editor_revision
+    from finished_clip_review import clips
+    from google_drive import drive_service
+    from googleapiclient.http import MediaFileUpload
+    import vertical_engine as engine
+    with evidence.database() as db:
+        _,state=recovery._state(db,request_id)
+    clip=next((c for c in clips(request_id,state) if c['asset_id']==asset_id),None)
+    draft=next((d for d in state.get('copy_drafts') or [] if d.get('asset_id')==asset_id),None)
+    if not clip or clip['format']!='9:16' or not clip['finished'] or not draft or not draft.get('video_title'):return
+    if copy_frozen(state,asset_id):return
+    binding=dict(request_id=request_id,asset_id=asset_id,media_revision=clip['media_revision'],title=draft['video_title'],title_revision=evidence.identity(draft['video_title']),engine=engine.VERSION)
+    token=evidence.identity(binding);key='vertical-cover:'+token;owner=uuid.uuid4().hex
+    if not leases.claim(DB_PATH,request_id,key,7200,owner=owner):return
+    try:
+        service=drive_service();fields='id,size,md5Checksum,mimeType,trashed,parents,appProperties'
+        def fence(db):
+            if not leases.renew_owned(db,request_id,key,owner,7200):raise ValueError('Cover lease expired')
+            _,current=recovery._state(db,request_id)
+            current_clip=next(c for c in clips(request_id,current) if c['asset_id']==asset_id)
+            current_draft=next(d for d in current.get('copy_drafts') or [] if d.get('asset_id')==asset_id)
+            if copy_frozen(current,asset_id) or current_clip['media_revision']!=binding['media_revision'] or evidence.identity(current_draft['video_title'])!=binding['title_revision']:raise ValueError('Cover title/media changed')
+            return current
+        with evidence.database() as db:
+            fence(db);receipt=recovery._get(db,key+':success','retained_cover');intent=recovery._get(db,key+':intent','cover_upload_intent')
+        if receipt:remote=service.files().get(fileId=receipt['file_id'],fields=fields,supportsAllDrives=True).execute();expected=receipt
+        else:
+            found=service.files().list(q="trashed=false and appProperties has { key='ripped_cover_receipt' and value='"+token+"' }",fields='files('+fields+'),nextPageToken',pageSize=2,includeItemsFromAllDrives=True,supportsAllDrives=True).execute()
+            matches=found.get('files') or []
+            if len(matches)>1 or found.get('nextPageToken'):raise ValueError('Conflicting cover receipts')
+            if matches:
+                if not intent:raise ValueError('Cover intent identity missing')
+                expected=intent;remote=matches[0]
+            elif intent:raise ValueError('Cover upload outcome uncertain; no duplicate upload started')
+            else:
+                file_id=__import__('re').search(r'/d/([^/]+)',clip['media_url']).group(1)
+                artifact={'drive_file_id':file_id}
+                with evidence.database() as db:
+                    retained=recovery._get(db,clip.get('media_receipt_id'),'retained_media') if clip.get('media_receipt_id') else None
+                if not retained:raise ValueError('Exact media receipt required for cover')
+                artifact.update(size=retained['expected']['bytes'],sha256=retained['expected']['output_sha256'])
+                response=web._preview_response(artifact)
+                output=Path(DATA_DIR)/'review-covers'/(token+'.jpg');output.parent.mkdir(parents=True,exist_ok=True)
+                proof=engine.cover(Path(response.path),binding['title'],output)
+                expected={**binding,'file_id':None,'size':output.stat().st_size,'md5':hashlib.md5(output.read_bytes()).hexdigest(),'sha256':proof['sha256'],'folder_id':retained['expected']['folder_id']}
+                with evidence.database() as db:
+                    fence(db)
+                    if recovery._get(db,key+':intent','cover_upload_intent'):raise ValueError('Cover upload already admitted')
+                    recovery._put(db,'cover_upload_intent',key+':intent',expected)
+                uploaded=service.files().create(body={'name':'cover-'+token+'.jpg','parents':[expected['folder_id']],'appProperties':{'ripped_cover_receipt':token}},media_body=MediaFileUpload(str(output),mimetype='image/jpeg',resumable=True),fields='id',supportsAllDrives=True).execute()
+                remote=service.files().get(fileId=uploaded['id'],fields=fields,supportsAllDrives=True).execute()
+        if remote.get('trashed') or remote.get('mimeType')!='image/jpeg' or str(remote.get('size'))!=str(expected['size']) or remote.get('md5Checksum')!=expected['md5'] or expected['folder_id'] not in remote.get('parents',[]) or remote.get('appProperties',{}).get('ripped_cover_receipt')!=token:raise ValueError('Cover retention identity changed')
+        result={**expected,'file_id':remote['id'],'receipt_id':key+':success'}
+        with evidence.database() as db:
+            current=fence(db);recovery._put(db,'retained_cover',key+':success',result)
+            current.setdefault('vertical_covers',{})[asset_id]=result
+            current.setdefault('cover_requests',{})[asset_id]=dict(status='complete',title_revision=binding['title_revision'],media_revision=binding['media_revision'])
+            db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(current),request_id))
+        leases.finish(DB_PATH,request_id,key,complete=True,owner=owner)
+    except Exception as exc:
+        with evidence.database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if leases.renew_owned(db,request_id,key,owner,7200):
+                _,current=recovery._state(db,request_id)
+                pending=(current.get('cover_requests') or {}).get(asset_id,{})
+                if pending.get('title_revision')==binding['title_revision'] and pending.get('media_revision')==binding['media_revision']:
+                    pending.update(status='held',error_type=type(exc).__name__)
+                db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(current),request_id))
+        leases.finish(DB_PATH,request_id,key,type(exc).__name__,owner=owner)
+        __import__('logging').getLogger(__name__).error('Cover generation held request=%s asset=%s error_type=%s',request_id,asset_id,type(exc).__name__)
+
+
+def queue(request_id,asset_id):
+    import production_intelligence as evidence
+    import render_recovery as recovery
+    import telegram_intake as tg
+    from batch_progress import copy_frozen
+    with evidence.database() as db:
+        db.execute('BEGIN IMMEDIATE');_,state=recovery._state(db,request_id)
+        if copy_frozen(state,asset_id):raise ValueError('Submitted metadata is frozen; the retained current cover remains available')
+        draft=next((d for d in state.get('copy_drafts') or [] if d.get('asset_id')==asset_id and d.get('asset_type')=='9:16_SHORT'),None)
+        if not draft or not draft.get('video_title'):raise ValueError('Save this Short title before generating its cover')
+        from finished_clip_review import clips
+        actual=next((c for c in clips(request_id,state) if c['asset_id']==asset_id and c['finished']),None)
+        if not actual:raise ValueError('A verified playable Short is required')
+        cover=(state.get('vertical_covers') or {}).get(asset_id) or {}
+        if cover.get('title_revision')==evidence.identity(draft['video_title']) and cover.get('media_revision')==actual['media_revision']:return 'already_available'
+        state.setdefault('cover_requests',{})[asset_id]=dict(status='pending',title_revision=evidence.identity(draft['video_title']),media_revision=actual['media_revision'])
+        db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(state),request_id))
+    tg.RENDER_EXECUTOR.submit(generate,request_id,asset_id)
+    return 'cover_requested'
+
+
+def resume_pending(request_id,state):
+    import telegram_intake as tg
+    for asset,request in (state.get('cover_requests') or {}).items():
+        if request.get('status')=='pending':tg.RENDER_EXECUTOR.submit(generate,request_id,asset)

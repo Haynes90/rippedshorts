@@ -404,7 +404,13 @@ def render_complete_clip(video, segment, output, renderer, aspect):
         token = (_VALIDATED_SOURCE_AUDIO.set((str(Path(video).resolve()), start, end,
                     specification['source_audio'])) if specification and specification.get('source_audio') else None)
         try:
-            renderer(video, start, end - start, output)
+            if aspect == '9:16':
+                from autoclip_components.runtime import _CONTEXT
+                render_context=_CONTEXT.set(segment)
+                try:renderer(video,start,end-start,output)
+                finally:_CONTEXT.reset(render_context)
+            else:
+                renderer(video,start,end-start,output)
         finally:
             if token is not None:
                 _VALIDATED_SOURCE_AUDIO.reset(token)

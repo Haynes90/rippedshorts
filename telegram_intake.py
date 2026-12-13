@@ -989,6 +989,10 @@ def _generate_schedule_copy(
     for asset in assets:
         transcript = str(asset.get("transcript") or "").strip()
         title = str(asset.get("title") or "").strip() or source_title or "Video Highlight"
+        if asset.get('asset_type') == '9:16_SHORT' and (not asset.get('title') or title.casefold() == str(source_title or '').strip().casefold()):
+            # An honest clip-text fallback, never the parent episode's title.
+            # Paid generation below still uses the existing configured copy path.
+            title = re.split(r'(?<=[.!?])\s+', re.sub(r'\s+', ' ', transcript), maxsplit=1)[0].strip()
         excerpt = re.sub(r"\s+", " ", transcript)[:280].strip()
         caption = excerpt or f"A highlight from {source_title or 'this conversation'}."
         if brand.startswith("AGAPE"):
@@ -1049,7 +1053,9 @@ def _generate_schedule_copy(
         "Create publication-ready metadata for each supplied video asset. "
         "Return JSON with an assets array; every item must contain asset_id, "
         "social_caption, video_title, video_description, and hashtags. "
-        "For 9:16, write an engaging natural social caption with a hook, useful "
+        "For 9:16, also write an independent, transcript-derived YouTube title for "
+        "that individual Short. Do not inherit the source episode title. "
+        "Write an engaging natural social caption with a hook, useful "
         "context, attribution when known, and a light CTA. Return hashtags only in the "
         "separate hashtags field; do not put hashtags inside social_caption. Do not label "
         "sections with Hook:, Caption:, CTA:, or Hashtags:. "
@@ -1098,11 +1104,14 @@ def _generate_schedule_copy(
         for item in fallback:
             copy = generated.get(str(item["asset_id"])) or {}
             generated_hashtags = _normalize_hashtags(copy.get("hashtags"))
+            generated_title = str(copy.get('video_title') or item['video_title']).strip()[:100]
+            if item.get('asset_type') == '9:16_SHORT' and generated_title.casefold() == str(source_title or '').strip().casefold():
+                generated_title = item['video_title']
             enriched.append(
                 {
                     **item,
                     "social_caption": str(copy.get("social_caption") or item["social_caption"]).strip(),
-                    "video_title": str(copy.get("video_title") or item["video_title"]).strip()[:100],
+                    "video_title": generated_title,
                     "video_description": complete_long_description(
                         str(copy.get("video_description") or item["video_description"]).strip(),
                         generated_hashtags if item.get("asset_type") == "16:9_HIGHLIGHT" else "",
@@ -5253,6 +5262,8 @@ def _resume_stale_jobs() -> int:
     for row in rows:
         try:
             state = json.loads(row["state_json"])
+            resumed+=__import__('vertical_edits').resume_pending(row['request_id'],state)
+            __import__('vertical_covers').resume_pending(row['request_id'],state)
             status = str(row["status"] or "").lower()
             stage = str(state.get("stage") or status).lower()
             parsed = state.get("parsed") or {}

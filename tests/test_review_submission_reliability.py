@@ -62,7 +62,7 @@ for(const asset of ['request:short:1','request:short:4']){
  const key=asset.replaceAll(':','-'),video={readyState:4,error:null,handlers:{},addEventListener(n,f){this.handlers[n]=f;}};
  const controls={};for(const action of ['approve','reject','request_adjustment','unused'])controls[action]={dataset:{clipAction:action},disabled:false};
  const card={dataset:{asset,version:'0',mediaRevision:'media-'+asset,preview:'1',frozen:'0'},handlers:{},
-  querySelector(s){return s==='video'?video:s==='[data-player-status]'?this.player:this.requirements;},
+  querySelector(s){return s==='[data-video-editor]'?null:s==='video'?video:s==='[data-player-status]'?this.player:this.requirements;},
   querySelectorAll(s){return s==='input,select,textarea'?['playback','framing','reason','feedback','edit'].map(f=>ids.get('clip-'+f+'-'+key)):Object.values(controls);},addEventListener(n,f){this.handlers[n]=f;},player:element(),requirements:element(),controls};
  ids.set('clip-'+key,card);for(const field of ['playback','framing','reason','feedback','edit','status'])ids.set('clip-'+field+'-'+key,element(field==='edit'?'boundaries':''));
  cards.push(card);saved[asset]={};

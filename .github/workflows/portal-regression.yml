@@ -2,6 +2,11 @@ name: Portal browser regression
 on:
   pull_request:
     paths:
+      - 'vertical_engine.py'
+      - 'vertical_edits.py'
+      - 'vertical_covers.py'
+      - 'autoclip_components/**'
+      - 'tests/test_autoclip*'
       - 'caption_review_web.py'
       - 'caption_checkpoints.py'
       - 'clip_review_ui.py'

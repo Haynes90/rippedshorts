@@ -529,6 +529,101 @@
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
       ]
+    },
+    {
+      "id": "P21",
+      "capability": "Versioned vertical framing edits",
+      "intended_behavior": "Three framing modes; uncertainty preserves full frame; isolated revisions preserve media/history and invalidate video approvals; no repeat render/upload for the same receipt.",
+      "implementation": [
+        "vertical_engine.py",
+        "vertical_edits.py",
+        "clip_review_ui.py",
+        "caption_review_web.py"
+      ],
+      "upstream": [
+        "retained source/transcript",
+        "validated boundary specification",
+        "authenticated owner session"
+      ],
+      "downstream": [
+        "retained media revision",
+        "genuine owner approval",
+        "existing ScheduleMaster contract"
+      ],
+      "acceptance_criteria": "Three framing modes; uncertainty preserves full frame; isolated revisions preserve media/history and invalidate video approvals; no repeat render/upload for the same receipt.",
+      "tests": [
+        "tests/test_autoclip_portal.py",
+        "tests/test_autoclip_revision_recovery.py",
+        "tests/test_autoclip_boundary_reuse.py"
+      ],
+      "last_verified_deployment": "not_deployed",
+      "verification_status": "Implemented in isolated branch; release and production verification pending",
+      "limitations": [
+        "Physical iOS not verified",
+        "Provider thumbnail upload capability not established by rendering a cover"
+      ]
+    },
+    {
+      "id": "P22",
+      "capability": "Retained-timing burned captions",
+      "intended_behavior": "Caption toggle/style use retained measured timing, preserve original transcript and exact speech cuts, render within tested safe area; no estimated word timing.",
+      "implementation": [
+        "vertical_engine.py",
+        "autoclip_components/caption_appearance.py",
+        "autoclip_components/caption_layout.py"
+      ],
+      "upstream": [
+        "retained source/transcript",
+        "validated boundary specification",
+        "authenticated owner session"
+      ],
+      "downstream": [
+        "retained media revision",
+        "genuine owner approval",
+        "existing ScheduleMaster contract"
+      ],
+      "acceptance_criteria": "Caption toggle/style use retained measured timing, preserve original transcript and exact speech cuts, render within tested safe area; no estimated word timing.",
+      "tests": [
+        "tests/test_autoclip_vertical.py"
+      ],
+      "last_verified_deployment": "not_deployed",
+      "verification_status": "Implemented in isolated branch; release and production verification pending",
+      "limitations": [
+        "Physical iOS not verified",
+        "Provider thumbnail upload capability not established by rendering a cover"
+      ]
+    },
+    {
+      "id": "P23",
+      "capability": "Clip-title covers and independent Shorts titles",
+      "intended_behavior": "Actual source-frame title cover; title changes affect metadata/cover only; exact owner title survives save and existing ScheduleMaster transport; destination thumbnail support verified separately.",
+      "implementation": [
+        "vertical_covers.py",
+        "autoclip_components/cover_frame.py",
+        "caption_review_web.py",
+        "caption_checkpoints.py"
+      ],
+      "upstream": [
+        "retained source/transcript",
+        "validated boundary specification",
+        "authenticated owner session"
+      ],
+      "downstream": [
+        "retained media revision",
+        "genuine owner approval",
+        "existing ScheduleMaster contract"
+      ],
+      "acceptance_criteria": "Actual source-frame title cover; title changes affect metadata/cover only; exact owner title survives save and existing ScheduleMaster transport; destination thumbnail support verified separately.",
+      "tests": [
+        "tests/test_review_copy_save.py",
+        "tests/test_autoclip_vertical.py"
+      ],
+      "last_verified_deployment": "not_deployed",
+      "verification_status": "Implemented in isolated branch; release and production verification pending",
+      "limitations": [
+        "Physical iOS not verified",
+        "Provider thumbnail upload capability not established by rendering a cover"
+      ]
     }
   ]
 }

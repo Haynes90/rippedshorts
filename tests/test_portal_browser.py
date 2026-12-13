@@ -70,6 +70,7 @@ def test_rendered_copy_save_refresh_fault_reconciliation_and_finish(portal_serve
         page.wait_for_function('Math.abs(document.querySelector(".clip-card video").currentTime-.5)<.2')
         video.evaluate('(v)=>v.play()');video.evaluate('(v)=>v.pause()')
         page.locator('#caption-0').fill('Exact owner browser wording 🌱\n#Garden')
+        page.locator('#title-0').fill('Exact owner Short title')
         page.locator('#favorite-0').check()
         page.locator('#feedback-0').fill('Keep the complete explanation')
         # The server commits; the browser receives an ambiguous 502. Existing
@@ -86,6 +87,8 @@ def test_rendered_copy_save_refresh_fault_reconciliation_and_finish(portal_serve
         assert read_state(r)['copy_drafts'][0]['post_text']=='Exact owner browser wording 🌱\n#Garden'
         page.unroute('**/asset/0',interrupted)
         page.reload();expect(page.locator('#caption-0')).to_have_value('Exact owner browser wording 🌱\n#Garden')
+        expect(page.locator('#title-0')).to_have_value('Exact owner Short title')
+        assert read_state(r)['copy_drafts'][0]['video_title']=='Exact owner Short title'
         expect(page.locator('#favorite-0')).to_be_checked()
         assert read_state(r)['copy_drafts'][0]['selection_feedback']=='Keep the complete explanation'
         # A precommit 404 is actionable and retains unsaved input after reload.
@@ -221,4 +224,38 @@ def test_rendered_collaborators_and_scheduling_hold_survive_reload(portal_server
         assert read_state(r)['copy_drafts'][0]['editorial_hold'] is True
         assert read_state(r)['copy_drafts'][0]['post_text']=='Exact approved words'
         assert calls==[] and not read_state(r).get('schedule_requested_at')
+        browser.close()
+
+
+def test_vertical_settings_restore_and_ambiguous_save_without_owner_decisions(portal_server,monkeypatch):
+    from playwright.sync_api import sync_playwright
+    r,url,_=portal_server
+    import vertical_edits
+    worker=Mock();monkeypatch.setattr(vertical_edits,'run',worker)
+    before=read_state(r)
+    with sync_playwright() as playwright:
+        browser=getattr(playwright,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        page=browser.new_page(viewport={'width':390,'height':844})
+        page.goto(url);editor=page.locator('[data-video-editor]').first
+        editor.locator('summary').click()
+        assert editor.locator('[data-video-style]').input_value()=='classic_white'
+        editor.locator('[data-video-mode]').select_option('blurred')
+        editor.locator('[data-video-captions]').uncheck()
+        page.reload();editor=page.locator('[data-video-editor]').first
+        editor.locator('summary').click()
+        assert editor.locator('[data-video-mode]').input_value()=='blurred'
+        assert not editor.locator('[data-video-captions]').is_checked()
+        assert not read_state(r).get('vertical_edits')
+        posts=[]
+        def ambiguous(route):
+            response=route.fetch();posts.append({'url':route.request.url,'status':response.status,'body':response.text()})
+            route.fulfill(status=502,content_type='text/plain',body='isolated interrupted response')
+        page.route('**/video-settings',ambiguous)
+        editor.locator('[data-video-generate]').click()
+        try:page.wait_for_function("document.querySelector('[data-video-status]').textContent.includes('reconciled')",timeout=5000)
+        except Exception:
+            raise AssertionError({'status':editor.locator('[data-video-status]').text_content(),'posts':posts,'saved_edits':read_state(r).get('vertical_edits')})
+        after=read_state(r)
+        assert len(posts)==1 and after['website_clip_reviews']==before['website_clip_reviews']
+        assert len(after['vertical_edits'])==1 and not after.get('schedule_requested_at')
         browser.close()

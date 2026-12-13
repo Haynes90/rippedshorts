@@ -1,0 +1,59 @@
+from copy import deepcopy
+from unittest.mock import Mock
+import pytest
+import render_recovery as recovery
+import vertical_edits as edits
+from test_preview_vertical_slice import previews
+from test_boundary_specification import passage
+
+
+def test_existing_unreviewed_preview_revision_preserves_history_and_reuses_receipts(previews,monkeypatch):
+    p=previews;monkeypatch.setattr(p['tg'],'SOURCE_DIR',p['tmp']/'sources')
+    recovery.generate_preview('request','short',0,p['source'])
+    import finished_clip_review as finished
+    state=p['read']();clip=next(c for c in finished.clips('request',state) if c['finished'])
+    before=deepcopy(state)
+    edit=edits.request('request',clip['asset_id'],dict(media_revision=clip['media_revision'],version=0,settings={'mode':'blurred','captions':False}))
+    pending=p['read']();visible=next(c for c in finished.clips('request',pending) if c['asset_id']==clip['asset_id'])
+    assert visible['finished'] and visible['media_url']==clip['media_url']
+    monkeypatch.setattr(p['tg'],'_ensure_render_source',lambda *a:p['source'])
+    monkeypatch.setattr(p['tg'],'_purge_expired_local_artifacts',Mock())
+    monkeypatch.setattr(__import__('vertical_covers'),'queue',Mock())
+    edits.run('request',clip['asset_id'],edit['id'])
+    after=p['read']();assert after['vertical_edits'][clip['asset_id']]['status']=='complete'
+    revised=next(c for c in finished.clips('request',after) if c['asset_id']==clip['asset_id'])
+    assert revised['finished'] and revised['media_revision']!=clip['media_revision']
+    assert len(p['calls'])==2 and p['files'].create.call_count==2
+    for field in ['website_clip_reviews','copy_drafts','creator_approval']:assert after.get(field)==before.get(field)
+    edits.run('request',clip['asset_id'],edit['id'])
+    assert len(p['calls'])==2 and p['files'].create.call_count==2
+
+
+def test_failed_revision_keeps_original_playable_and_does_not_retry_unchanged(previews,monkeypatch):
+    p=previews;recovery.generate_preview('request','short',0,p['source'])
+    import finished_clip_review as finished
+    state=p['read']();clip=next(c for c in finished.clips('request',state) if c['finished'])
+    edit=edits.request('request',clip['asset_id'],dict(media_revision=clip['media_revision'],version=0,settings={'mode':'active','captions':True}))
+    monkeypatch.setattr(p['tg'],'_ensure_render_source',Mock(side_effect=ValueError('Source unavailable')))
+    edits.run('request',clip['asset_id'],edit['id'])
+    after=p['read']();assert after['vertical_edits'][clip['asset_id']]['status']=='held'
+    visible=next(c for c in finished.clips('request',after) if c['asset_id']==clip['asset_id'])
+    assert visible['finished'] and visible['media_revision']==clip['media_revision']
+    executor=Mock();monkeypatch.setattr(p['tg'],'RENDER_EXECUTOR',executor)
+    edits.resume_pending('request',after);executor.submit.assert_not_called()
+
+
+def test_worker_interruption_resumes_only_explicit_pending_edit(previews,monkeypatch):
+    p=previews;recovery.generate_preview('request','short',0,p['source'])
+    import finished_clip_review as finished
+    state=p['read']();clip=next(c for c in finished.clips('request',state) if c['finished'])
+    edit=edits.request('request',clip['asset_id'],dict(media_revision=clip['media_revision'],version=0,settings={'mode':'blurred','captions':False}))
+    state=p['read']();executor=Mock();monkeypatch.setattr(p['tg'],'RENDER_EXECUTOR',executor)
+    assert edits.resume_pending('request',state)==1
+    assert executor.submit.call_args.args==(edits.run,'request',clip['asset_id'],edit['id'])
+    import durable_jobs
+    owner='other-worker';action='vertical-edit:'+clip['asset_id']+':'+edit['id']
+    assert durable_jobs.claim(p['tg'].DB_PATH,'request',action,owner=owner)
+    executor.reset_mock();assert edits.resume_pending('request',state)==0;executor.submit.assert_not_called()
+    # Finalized batches are never resumed even after the lease disappears.
+    state['schedule_requested_at']='finalized';assert edits.resume_pending('request',state)==0
