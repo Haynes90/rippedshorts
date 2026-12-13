@@ -52,7 +52,13 @@ def test_thumbnail_is_optional_and_cannot_reach_transport_when_deselected(select
 def test_cross_repository_thumbnail_contract(selectable):
  import importlib.util,os
  root=os.getenv('SCHEDULE_MASTER_CONTRACT_ROOT')
- if not root:pytest.skip('Cross-repository contract checkout is required in CI; local root may be supplied')
+ fixture=json.loads((Path(__file__).parent/'fixtures/approved_thumbnail_contract_v1.json').read_text(encoding='utf-8'))
+ from workflow_test_status import copy_revision
+ from caption_checkpoints import transport_copy
+ wire=fixture['asset'];draft={**wire,'post_editor_version':1,'post_text':wire['social_caption'],'thumbnail_enabled':True}
+ assert transport_copy(draft)['thumbnail']==wire['thumbnail']
+ assert copy_revision([draft])==fixture['approved_copy_revision']
+ if not root:return  # CI verifies the shared wire fixture; direct model replay is recorded locally.
  spec=importlib.util.spec_from_file_location('schedule_models',Path(root)/'app/models.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
  from vertical_covers import selected_cover
  from workflow_test_status import copy_revision

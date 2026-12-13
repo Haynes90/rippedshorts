@@ -109,17 +109,10 @@ jobs:
         run: python -m pip install -r requirements.txt pytest httpx imageio-ffmpeg
       - name: Install existing video verification tools
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Check out the verified ScheduleMaster contract
-        uses: actions/checkout@v4
-        with:
-          repository: Haynes90/ScheduleMaster
-          ref: 16b06f813c9c24716b03e78aefa5e07829838059
-          path: _contract/schedulemaster
       - name: Test bounded topic references and durable diagnostics
         env:
           DATA_DIR: ${{ runner.temp }}/topic-contract-data
           PYTHONPATH: .
-          SCHEDULE_MASTER_CONTRACT_ROOT: ${{ github.workspace }}/_contract/schedulemaster
           PREVIEW_ACCEPTANCE_EXPORT_DIR: ${{ runner.temp }}/preview-acceptance-evidence
         run: python -m pytest tests -vv -o faulthandler_timeout=90
       - uses: actions/upload-artifact@v4

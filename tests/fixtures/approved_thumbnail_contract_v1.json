@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "consumer_contract_commit": "16b06f813c9c24716b03e78aefa5e07829838059",
+  "consumer_model_blob": "b761d5bbc6d3f1a2b903052ecfa241941eeeb281",
+  "asset": {
+    "asset_id": "fixture:short:1",
+    "asset_type": "9:16_SHORT",
+    "drive_url": "https://drive.google.com/file/d/retained_video_fixture_1234567890/view",
+    "social_caption": "Exact fixture caption.",
+    "video_title": "Exact fixture title",
+    "video_description": "",
+    "hashtags": "",
+    "copy_status": "edited",
+    "media_revision": "fixture-revision-a",
+    "thumbnail": {
+      "version": 1,
+      "receipt_id": "vertical-cover:fixture:success",
+      "file_url": "https://drive.google.com/file/d/retained_cover_fixture_1234567890/view",
+      "sha256": "f99c8bbf5c1436d8108c02694ec76136864869a0eb50f412a23bf7e1c3dd1343",
+      "size": 12,
+      "title": "Exact fixture title",
+      "media_revision": "fixture-revision-a"
+    }
+  },
+  "approved_copy_revision": "8e1a3b7e877fd9d601b24cf42b71ea89601648124f1c21ccf27c5fe15385e28b",
+  "purpose": "Synthetic shared wire fixture; no real owner decision or provider operation"
+}
