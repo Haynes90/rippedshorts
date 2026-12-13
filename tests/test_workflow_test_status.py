@@ -14,7 +14,7 @@ def complete():
     asset='request:short:1'
     creator=dict(request_id='request',approved_at='2026-10-29T12:00:00Z',approval_revision=1,
         creators=[dict(instagram_handle='confirmed_host',intent='invite')])
-    draft=dict(asset_id=asset,asset_type='9:16_SHORT',social_caption='Exact human words',copy_status='approved')
+    draft=dict(asset_id=asset,asset_type='9:16_SHORT',video_title='Transcript-derived human title',social_caption='Exact human words',copy_status='approved')
     state=dict(show_id='TCB',youtube_channel_id='source-channel',parsed=dict(video_id='video'),
         source_validation=dict(status='verified',duration=100),transcript_evidence=dict(timed_segments=2,speech_evidence=True),
         result={'segments':[dict(candidate_number=1,completion_check={k:True for k in ('media_duration','video_stream','audio_stream','format_valid','export_edges')})]},

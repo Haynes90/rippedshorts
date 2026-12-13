@@ -324,7 +324,7 @@ def test_persisted_contract_through_actual_ffmpeg_export_in_both_formats(passage
     monkeypatch.setattr(speech,"transcribe_window",Mock(side_effect=AssertionError("No repeat ASR")))
     width,height=(1080,1920) if aspect=="9:16" else (640,360)
     def renderer(video,start,duration,destination):
-        subprocess.run([ffmpeg,"-v","error","-y","-ss",str(start),"-i",str(video),"-t",str(duration),"-vf",f"scale={width}:{height}","-r","25" if aspect=="9:16" else "5","-c:v","libx264","-preset","ultrafast","-c:a","aac","-b:a","192k",str(destination)],check=True)
+        subprocess.run([ffmpeg,"-v","error","-y","-ss",str(start),"-i",str(video),"-t",str(duration),"-vf",f"scale={width}:{height}","-r","25" if aspect=="9:16" else "5","-c:v","libx264","-preset","ultrafast","-threads","2","-c:a","aac","-b:a","192k",str(destination)],check=True,timeout=120)
     try:
         result=speech.render_complete_clip(source,prepared,output,renderer,aspect)
     except boundary.BoundaryReviewRequired as exc:

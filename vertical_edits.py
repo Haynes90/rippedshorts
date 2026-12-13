@@ -1,0 +1,200 @@
+"""Per-asset edits using existing SQLite ledger, leases, renderer and executor."""
+from copy import deepcopy
+import json,time,uuid
+import vertical_engine as engine
+
+
+def request(request_id,asset_id,body):
+    from production_intelligence import database,identity,record
+    from render_recovery import _state,asset_id as identify
+    from finished_clip_review import clips
+    from batch_progress import copy_frozen
+    options=engine.settings(body.get('settings'))
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE');row,state=_state(db,request_id)
+        if copy_frozen(state,asset_id) or state.get('schedule_requested_at'):raise ValueError('Submitted media is frozen')
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='durable_job_leases'").fetchone():
+            from durable_jobs import _utc_now
+            if db.execute("SELECT 1 FROM durable_job_leases WHERE job_id=? AND action LIKE 'preview-discovery:%' AND state='RUNNING' AND lease_until>?",(request_id,_utc_now().isoformat())).fetchone():raise ValueError('Source processing is active; wait before regenerating this preview')
+        actual=next((c for c in clips(request_id,state) if c['asset_id']==asset_id),None)
+        if not actual or actual['format']!='9:16' or not actual['finished']:raise ValueError('Choose a verified playable Short')
+        if actual['media_revision']!=body.get('media_revision'):raise ValueError('Preview changed; refresh before editing')
+        edits=state.setdefault('vertical_edits',{});old=edits.get(asset_id,{})
+        if old.get('settings')==options and old.get('media_revision')==actual['media_revision'] and old.get('status') in {'pending','running','complete'}:return deepcopy(old)
+        if old.get('settings')==options and old.get('media_revision')==actual['media_revision'] and old.get('status')=='held':
+            from render_recovery import _get,preview_source_binding
+            retained=_get(db,'vertical-edit:'+old['id']+':success','vertical_success')
+            if not retained or retained.get('source_binding')!=preview_source_binding(state):raise ValueError('This unchanged revision is held. Resolve its reported condition or change the settings before another attempt')
+            old.update(status='pending',action='Reconciling verified retained media; no duplicate render or upload')
+            db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(state),request_id))
+            return deepcopy(old)
+        if (actual.get('framing') or {}).get('settings')==options:return dict(status='already_current',version=old.get('version',0),id=old.get('id'))
+        if old.get('version',0)!=body.get('version',0):raise ValueError('Video settings changed; refresh before saving')
+        if old.get('status') in {'pending','running'}:raise ValueError('This clip already has a pending video revision')
+        index=next(i for i,c in enumerate(state['result']['segments']) if identify(request_id,'short',c,i)==asset_id)
+        edit=dict(settings=options,media_revision=actual['media_revision'],version=old.get('version',0)+1,status='pending',index=index)
+        edit['id']=identity(request_id,asset_id,edit)
+        record('vertical_edit','vertical-edit:'+edit['id'],dict(request_id=request_id,asset_id=asset_id,edit=edit,previous_clip=state['result']['segments'][index],verified_clip=next((entry[3] for entry in __import__('render_recovery').preview_items(request_id,state,db=db) if entry[0]==asset_id),state['result']['segments'][index]),previous_review=(state.get('candidate_reviews') or {}).get(str(index))),db=db)
+        edits[asset_id]=edit
+        db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(state),request_id))
+        return deepcopy(edit)
+
+
+def run(request_id,asset_id,edit_id):
+    """One versioned asset operation on the existing render executor and ledger."""
+    import durable_jobs as leases
+    from audio_master_handoff import DB_PATH,DATA_DIR
+    import production_intelligence as evidence
+    import render_recovery as recovery
+    import telegram_intake as tg
+    from pathlib import Path
+    import hashlib
+    owner=uuid.uuid4().hex;action='vertical-edit:'+asset_id+':'+edit_id
+    if not leases.claim(DB_PATH,request_id,action,7200,owner=owner):return
+    token=None;original=None;old_review=None;error='';success=False;admitted=False;output=None;source=None;item=None;phase='admission';attempts=0
+    try:
+        with evidence.database() as db:
+            recovery.preview_authority(db,request_id)
+            if not leases.renew_owned(db,request_id,action,owner,7200):raise ValueError('Video revision lease lost')
+            row,state=recovery._state(db,request_id);edit=state['vertical_edits'][asset_id]
+            if edit['id']!=edit_id or edit['status'] not in {'pending','running'}:return
+            audit=recovery._get(db,'vertical-edit:'+edit_id,'vertical_edit')
+            if not audit:raise ValueError('Original video revision receipt missing')
+            index=edit['index'];original=deepcopy(audit.get('verified_clip') or audit['previous_clip']);rollback=deepcopy(audit['previous_clip']);old_review=deepcopy(audit['previous_review'])
+            prior_status=edit['status']
+            attempts=db.execute('SELECT attempt_count FROM durable_job_leases WHERE job_id=? AND action=?',(request_id,action)).fetchone()[0]
+            if attempts>3:
+                edit.update(status='held',error_type='RECOVERY_BUDGET_EXHAUSTED')
+                db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(state),request_id));return
+            if prior_status=='running':
+                current=state['result']['segments'][index]
+                if any(current.get(k)!=original.get(k) for k in ('start','end','transcript','candidate_id')):raise ValueError('Interrupted revision speech changed; reconcile first')
+                state['result']['segments'][index]=deepcopy(rollback)
+            edit['status']='running';admitted=True
+            db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(state),request_id))
+            exported=recovery._get(db,'vertical-edit:'+edit_id+':export','vertical_export')
+            done=recovery._get(db,'vertical-edit:'+edit_id+':success','vertical_success')
+        token=recovery._PREVIEW_LEASE.set(dict(request_id=request_id,action=action,owner=owner,deadline=time.monotonic()+900,source_binding=recovery.preview_source_binding(state)))
+        if done:
+            if done.get('source_binding')!=recovery.preview_source_binding(state):raise ValueError('Retained revision source changed; reconciliation required')
+            rendered=done['clip']
+        else:
+            import main
+            output=None
+            if exported:
+                output=Path(exported['path']);item=exported['ticket']
+                if not output.is_file() or hashlib.file_digest(output.open('rb'),'sha256').hexdigest()!=exported['sha256']:raise ValueError('Verified export unavailable; retained receipt reconciliation required')
+                if exported['source_binding']!=recovery.preview_source_binding(state):raise ValueError('Source changed; reconciliation required')
+                rendered=exported['clip']
+            else:
+                phase='source_access'
+                source=tg._ensure_render_source(request_id,state)
+                candidate={**original,'vertical_settings':edit['settings']}
+                changed=deepcopy(state);changed['result']['segments'][index]=candidate
+                phase='boundary_validation'
+                from boundary_specification import rebind_vertical_settings,prepare_for_render
+                if original.get('boundary_specification_id'):
+                    candidate=rebind_vertical_settings(source,original,candidate,changed)
+                else:
+                    # Historical media without a reusable spec must pass normal validation.
+                    with evidence.database() as db:
+                        recovery.preview_authority(db,request_id)
+                        _,latest=recovery._state(db,request_id);latest['result']['segments'][index]=candidate
+                        db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(latest),request_id))
+                    candidate=prepare_for_render(request_id,asset_id,candidate,source,changed,'9:16',{},purpose='selected')
+                with evidence.database() as db:
+                    recovery.preview_authority(db,request_id)
+                    _,latest=recovery._state(db,request_id)
+                    if latest['vertical_edits'][asset_id]['id']!=edit_id:raise ValueError('Video revision superseded')
+                    latest['result']['segments'][index]=candidate
+                    db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(latest),request_id))
+                candidate['caption_units']=candidate.get('words') or [u for u in state.get('topic_source_segments') or [] if u['end']>candidate['start'] and u['start']<candidate['end']]
+                item=(recovery.preview_ticket(request_id,changed,asset_id) if changed.get('preview_first_version')==1 else recovery.ticket(request_id,changed,'short',index))
+                output=tg.SOURCE_DIR/('telegram-'+request_id)/'previews'/(recovery.digest(item)+'.mp4');output.parent.mkdir(parents=True,exist_ok=True)
+                from clip_completion import render_complete_clip
+                with evidence.database() as db:
+                    recovery.preview_authority(db,request_id,admission=True)
+                    intent=recovery._get(db,'vertical-edit:'+edit_id+':render-intent','vertical_render_intent')
+                    if not intent:recovery._put(db,'vertical_render_intent','vertical-edit:'+edit_id+':render-intent',dict(asset_id=asset_id,settings=edit['settings']))
+                renderer=main.create_clip_file
+                if intent:
+                    proof=output.with_suffix('.framing.json')
+                    if not output.is_file() or not proof.is_file() or json.loads(proof.read_text(encoding='utf-8')).get('settings')!=edit['settings']:
+                        raise ValueError('Interrupted render outcome uncertain; no duplicate render started')
+                    renderer=lambda *args:None  # Independent verification of the existing export.
+                phase='render_export'
+                rendered=render_complete_clip(source,candidate,output,renderer,'9:16')
+                with evidence.database() as db:
+                    recovery.preview_authority(db,request_id)
+                    recovery._put(db,'vertical_export','vertical-edit:'+edit_id+':export',dict(clip=rendered,path=str(output),ticket=item,sha256=hashlib.file_digest(output.open('rb'),'sha256').hexdigest(),source_binding=recovery.preview_source_binding(state)))
+            with evidence.database() as db:recovery.preview_authority(db,request_id)
+            phase='media_retention'
+            retained=main.upload_clip_to_drive(output,'vertical-'+edit_id+'.mp4',vid_title=tg._state_vid_title(state),verified_clip=rendered)
+            rendered={**rendered,'clip_url':retained['clip_url'],'segment_url':retained['clip_url'],'folder_id':retained['folder_id'],'media_receipt_id':retained['media_receipt_id']}
+            with evidence.database() as db:
+                recovery.preview_authority(db,request_id)
+                recovery._put(db,'vertical_success','vertical-edit:'+edit_id+':success',dict(clip=rendered,source_binding=recovery.preview_source_binding(state)))
+        phase='state_commit'
+        with evidence.database() as db:
+            recovery.preview_authority(db,request_id)
+            _,latest=recovery._state(db,request_id)
+            if latest['vertical_edits'][asset_id]['id']!=edit_id:raise ValueError('Video revision superseded')
+            before_pool=deepcopy(latest['result']['segments']);before_pool[index]=rollback
+            latest['result']['segments'][index]=rendered
+            latest['candidate_reviews'][str(index)]={**(old_review or {}),'status':'rendered','clip_url':rendered['clip_url'],'segment_url':rendered['clip_url']}
+            item=(recovery.preview_ticket(request_id,latest,asset_id) if latest.get('preview_first_version')==1 else recovery.ticket(request_id,latest,'short',index))
+            recovery._put(db,'preview_success','preview:'+asset_id+':'+item['revision']+':success',dict(ticket=item,clip=rendered))
+            checkpoint_key='preview-discovery-checkpoint:'+request_id+':short'
+            checkpoint=recovery._get(db,checkpoint_key,'preview_discovery_checkpoint')
+            if checkpoint and checkpoint.get('binding')==recovery.preview_source_binding(latest):
+                cursor=int(checkpoint.get('cursor') or 0)
+                pool=lambda clips:recovery.digest([{k:c.get(k) for k in ('candidate_id','start','end','transcript','boundary_specification_id')} for c in clips[:cursor]])
+                if checkpoint.get('pool_revision')==pool(before_pool):
+                    revised={**checkpoint,'pool_revision':pool(latest['result']['segments'])}
+                    recovery._put(db,'vertical_checkpoint_rebind','vertical-checkpoint:'+edit_id,dict(previous=checkpoint,revised=revised))
+                    evidence.record('preview_discovery_checkpoint',checkpoint_key,revised,db=db)
+            latest['vertical_edits'][asset_id].update(status='complete',error_type='')
+            db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(latest),request_id))
+            success=True
+        try:__import__('vertical_covers').queue(request_id,asset_id)
+        except Exception:__import__('logging').getLogger(__name__).exception('New preview preserved; cover request pending request=%s',request_id)
+        if output is not None and output.is_file():
+            tg._release_retained_preview_export(request_id,item,rendered,output)
+    except Exception as exc:
+        error=type(exc).__name__
+        __import__('logging').getLogger(__name__).error('Vertical revision held request=%s asset=%s stage=%s error_type=%s',request_id,asset_id,phase,error)
+    finally:
+        with evidence.database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if leases.renew_owned(db,request_id,action,owner,7200) and admitted:
+                _,latest=recovery._state(db,request_id);edit=(latest.get('vertical_edits') or {}).get(asset_id,{})
+                if edit.get('id')==edit_id and not success:
+                    transient=error in {'Timeout','ReadTimeout','ConnectTimeout','ConnectionError','TimeoutError'} and phase in {'source_access','media_retention'} and attempts<3
+                    edit.update(status='pending' if transient else 'held',error_type=error,failure_stage=phase,action='Automatic receipt-based recovery pending' if transient else 'Previous media is preserved. Resolve the reported stage before another revision request')
+                    latest['result']['segments'][edit['index']]=rollback
+                    if old_review is None:latest.setdefault('candidate_reviews',{}).pop(str(edit['index']),None)
+                    else:latest.setdefault('candidate_reviews',{})[str(edit['index'])]=old_review
+                    db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(latest),request_id))
+        if token is not None:recovery._PREVIEW_LEASE.reset(token)
+        leases.finish(DB_PATH,request_id,action,error,complete=False,owner=owner)
+        if source is not None:
+            try:tg._purge_expired_local_artifacts(paths={source})
+            except Exception:__import__('logging').getLogger(__name__).exception('Existing source cleanup pending request=%s',request_id)
+
+
+def resume_pending(request_id,state):
+    """Existing watchdog calls this only for explicit owner-created edit receipts."""
+    import telegram_intake as tg
+    import production_intelligence as evidence
+    from durable_jobs import _utc_now
+    if any(state.get(k) for k in ('schedule_requested_at','schedule_master','copy_review_completed_at')):return 0
+    resumed=0
+    with evidence.database() as db:
+        for asset,edit in (state.get('vertical_edits') or {}).items():
+            if edit.get('status') not in {'pending','running'}:continue
+            action='vertical-edit:'+asset+':'+edit['id']
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='durable_job_leases'").fetchone():
+                lease=db.execute('SELECT state,lease_until FROM durable_job_leases WHERE job_id=? AND action=?',(request_id,action)).fetchone()
+                if lease and lease['state']=='RUNNING' and lease['lease_until']>_utc_now().isoformat():continue
+            tg.RENDER_EXECUTOR.submit(run,request_id,asset,edit['id']);resumed+=1
+    return resumed

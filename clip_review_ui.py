@@ -6,6 +6,29 @@ from urllib.parse import quote
 
 FINISHED_REVIEW_SCRIPT = r'''<script>
 const clipSaves=new Map();
+async function saveVideoSettings(button){
+ const editor=button.closest('[data-video-editor]'),card=button.closest('[data-asset]'),status=editor.querySelector('[data-video-status]');
+ if(button.disabled)return;button.disabled=true;
+ const settings={mode:editor.querySelector('[data-video-mode]').value,speaker:editor.querySelector('[data-video-speaker]').value,captions:editor.querySelector('[data-video-captions]').checked,style:{...JSON.parse(editor.dataset.videoStyleSettings||'{}'),color_preset:editor.querySelector('[data-video-style]').value}};
+ const body={settings,media_revision:card.dataset.mediaRevision,version:Number(editor.dataset.editVersion)};
+ const key='ripped-video:'+TOKEN+':'+card.dataset.asset+':'+card.dataset.mediaRevision;
+ try{localStorage.setItem(key,JSON.stringify(body));}catch(_){}
+ try{
+  status.textContent='Saving video revision request…';
+  const response=await fetch('/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(card.dataset.asset)+'/video-settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const result=await response.json();if(!response.ok)throw new Error(result.detail||'HTTP '+response.status);
+  editor.dataset.editVersion=result.video_edit.version;
+  status.textContent='Saved revision request: '+result.video_edit.status+'. Your existing preview and review history are preserved. Refresh after processing to review the new media.';
+  try{localStorage.removeItem(key);}catch(_){}
+ }catch(error){
+  try{
+   const data=await readClipReview(),saved=data.clips.find(c=>c.asset_id===card.dataset.asset)?.vertical_edit;
+   if(saved&&saved.media_revision===body.media_revision&&saved.settings.mode===settings.mode&&saved.settings.speaker===settings.speaker&&saved.settings.captions===settings.captions&&saved.settings.style.color_preset===settings.style.color_preset){editor.dataset.editVersion=saved.version;status.textContent='Saved request reconciled: '+saved.status+'. No duplicate revision submitted.';return;}
+  }catch(_){}
+  status.textContent='Save not confirmed: '+error.message+'. Your settings remain here. Check current processing status before retrying.';
+ }finally{button.disabled=false;}
+}
+
 function clipParts(asset){
  const key=asset.replaceAll(':','-'),card=document.getElementById('clip-'+key);
  if(!card)return {card:null};
@@ -130,6 +153,14 @@ function initializeClipReviews(){
  document.querySelectorAll('.clip-card').forEach(card=>{
   if(card.dataset.clipInitialized)return;card.dataset.clipInitialized='1';
   const p=clipParts(card.dataset.asset),draft=clipStored(card);
+  const videoEditor=card.querySelector('[data-video-editor]');
+  if(videoEditor){
+   videoEditor.querySelector('[data-video-speaker]').value=videoEditor.dataset.videoSpeakerValue||'left';
+   const videoKey='ripped-video:'+TOKEN+':'+card.dataset.asset+':'+card.dataset.mediaRevision;
+   try{const saved=JSON.parse(localStorage.getItem(videoKey)||'null');if(saved?.settings){const v=saved.settings;videoEditor.querySelector('[data-video-mode]').value=v.mode;videoEditor.querySelector('[data-video-speaker]').value=v.speaker;videoEditor.querySelector('[data-video-captions]').checked=v.captions;videoEditor.querySelector('[data-video-style]').value=v.style.color_preset;videoEditor.querySelector('[data-video-status]').textContent='Unsaved video settings restored. No processing was started.';}}catch(_){}
+   videoEditor.addEventListener('change',()=>{try{localStorage.setItem(videoKey,JSON.stringify({settings:{mode:videoEditor.querySelector('[data-video-mode]').value,speaker:videoEditor.querySelector('[data-video-speaker]').value,captions:videoEditor.querySelector('[data-video-captions]').checked,style:{...JSON.parse(videoEditor.dataset.videoStyleSettings||'{}'),color_preset:videoEditor.querySelector('[data-video-style]').value}}}));}catch(_){}});
+  }
+
   if('feedback' in draft){p.feedback.value=draft.feedback;p.reason.value=draft.reason;p.edit.value=draft.edit;p.playback.checked=draft.playback;if(p.framing)p.framing.checked=draft.framing;}
   p.card.clipAttempt=draft.attempt;p.card.clipSaveError=draft.error||'';
   if(draft.error){p.card.dataset.saveError='1';p.status.setAttribute('role','alert');p.status.textContent=draft.error+' Your inputs are retained; no review action will be resubmitted automatically.';}
@@ -323,11 +354,25 @@ def finished_cards(items, token, *, statuses=()):
         if decision.get('choice') and item.get('decision_verified') is False:
             saved_status='Pending owner review — historical decision is unverified'
         options = ''.join(f'<option value="{code}" {"selected" if decision.get("reason")==code else ""}>{label}</option>' for code,label in reasons)
+        framing_note=''
+        plan=item.get('framing') or {}
+        if item['format']=='9:16' and plan.get('engine'):
+            points=plan.get('points') or []
+            actual='Full frame preserved' if points and all(p.get('mode')=='fit' for p in points) else 'Selected whole camera' if any(p.get('mode')=='tile' for p in points) else 'Speaker tracking'
+            if plan.get('fallback'):actual+='; uncertain sections use the full frame'
+            framing_note='<p>'+html.escape(actual)+'. Review the framing of this exact preview.</p>'
+        video_controls=''
+        if item['format']=='9:16' and item['finished']:
+            cfg=item.get('vertical_settings') or {};edit=item.get('vertical_edit') or {};cfg=edit.get('settings') or cfg
+            option=lambda value,label: '<option value="'+value+'"'+(' selected' if cfg.get('mode','auto')==value else '')+'>'+label+'</option>'
+            modes=''.join(option(v,label) for v,label in [('auto','Automatic'),('single','Selected speaker'),('active','Active-speaker switching'),('blurred','Blurred full frame')])
+            colors=''.join('<option value="'+v+'"'+(' selected' if (cfg.get('style') or {}).get('color_preset','classic_white')==v else '')+'>'+label+'</option>' for v,label in [('classic_white','Classic white'),('cinema_yellow','Cinema yellow'),('high_contrast','High contrast'),('warm_gold','Warm gold')])
+            video_controls=f'<details data-video-editor data-video-speaker-value="{html.escape(str(cfg.get("speaker","left")),quote=True)}" data-video-style-settings="{html.escape(json.dumps(cfg.get("style") or {}),quote=True)}" data-edit-version="{edit.get("version",0)}"><summary>Video framing and captions</summary><label>Framing</label><select data-video-mode>{modes}</select><label>Selected speaker position</label><select data-video-speaker><option value="left">Left</option><option value="right"'+(' selected' if cfg.get('speaker')=='right' else '')+f'>Right</option><option value="top_left">Top left camera</option><option value="top_right">Top right camera</option><option value="bottom_left">Bottom left camera</option><option value="bottom_right">Bottom right camera</option></select><label><input type="checkbox" data-video-captions'+(' checked' if cfg.get('captions',True) else '')+f'> Burned-in captions</label><label>Caption style</label><select data-video-style>{colors}</select><button type="button" data-video-generate onclick="saveVideoSettings(this)"'+(' disabled' if item['frozen'] else '')+'>Generate revised preview</button><p data-video-status role="status">'+html.escape(str(edit.get('status') or 'Changes create a new preview requiring your review.'))+'</p></details>'
         cards.append(f'''<article class="clip-card" id="clip-{key}" data-asset="{html.escape(asset)}" data-version="{decision.get('version',0)}" data-media-revision="{item['media_revision']}" data-preview="{int(bool(item.get('preview')))}" data-frozen="{int(bool(item['frozen']))}" style="border:1px solid #315163;border-radius:16px;padding:14px;margin:16px 0">
 <span class="pill">{item['format']}</span><h2>{html.escape(str(item['title']))}</h2>
 <p>{duration_text} · Clip {item['number']}</p>
 <details><summary>Complete excerpt transcript{' — awaiting final render' if not item['finished'] else ''}</summary><p style="white-space:pre-wrap">{html.escape(item['transcript'])}</p></details>
-{video}{player_status}<p><strong>Why this clip?</strong> {html.escape(str(why))}</p>
+{video}{player_status}{framing_note}{video_controls}<p><strong>Why this clip?</strong> {html.escape(str(why))}</p>
 <label><input type="checkbox" id="clip-playback-{key}" style="width:auto"> I watched this finished clip and heard its audio</label>
 {framing}
 <label for="clip-reason-{key}">Reason if rejecting</label><select id="clip-reason-{key}"><option value="">Choose a reason</option>{options}</select>

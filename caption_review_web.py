@@ -212,6 +212,7 @@ def _payload_for_session(token: str) -> dict[str, Any]:
         drive_url = media.get(str(draft.get("asset_id") or ""), "")
         items.append(
             {
+                "cover_ready":bool((state.get('vertical_covers') or {}).get(str(draft.get('asset_id') or ''),{}).get('title_revision')==__import__('production_intelligence').identity(draft.get('video_title')) and (state.get('vertical_covers') or {}).get(str(draft.get('asset_id') or ''),{}).get('media_revision')==next((c['media_revision'] for c in verified_clips if c['asset_id']==draft.get('asset_id')),None)),
                 "index": index,
                 "asset_id": str(draft.get("asset_id") or ""),
                 "asset_type": str(draft.get("asset_type") or ""),
@@ -272,7 +273,7 @@ def _payload_for_session(token: str) -> dict[str, Any]:
             schedule_blockers.append('Confirm the batch collaborators.')
         for clip in approved:
             draft = next((d for d in drafts if d.get('asset_id') == clip['asset_id']), None)
-            if not draft or draft.get('copy_status') not in {'approved', 'edited'} or draft.get('editorial_hold') or not complete_post(draft).strip() or (clip['format']=='16:9' and not str(draft.get('video_title') or '').strip()):
+            if not draft or draft.get('copy_status') not in {'approved', 'edited'} or draft.get('editorial_hold') or not complete_post(draft).strip() or not str(draft.get('video_title') or '').strip():
                 from caption_checkpoints import missing_copy_fields
                 missing = missing_copy_fields(draft) if draft else ['copy draft']
                 requirement = ', '.join(missing) or ('remove the scheduling hold' if draft.get('editorial_hold') else 'save and approve the copy')
@@ -342,6 +343,9 @@ def _card_html(item: dict[str, Any], token: str) -> str:
 
     if kind == "9:16_SHORT":
         fields = f"""
+          <p><button type="button" onclick="requestCover(this,'{html.escape(item['asset_id'],quote=True)}')">Generate title cover</button> <a href="/api/ripped-shorts/review/{token}/clip/{quote(item['asset_id'],safe='')}/cover" target="_blank" rel="noopener">View current cover when ready</a></p>
+          <label>YouTube Shorts title</label>
+          <input id="title-{index}" maxlength="100" value="{html.escape(item["video_title"])}">
           <label>Complete caption, including hashtags</label>
           <textarea id="caption-{index}" rows="10">{html.escape(item["complete_post"])}</textarea>
         """
@@ -354,7 +358,7 @@ def _card_html(item: dict[str, Any], token: str) -> str:
         """
 
     missing_button = (f'<button class="secondary" onclick="regenAsset({index}, true)">Generate missing copy</button>'
-                      if not item['user_edited'] and not item['complete_post'].strip() else '')
+                      if (item['asset_type']=='9:16_SHORT' and not item['video_title'].strip()) or (not item['user_edited'] and not item['complete_post'].strip()) else '')
     return f"""
       <article class="asset" id="asset-{index}" data-index="{index}" data-asset="{html.escape(item['asset_id'],quote=True)}" data-type="{html.escape(kind)}" data-copy-revision="{item['copy_revision']}">
         <div class="asset-head">
@@ -515,7 +519,7 @@ function pageScheduleBlockers(data) {{
     const title=card?document.getElementById('title-'+index)?.value:item.video_title;
     const label=item.asset_type==='9:16_SHORT'?'Short '+item.candidate_number:'Highlight '+item.candidate_number;
     if(!text?.trim())blockers.push('Enter the '+(item.asset_type==='9:16_SHORT'?'caption':'description')+' for '+label+'.');
-    if(item.asset_type==='16:9_HIGHLIGHT'&&!title?.trim())blockers.push('Enter the video title for '+label+'.');
+    if(!title?.trim())blockers.push('Enter the video title for '+label+'.');
   }}
   if(held&&!eligible)blockers.push('All approved clips have a scheduling hold. Keep the holds or release one explicitly before scheduling.');
   return blockers;
@@ -556,6 +560,15 @@ function updateProgress(data=state) {{
 }}
 updateProgress();
 
+async function requestCover(button,asset) {{
+  button.disabled=true;
+  try {{
+    const response=await fetch(`/api/ripped-shorts/review/${{TOKEN}}/clip/${{encodeURIComponent(asset)}}/cover`,{{method:'POST'}});
+    const result=await response.json();if(!response.ok)throw new Error(result.detail||'HTTP '+response.status);
+    button.textContent='Cover requested — view after processing';
+  }}catch(error){{button.textContent='Cover not confirmed: '+error.message;}}
+  finally{{button.disabled=false;}}
+}}
 function bodyFor(index, action='save') {{
   const card = document.getElementById(`asset-${{index}}`);
   const type = card.dataset.type;
@@ -563,6 +576,7 @@ function bodyFor(index, action='save') {{
     editorial_hold:document.getElementById('hold-'+index)?.checked===true,
     selection_feedback:document.getElementById('feedback-'+index)?.value||''}};
   if (type === '9:16_SHORT') {{
+    body.video_title=document.getElementById(`title-${{index}}`).value;
     body.complete_post = document.getElementById(`caption-${{index}}`).value;
   }} else {{
     body.video_title = document.getElementById(`title-${{index}}`).value;
@@ -693,6 +707,7 @@ async function regenAsset(index, missingOnly=false) {{
       saved.textContent='Generated copy is saved, but your newer unsaved text is retained in this editor. Review before saving.';return;
     }}
     if (data.asset_type === '9:16_SHORT') {{
+      document.getElementById(`title-${{index}}`).value=data.video_title||'';
       document.getElementById(`caption-${{index}}`).value = data.complete_post || '';
     }} else {{
       document.getElementById(`title-${{index}}`).value = data.video_title || '';
@@ -915,6 +930,56 @@ def _preview_response(artifact):
     return FileResponse(path, media_type='video/mp4', headers={'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer'})
 
 
+@router.post('/api/ripped-shorts/review/{token}/clip/{asset_id}/cover')
+def request_title_cover(token: str,asset_id: str):
+    session=_session(token)
+    try:result=__import__('vertical_covers').queue(str(session['request_id']),asset_id)
+    except ValueError as exc:raise HTTPException(status_code=409,detail=str(exc))
+    return dict(status=result,scheduling_started=False)
+
+
+@router.get('/api/ripped-shorts/review/{token}/clip/{asset_id}/cover')
+def retained_title_cover(token: str,asset_id: str):
+    session=_session(token);rid=str(session['request_id']);state=json.loads(_request_row(rid)['state_json'])
+    cover=(state.get('vertical_covers') or {}).get(asset_id)
+    from finished_clip_review import clips
+    from production_intelligence import identity
+    clip=next((c for c in clips(rid,state) if c['asset_id']==asset_id and c['finished']),None)
+    draft=next((d for d in state.get('copy_drafts') or [] if d.get('asset_id')==asset_id),None)
+    if not cover or not clip or not draft or cover.get('media_revision')!=clip['media_revision'] or cover.get('title_revision')!=identity(draft.get('video_title')):
+        raise HTTPException(status_code=404,detail='Current title cover is not ready; saved video is unchanged')
+    from pathlib import Path
+    from audio_master_handoff import DATA_DIR,drive_metadata,download_drive
+    from fastapi.responses import FileResponse
+    import hashlib
+    path=Path(DATA_DIR)/'review-covers'/(cover['sha256']+'.jpg')
+    with _PREVIEW_LOCK:
+        if not path.is_file():
+            metadata=drive_metadata(cover['file_id'])
+            if metadata.get('mimeType')!='image/jpeg' or metadata.get('trashed') or str(metadata.get('size'))!=str(cover['size']) or metadata.get('md5Checksum')!=cover['md5']:raise HTTPException(status_code=409,detail='Cover retention identity changed')
+            path.parent.mkdir(parents=True,exist_ok=True);partial=path.with_suffix('.partial')
+            try:
+                download_drive(cover['file_id'],partial,metadata)
+                if hashlib.file_digest(partial.open('rb'),'sha256').hexdigest()!=cover['sha256']:raise ValueError('Cover checksum mismatch')
+                partial.replace(path)
+            finally:partial.unlink(missing_ok=True)
+        if hashlib.file_digest(path.open('rb'),'sha256').hexdigest()!=cover['sha256']:raise HTTPException(status_code=409,detail='Cover checksum mismatch')
+    return FileResponse(path,media_type='image/jpeg',headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
+
+
+@router.post('/api/ripped-shorts/review/{token}/clip/{asset_id}/video-settings')
+async def save_video_settings(token: str,asset_id: str,request: Request,background_tasks: BackgroundTasks):
+    session=_session(token)
+    try:
+        result=__import__('vertical_edits').request(str(session['request_id']),asset_id,await request.json())
+    except (ValueError,TypeError) as exc:
+        raise HTTPException(status_code=409,detail=str(exc))
+    if result['status']=='pending':
+        import telegram_intake as tg
+        background_tasks.add_task(tg.RENDER_EXECUTOR.submit,__import__('vertical_edits').run,str(session['request_id']),asset_id,result['id'])
+    return dict(status='saved',video_edit=result,scheduling_started=False)
+
+
 @router.post('/api/ripped-shorts/review/{token}/clip/{asset_id}')
 async def save_clip_decision(token: str, asset_id: str, request: Request):
     session = _session(token)
@@ -929,7 +994,7 @@ async def save_clip_decision(token: str, asset_id: str, request: Request):
     if result.get('copy_review_ready') and result['decision']['choice']=='approve':
         state=json.loads(_request_row(str(session['request_id']))['state_json'])
         for index,draft in enumerate(state.get('copy_drafts') or []):
-            if draft.get('asset_id')==asset_id and draft.get('asset_type')=='16:9_HIGHLIGHT':
+            if draft.get('asset_id')==asset_id and draft.get('asset_type') in {'16:9_HIGHLIGHT','9:16_SHORT'}:
                 try:
                     regenerate_review_asset(token,index,missing_only=True)
                 except Exception:
@@ -1003,6 +1068,7 @@ async def save_review_asset(token: str, index: int, request: Request):
                 'regenerated':sum(int(d.get('regeneration_count') or 0)>0 for d in drafts)}
         raise HTTPException(status_code=409,detail='Submitted copy is frozen')
     asset_type = str(draft.get("asset_type") or "")
+    previous_title=str(draft.get('video_title') or '')
     changed = False
 
     if 'complete_post' in body:
@@ -1013,7 +1079,8 @@ async def save_review_asset(token: str, index: int, request: Request):
         draft.update(post_editor_version=1,post_text=body['complete_post'])
 
     if asset_type == "9:16_SHORT":
-        for key in ("social_caption", "hashtags"):
+        for key in ("social_caption", "video_title", "hashtags"):
+            if key=="video_title" and key in body and len(str(body[key]))>100:raise HTTPException(status_code=409,detail="YouTube Shorts title must contain at most 100 characters. Your entered text is preserved.")
             if key in body:
                 value = str(body.get(key) or "")
                 if value != str(draft.get(key) or ""):
@@ -1099,6 +1166,9 @@ async def save_review_asset(token: str, index: int, request: Request):
     # No legacy Telegram callback menu after a website save: long request IDs
     # exceed Telegram's 64-byte limit AFTER the successful database commit.
 
+    if asset_type=='9:16_SHORT' and str(draft.get('video_title') or '')!=previous_title:
+        try:__import__('vertical_covers').queue(request_id,str(draft['asset_id']))
+        except Exception:__import__('logging').getLogger(__name__).exception('Saved title preserved; cover request pending request=%s',request_id)
     payload = _payload_for_session(token)
     return {
         "status": "saved",
@@ -1127,10 +1197,11 @@ def regenerate_review_asset(token: str, index: int, missing_only: bool = False):
 
     old = drafts[index]
     from caption_checkpoints import editor_revision, missing_copy_fields
-    if missing_only and (old.get('user_edited') or not missing_copy_fields(old)):
+    short_title_only=bool(missing_only and old.get('asset_type')=='9:16_SHORT' and old.get('user_edited') and not str(old.get('video_title') or '').strip())
+    if missing_only and ((old.get('user_edited') and not short_title_only) or not missing_copy_fields(old)):
         payload=_payload_for_session(token)
         return {**next(item for item in payload['items'] if item['index']==index), 'status':'preserved','review':payload}
-    if old.get('user_edited'):
+    if old.get('user_edited') and not short_title_only:
         raise HTTPException(status_code=409,detail='Owner-edited copy is preserved. Edit it directly; automatic regeneration cannot replace it.')
     if not str(old.get('transcript') or '').strip():
         raise HTTPException(status_code=409,detail='Clip transcript is missing; copy generation is held. Your saved text is preserved.')
@@ -1142,18 +1213,21 @@ def regenerate_review_asset(token: str, index: int, missing_only: bool = False):
         # Existing immutable cache/lease, bound to this clip, transcript, brand,
         # media and prompt version. No full-episode analysis or new cache system.
         clip=next(c for c in __import__('finished_clip_review').clips(request_id,state) if c['asset_id']==old['asset_id'])
-        key='review-copy:v1:'+evidence.identity(request_id,old['asset_id'],clip['media_revision'],
+        version='review-copy:short-title-v2:' if old.get('asset_type')=='9:16_SHORT' else 'review-copy:v1:'
+        key=version+evidence.identity(request_id,old['asset_id'],clip['media_revision'],
             old['transcript'],state.get('show_id'),__import__('os').getenv('OPENAI_METADATA_MODEL','gpt-5-mini'))
         fresh=evidence.cached_analysis(key,generate)
     else:
         fresh=generate()
+    if short_title_only:fresh={**old,'video_title':fresh.get('video_title','')}
     fresh["ai_social_caption"] = fresh.get("social_caption", "")
-    fresh.pop('post_editor_version',None)
-    fresh.pop('post_text',None)
+    if not short_title_only:
+        fresh.pop('post_editor_version',None)
+        fresh.pop('post_text',None)
     fresh["ai_video_title"] = fresh.get("video_title", "")
     fresh["ai_video_description"] = fresh.get("video_description", "")
     fresh["copy_status"] = "pending"
-    fresh["user_edited"] = False
+    fresh["user_edited"] = bool(old.get("user_edited")) if short_title_only else False
     fresh["regenerated_at"] = _iso(_now())
     fresh["regeneration_count"] = int(old.get("regeneration_count") or 0) + 1
     drafts[index] = fresh
@@ -1174,6 +1248,9 @@ def regenerate_review_asset(token: str, index: int, missing_only: bool = False):
             (json.dumps(state), _iso(_now()), request_id),
         )
 
+    if fresh.get('asset_type')=='9:16_SHORT' and fresh.get('video_title'):
+        try:__import__('vertical_covers').queue(request_id,str(fresh['asset_id']))
+        except Exception:__import__('logging').getLogger(__name__).exception('Generated title preserved; cover request pending request=%s',request_id)
     payload = _payload_for_session(token)
     current = next(item for item in payload['items'] if item['index']==index)
     return {**current, "status": "regenerated", "regenerated": payload["regenerated"], "review":payload}

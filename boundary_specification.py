@@ -240,6 +240,7 @@ def construct_preview_candidate(request_id,lane,index,source):
 def configuration(candidate, aspect):
     prefixes = ("SPEAKER_", "VERTICAL_", "FFMPEG_", "VIDEO_")
     return dict(aspect=aspect, framing_mode=candidate.get("framing_mode"),
+                **({"vertical_settings":candidate["vertical_settings"]} if aspect=="9:16" and candidate.get("vertical_settings") is not None else {}),
                 settings={k:v for k,v in os.environ.items() if k.startswith(prefixes)})
 
 
@@ -378,6 +379,7 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
     inputs = {k:candidate.get(k) for k in ("start","end","duration","framing_mode","transcript")}
     if purpose == 'preview':
         inputs['duration'] = float(candidate['end'])-float(candidate['start'])
+    if aspect=="9:16" and candidate.get("vertical_settings") is not None:inputs["vertical_settings"]=candidate["vertical_settings"]
     inputs.update(candidate_id=candidate.get("candidate_id") or identity, review_revisions=approved_revisions, source_sha256=source_sha)
     if digest(inputs) != selected["revision"] or selected["approval_revisions"] != approved_revisions:
         raise BoundaryReviewRequired("APPROVED_INPUT_DIFFERS")
@@ -690,3 +692,21 @@ def verify_export(source, output, start, end):
     if not volume or float(volume.group(1)) <= -60:
         raise BoundaryReviewRequired("EXPORTED_AUDIO_INAUDIBLE")
     return dict(source_audio_edges=measurements, full_decode=True, max_volume_db=float(volume.group(1)))
+
+
+def rebind_vertical_settings(source,original,candidate,state):
+    """Reuse validated speech only for an exact visual-settings-only revision."""
+    if {k:v for k,v in original.items() if k!='vertical_settings'}!={k:v for k,v in candidate.items() if k!='vertical_settings'}:
+        raise BoundaryReviewRequired('VISUAL_REVISION_CHANGED_SPEECH')
+    spec=consume(source,original,'9:16')
+    binding=deepcopy(spec['binding']);rid=binding['request_id'];asset=binding['asset_id']
+    from render_recovery import preview_ticket
+    current=(preview_ticket(rid,state,asset) if binding.get('purpose')=='preview' else _selected_ticket(rid,state,asset))
+    binding.update(approved_input_revision=current['revision'],approved_revisions=current['approval_revisions'],configuration=configuration(candidate,'9:16'))
+    revised={**deepcopy(spec),'binding':binding,'visual_rebind_from':original['boundary_specification_id']}
+    key='boundary-specification:'+digest(revised)
+    with evidence.database() as db:
+        from render_recovery import preview_authority
+        preview_authority(db,rid)
+        _put(db,'boundary_specification',key,revised)
+    return {**candidate,'boundary_specification_id':key,'boundary_specification_fingerprint':digest(revised)}

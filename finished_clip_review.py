@@ -95,7 +95,7 @@ def clips(request_id, state, comparisons=()):
                     reason = 'This excerpt changed after discovery. The original recommendation and score are not verified for this passage.'
             except (ValueError, TypeError, KeyError, RuntimeError):
                 reason = 'Editorial evidence for the changed excerpt needs review; the retained video is unchanged.'
-        result.append(dict(asset_id=asset, format='9:16' if lane == 'short' else '16:9',
+        result.append(dict(vertical_settings=candidate.get('vertical_settings') or {},vertical_edit=(state.get('vertical_edits') or {}).get(asset) or {},asset_id=asset, format='9:16' if lane == 'short' else '16:9',
             number=asset.rsplit(':', 1)[-1], title=candidate.get('title') or candidate.get('topic') or next(iter(candidate.get('topic_titles') or []),None) or candidate.get('main_theme') or ((state.get('result') or {}).get('analysis') or {}).get('main_theme') or 'Clip '+asset.rsplit(':',1)[-1],
             transcript=transcript, reason=reason,
             category=candidate.get('category') or candidate.get('highlight_type') or 'Not recorded',
@@ -107,7 +107,8 @@ def clips(request_id, state, comparisons=()):
             media_receipt_id=candidate.get('media_receipt_id'),
             decision=decision, decision_verified=owner_decision_verified(decision),
             approval_current=bool(decision.get('choice') == 'approve' and finished and decision.get('media_revision') == fingerprint
-                                  and (owner_decision_verified(decision) or copy_frozen(state,asset))),
+                                  and (owner_decision_verified(decision) or copy_frozen(state,asset))
+                                  and (state.get('vertical_edits') or {}).get(asset,{}).get('status') not in {'pending','running'}),
             frozen=copy_frozen(state, asset), preview=state.get('preview_first_version')==1))
     return result
 
@@ -137,6 +138,8 @@ def save(request_id, asset_id, body, *, authorization=None):
         item = next((c for c in clips(request_id, state) if c['asset_id'] == asset_id), None)
         if not item or item['frozen']:
             raise ValueError('Asset is missing or already submitted; existing approvals are frozen')
+        if (state.get('vertical_edits') or {}).get(asset_id,{}).get('status') in {'pending','running'}:
+            raise ValueError('A revised preview is processing. Your previous review is preserved; review the new media when ready')
         if body.get('media_revision') is not None and body['media_revision'] != item['media_revision']:
             raise ValueError('This preview changed. Refresh and review its current media before saving')
         current = (state.get('website_clip_reviews') or {}).get(asset_id) or {}

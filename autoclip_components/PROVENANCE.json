@@ -1,0 +1,47 @@
+{
+  "repository": "zhouxiaoka/autoclip",
+  "commit": "45eea05a804e602d0da72098438de5039577762a",
+  "files": {
+    "geometry": {
+      "path": "backend\\services\\studio\\framing_parts\\geometry.py",
+      "upstream_sha256": "90aa48b423852ba66355a3cffe21fb622466176b191933a7765f836b75aeee7c",
+      "adaptations": "existing host package/type imports; only used geometry functions retained"
+    },
+    "detection": {
+      "path": "backend\\services\\studio\\framing_parts\\detection.py",
+      "upstream_sha256": "3d1cab3a7bd7fb43eae1d17901a7c91683d39249dfba0ddf3f997a37095b76cc",
+      "adaptations": "package imports, existing runtime adapter; canonical seconds only"
+    },
+    "speaker_tracking": {
+      "path": "backend\\services\\studio\\framing_parts\\speaker_tracking.py",
+      "upstream_sha256": "955b8f4ce0411c191315c3b799452e253f4a066b30e23665d56496557b3fb0ae",
+      "adaptations": "package imports, existing runtime adapter; canonical seconds only"
+    },
+    "caption_appearance": {
+      "path": "backend\\services\\studio\\caption_appearance.py",
+      "upstream_sha256": "cefeff644d6e5dcd6a20238065b85353c3a975deabe595822e4182ccef288948",
+      "adaptations": "none"
+    },
+    "caption_chunks": {
+      "path": "backend/services/studio/packaging_render.py::_chunks",
+      "upstream_sha256": "037538b0a9abc6a601c6a8845e11e99e3b1e8d257e67e686d757d56b235ace4c",
+      "adaptations": "none; unused estimated-word timing fallback excluded"
+    },
+    "cover_frame": {
+      "path": "backend/services/cover.py::extract_frame_jpeg",
+      "adaptations": "host FFmpeg import only",
+      "upstream_sha256": "8389cd9ea9ceb64f55f376b00037f9bfde2ce077a49b01d05d88c4836ef0d0cf"
+    },
+    "caption_layout": {
+      "path": "backend\\services\\studio\\caption_layout.py",
+      "upstream_sha256": "e64b5420956f66233c934141fb2d3395c69eb0f173ca81c33b7c27be466a0edb",
+      "adaptations": "spatial lines_for dependency closure only; estimated timing paths excluded"
+    },
+    "yunet": {
+      "path": "backend/assets/models/face_detection_yunet_2023mar.onnx",
+      "upstream_sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+      "license": "YUNET_LICENSE",
+      "adaptations": "none"
+    }
+  }
+}

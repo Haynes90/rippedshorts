@@ -157,7 +157,7 @@ def test_actual_handoff_preserves_approved_creator_snapshot_and_copy(directory,m
     state=dict(show_id='TCB',youtube_channel_id='fixture-channel',parsed=dict(video_id='fixture-video',source_value='https://example.test/source'),
         result=dict(segments=[dict(candidate_number=1,transcript='Complete thought.',duration=30)]),
         candidate_reviews={'0':dict(status='rendered',clip_url='https://example.test/short.mp4')},
-        copy_drafts=[dict(asset_id='fixture-request:short:1',social_caption='Stale AI',copy_status='edited')])
+        copy_drafts=[dict(asset_id='fixture-request:short:1',social_caption='Stale AI',video_title='Stale AI title',copy_status='edited')])
     class DB:
         def __enter__(self):return self
         def __exit__(self,*args):pass
@@ -170,7 +170,7 @@ def test_actual_handoff_preserves_approved_creator_snapshot_and_copy(directory,m
     env=dict(os=os,json=json,logger=logging.getLogger('fixture'),_LOCK=threading.RLock(),_telegram_db=DB,
         requests=SimpleNamespace(post=post),send=Mock(),now=lambda:'2026-10-29T12:00:00Z',
         _state_vid_title=lambda s:'Fixture source',_persist_schedule_outbox=persist,
-        _caption_learning_checkpoint_map=lambda _: {'fixture-request:short:1':{'social_caption':'My approved exact wording','copy_status':'edited'}})
+        _caption_learning_checkpoint_map=lambda _: {'fixture-request:short:1':{'social_caption':'My approved exact wording','video_title':'My approved exact Short title','copy_status':'edited'}})
     monkeypatch.setenv('SCHEDULE_MASTER_URL','https://isolated.test')
     tree=ast.parse((Path(__file__).resolve().parents[1]/'telegram_intake.py').read_text(encoding='utf-8'))
     fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_handoff_shorts_to_schedule_master')
@@ -179,6 +179,7 @@ def test_actual_handoff_preserves_approved_creator_snapshot_and_copy(directory,m
     payload=post.call_args.kwargs['json']
     assert payload['creator_approval']==approved
     assert payload['assets'][0]['social_caption']=='My approved exact wording'
+    assert payload['assets'][0]['video_title']=='My approved exact Short title'
     assert persist.call_args_list[0].args[0]['creator_approval']==approved
     assert env[fn.name]('fixture-request','chat') is False
     # Export a synthetic producer fixture for the separate downstream contract test.

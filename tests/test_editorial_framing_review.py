@@ -14,6 +14,7 @@ def review(tmp_path, monkeypatch):
     import clip_review_state as reviews
     import telegram_intake as tg
     import review_navigation as navigation
+    monkeypatch.setattr(__import__('vertical_covers'),'queue',Mock())
     monkeypatch.setattr(storage, 'DB_PATH', tmp_path/'isolated.db')
     monkeypatch.setattr(storage, 'DATA_DIR', tmp_path)
     monkeypatch.setenv('RIPPED_SHORTS_PUBLIC_URL', 'https://review.example.test')

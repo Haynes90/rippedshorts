@@ -12,10 +12,13 @@ def test_clip_output_names_use_youtube_id_and_candidate_number():
     assert 'payload_candidate["candidate_number"] = int(' in telegram_source
 
 
-def test_render_failure_includes_ffmpeg_diagnostics():
-    source = (ROOT / "main.py").read_text()
-    assert "FFmpeg render failed with code" in source
-    assert "(completed.stderr or completed.stdout)[-3000:]" in source
+def test_render_failure_includes_ffmpeg_diagnostics(tmp_path,monkeypatch):
+    import pytest
+    from types import SimpleNamespace
+    import vertical_engine as engine
+    monkeypatch.setattr(engine.subprocess,'run',lambda *a,**k:SimpleNamespace(returncode=7,stderr=b'isolated codec failure'))
+    with pytest.raises(RuntimeError,match='FFmpeg render failed with code 7: isolated codec failure'):
+        engine.render(tmp_path/'source.mp4',0.,2.,tmp_path/'output.mp4',options={'mode':'blurred','captions':False},framing_plan={'engine':engine.VERSION,'points':[dict(start=0.,crop_x=.5,mode='fit')]})
 
 
 def test_selector_uses_quality_without_quota_and_collects_learning_metadata():
