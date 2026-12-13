@@ -11,6 +11,9 @@ from caption_checkpoints import complete_post,transport_copy,editor_revision
 def editor(review,monkeypatch):
     r=review;render_fixture(r)
     assert post(r,choice='approve',version=0,playback_verified=True).status_code==200
+    state=read_state(r)
+    state['copy_drafts'][0]['video_title']='Transcript-derived test title'
+    save_state(r,state)
     monkeypatch.setattr(r['tg'],'_checkpoint_copy_edit',Mock())
     monkeypatch.setattr(r['tg'],'_refresh_copy_review',Mock(side_effect=RuntimeError('Telegram sendMessage failed (400): Bad Request: BUTTON_DATA_INVALID')))
     monkeypatch.setattr(__import__('intelligence_workflow'),'observe',Mock())
@@ -95,7 +98,7 @@ def test_frontend_uncertain_response_reads_back_without_duplicate_post(editor,tm
     harness=r'''
 const assert=require('node:assert/strict');
 const TOKEN='isolated',INITIAL={request_id:'isolated-request'};let state={};function updateProgress(){}
-const entries=new Map();for(const id of ['caption-0','favorite-0','hold-0','feedback-0','saved-0','status-0','playback-0'])entries.set(id,{value:'',checked:false,textContent:''});
+const entries=new Map();for(const id of ['title-0','caption-0','favorite-0','hold-0','feedback-0','saved-0','status-0','playback-0'])entries.set(id,{value:'',checked:false,textContent:''});
 entries.set('asset-0',{dataset:{index:'0',asset:'stable-asset',type:'9:16_SHORT',copyRevision:'r0'}});
 const document={getElementById:id=>entries.get(id),querySelectorAll:()=>[]};
 const local=new Map();const localStorage={setItem:(k,v)=>local.set(k,v),getItem:k=>local.get(k)||null,removeItem:k=>local.delete(k)};

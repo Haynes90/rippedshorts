@@ -183,3 +183,16 @@ def test_partial_transcript_cache_reaches_existing_upstream_before_direct_backup
     env['download_youtube_resilient'].assert_not_called();transcriber.assert_not_called()
     assert topics.call_args.args[5]==transcript
     assert any(s.get('audio_master_ingest',{}).get('job_id')=='existing-upstream' for _,s in states)
+
+
+def test_upstream_source_deferral_is_not_treated_as_downloader_failure(monkeypatch):
+    import source_ingestion as source
+    monkeypatch.setenv('AUDIO_MASTER_INTERNAL_URL','https://audio.example.test')
+    monkeypatch.setenv('AUDIO_MASTER_INGEST_SECRET','isolated')
+    post=Mock(return_value=SimpleNamespace(status_code=202,json=lambda:{'job_id':'same-job'}))
+    get=Mock(return_value=SimpleNamespace(status_code=200,json=lambda:{'job_id':'same-job','error_class':'SOURCE_NOT_READY','source_video':{'status':'deferred'}}))
+    monkeypatch.setattr(source.requests,'post',post);monkeypatch.setattr(source.requests,'get',get)
+    with pytest.raises(source.AudioMasterIngestError,match='SOURCE_NOT_READY') as error:
+        source.ingest_with_audio_master('source','https://youtube.test/source')
+    assert error.value.result['job_id']=='same-job'
+    post.assert_called_once();get.assert_called_once()
