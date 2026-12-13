@@ -257,12 +257,13 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "One exact editable post; correct highlight title, clip-specific copy, no overwritten human wording.",
+      "acceptance_criteria": "One exact editable post; correct highlight title, clip-specific copy, no overwritten human wording. Shorts and highlights retain editable, durably saved video titles; finalization requires them and transport preserves exact owner edits.",
       "tests": [
-        "tests/test_review_copy_save.py"
+        "tests/test_review_copy_save.py",
+        "tests/test_independent_short_titles.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Local title/save/finalization regression passed; production verification pending release",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -283,12 +284,13 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "No generation over owner edits; compare revisions; update clean editors and preserve dirty text.",
+      "acceptance_criteria": "No generation over owner edits; compare revisions; update clean editors and preserve dirty text. Shorts and highlights retain editable, durably saved video titles; finalization requires them and transport preserves exact owner edits.",
       "tests": [
-        "tests/test_review_finalization.py"
+        "tests/test_review_finalization.py",
+        "tests/test_independent_short_titles.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Local title/save/finalization regression passed; production verification pending release",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -389,12 +391,13 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Only approved verified unheld assets with complete approved copy and creators can finish.",
+      "acceptance_criteria": "Only approved verified unheld assets with complete approved copy and creators can finish. Shorts and highlights retain editable, durably saved video titles; finalization requires them and transport preserves exact owner edits.",
       "tests": [
-        "tests/test_review_finalization.py"
+        "tests/test_review_finalization.py",
+        "tests/test_independent_short_titles.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Local title/save/finalization regression passed; production verification pending release",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -441,12 +444,13 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Existing outbox and ScheduleMaster identities; accepted receipt survives notification failure and restart.",
+      "acceptance_criteria": "Existing outbox and ScheduleMaster identities; accepted receipt survives notification failure and restart. Shorts and highlights retain editable, durably saved video titles; finalization requires them and transport preserves exact owner edits.",
       "tests": [
-        "tests/test_handoff_failure_paths.py"
+        "tests/test_handoff_failure_paths.py",
+        "tests/test_independent_short_titles.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Local title/save/finalization regression passed; production verification pending release",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"

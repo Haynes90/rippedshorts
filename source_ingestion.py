@@ -546,6 +546,8 @@ def ingest_with_audio_master(video_id: str, youtube_url: str, progress=None, wor
                 f"Audio Master status failed ({status_response.status_code}): {status_response.text[:1000]}"
             )
         last = status_response.json()
+        if last.get('error_class') == 'SOURCE_NOT_READY' or (last.get('source_video') or {}).get('status') == 'deferred':
+            raise AudioMasterIngestError('SOURCE_NOT_READY: wait for the complete replay; retained checkpoints are preserved', last)
         status = str(last.get("status") or "").lower()
         retained = last.get("source_video") or {}
         source_pending = not retained.get("drive_file_id") and str(retained.get("status") or "").lower() in {
