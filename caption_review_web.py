@@ -210,9 +210,16 @@ def _payload_for_session(token: str) -> dict[str, Any]:
         if (website or state.get('preview_first_version') == 1) and str(draft.get('asset_id') or '') not in playable_assets:
             continue  # Keep original draft indexes and records; omit unavailable media from normal review.
         drive_url = media.get(str(draft.get("asset_id") or ""), "")
+        cover=(state.get('vertical_covers') or {}).get(draft.get('asset_id')) or {}
+        actual=next((c for c in verified_clips if c['asset_id']==draft.get('asset_id')),None)
+        cover_current=bool(actual and cover.get('title_revision')==__import__('production_intelligence').identity(draft.get('video_title')) and cover.get('media_revision')==actual['media_revision'])
+        thumbnail_selected=bool(draft.get('thumbnail_enabled') and cover_current and (draft.get('thumbnail') or {}).get('receipt_id')==cover.get('receipt_id'))
         items.append(
             {
                 "cover_ready":bool((state.get('vertical_covers') or {}).get(str(draft.get('asset_id') or ''),{}).get('title_revision')==__import__('production_intelligence').identity(draft.get('video_title')) and (state.get('vertical_covers') or {}).get(str(draft.get('asset_id') or ''),{}).get('media_revision')==next((c['media_revision'] for c in verified_clips if c['asset_id']==draft.get('asset_id')),None)),
+                "cover_receipt_id":cover.get('receipt_id','') if cover_current else '',
+                "thumbnail_conflict":bool(draft.get("thumbnail_enabled") and not thumbnail_selected),
+                "thumbnail_receipt_id":cover.get('receipt_id','') if thumbnail_selected else '',
                 "index": index,
                 "asset_id": str(draft.get("asset_id") or ""),
                 "asset_type": str(draft.get("asset_type") or ""),
@@ -344,6 +351,8 @@ def _card_html(item: dict[str, Any], token: str) -> str:
     if kind == "9:16_SHORT":
         fields = f"""
           <p><button type="button" onclick="requestCover(this,'{html.escape(item['asset_id'],quote=True)}')">Generate title cover</button> <a href="/api/ripped-shorts/review/{token}/clip/{quote(item['asset_id'],safe='')}/cover" target="_blank" rel="noopener">View current cover when ready</a></p>
+          <label><input type="checkbox" id="thumbnail-{index}" value="{html.escape(item['cover_receipt_id'],quote=True)}" data-title="{html.escape(item['video_title'],quote=True)}" {'checked' if item['thumbnail_receipt_id'] else ''} {'disabled' if not item['cover_ready'] else ''}> I reviewed this title cover; use it on supported destinations.</label>
+          <p>Optional. Cover selection clears when its title or video changes. Save after selecting.</p>
           <label>YouTube Shorts title</label>
           <input id="title-{index}" maxlength="100" value="{html.escape(item["video_title"])}">
           <label>Complete caption, including hashtags</label>
@@ -520,6 +529,7 @@ function pageScheduleBlockers(data) {{
     const label=item.asset_type==='9:16_SHORT'?'Short '+item.candidate_number:'Highlight '+item.candidate_number;
     if(!text?.trim())blockers.push('Enter the '+(item.asset_type==='9:16_SHORT'?'caption':'description')+' for '+label+'.');
     if(!title?.trim())blockers.push('Enter the video title for '+label+'.');
+    if(item.thumbnail_conflict)blockers.push('The selected cover no longer matches '+label+'. Save without it or select the current cover.');
   }}
   if(held&&!eligible)blockers.push('All approved clips have a scheduling hold. Keep the holds or release one explicitly before scheduling.');
   return blockers;
@@ -577,6 +587,8 @@ function bodyFor(index, action='save') {{
     selection_feedback:document.getElementById('feedback-'+index)?.value||''}};
   if (type === '9:16_SHORT') {{
     body.video_title=document.getElementById(`title-${{index}}`).value;
+    const cover=document.getElementById('thumbnail-'+index);
+    if(cover)body.thumbnail_receipt_id=cover.checked&&cover.dataset.title===body.video_title?cover.value:'';
     body.complete_post = document.getElementById(`caption-${{index}}`).value;
   }} else {{
     body.video_title = document.getElementById(`title-${{index}}`).value;
@@ -589,7 +601,7 @@ const copySaves=new Map();
 function draftKey(index) {{return 'ripped-copy:'+TOKEN+':'+document.getElementById('asset-'+index).dataset.asset;}}
 function rememberDraft(index) {{try{{localStorage.setItem(draftKey(index),JSON.stringify(bodyFor(index)));}}catch(_){{}}}}
 function clearDraft(index) {{try{{localStorage.removeItem(draftKey(index));}}catch(_){{}}}}
-function sameCopy(a,b) {{return ['complete_post','video_title','favorite','editorial_hold','selection_feedback'].every(k=>!(k in b)||a[k]===b[k]);}}
+function sameCopy(a,b) {{return ['complete_post','video_title','favorite','editorial_hold','selection_feedback','thumbnail_receipt_id'].every(k=>!(k in b)||a[k]===b[k]);}}
 async function reviewJson(response) {{
   const text=await response.text();let data;
   try{{data=JSON.parse(text);}}catch(_){{throw new Error('HTTP '+response.status+': save response was not JSON; checking the saved copy.');}}
@@ -607,6 +619,7 @@ function applyReviewState(data) {{
       const text=document.getElementById((item.asset_type==='9:16_SHORT'?'caption-':'description-')+item.index);
       if(text)text.value=item.complete_post||'';
       const title=document.getElementById('title-'+item.index);if(title)title.value=item.video_title||'';
+      const cover=document.getElementById('thumbnail-'+item.index);if(cover){{cover.value=item.cover_receipt_id||'';cover.dataset.title=item.video_title||'';cover.checked=!!item.thumbnail_receipt_id;cover.disabled=!item.cover_ready;}}
       const favorite=document.getElementById('favorite-'+item.index);if(favorite)favorite.checked=item.favorite===true;
       const hold=document.getElementById('hold-'+item.index);if(hold)hold.checked=item.editorial_hold===true;
       const feedback=document.getElementById('feedback-'+item.index);if(feedback)feedback.value=item.selection_feedback||'';
@@ -675,6 +688,7 @@ function initializeCopyCards() {{document.querySelectorAll('.asset[data-index]')
   const restore=()=>{{
     document.getElementById((card.dataset.type==='9:16_SHORT'?'caption-':'description-')+index).value=cached.complete_post;
     if('video_title' in cached)document.getElementById('title-'+index).value=cached.video_title;
+    const cover=document.getElementById('thumbnail-'+index);if(cover&&'thumbnail_receipt_id' in cached)cover.checked=!!cached.thumbnail_receipt_id&&cover.value===cached.thumbnail_receipt_id;
     document.getElementById('favorite-'+index).checked=cached.favorite===true;
     document.getElementById('hold-'+index).checked=cached.editorial_hold===true;
     document.getElementById('feedback-'+index).value=cached.selection_feedback||'';
@@ -1040,6 +1054,8 @@ async def save_review_asset(token: str, index: int, request: Request):
     body = await request.json()
     action = str(body.get("action") or "save").lower()
     draft = dict(drafts[index])
+    if 'thumbnail_receipt_id' in body and (not isinstance(body['thumbnail_receipt_id'],str) or body.get('copy_revision')!=editor_revision(draft)):
+        raise HTTPException(status_code=409,detail='Cover selection changed; reload and reconcile your saved copy before saving.')
     if 'complete_post' in body:
         if not isinstance(body['complete_post'],str):
             raise HTTPException(status_code=400,detail='Complete post must be text')
@@ -1047,6 +1063,8 @@ async def save_review_asset(token: str, index: int, request: Request):
             raise HTTPException(status_code=409,detail='Saved copy changed; your unsaved text is retained. Refresh and reconcile before saving.')
     from batch_progress import copy_frozen
     if copy_frozen(state,str(draft.get('asset_id') or '')):
+        if 'thumbnail_receipt_id' in body and body['thumbnail_receipt_id']!=((draft.get('thumbnail') or {}).get('receipt_id','') if draft.get('thumbnail_enabled') else ''):
+            raise HTTPException(status_code=409,detail='Submitted thumbnail approval is frozen')
         from caption_checkpoints import complete_post
         if 'complete_post' in body and body['complete_post'] != complete_post(draft):
             raise HTTPException(status_code=409,detail='Submitted copy is frozen')
@@ -1094,6 +1112,11 @@ async def save_review_asset(token: str, index: int, request: Request):
                     changed = True
                 draft[key] = value
 
+    if 'thumbnail_receipt_id' in body:
+        try:thumbnail=__import__('vertical_covers').selected_cover(request_id,state,draft,body['thumbnail_receipt_id'])
+        except ValueError as exc:raise HTTPException(status_code=409,detail=str(exc))
+        draft['thumbnail_enabled']=bool(thumbnail)
+        if thumbnail:draft['thumbnail']=thumbnail
     from caption_checkpoints import missing_copy_fields
     if missing_copy_fields(draft):
         draft['copy_status']='pending'  # Save incomplete text, never approve it.
@@ -1138,8 +1161,16 @@ async def save_review_asset(token: str, index: int, request: Request):
         matching=next((i for i,d in enumerate(latest_drafts) if d.get('asset_id')==draft.get('asset_id')),None)
         if matching is None or copy_frozen(current,str(draft.get('asset_id') or '')):
             raise HTTPException(status_code=409,detail='Clip changed or was submitted while editing; refresh review')
-        if 'complete_post' in body and body['copy_revision'] != editor_revision(latest_drafts[matching]):
+        if ('complete_post' in body or 'thumbnail_receipt_id' in body) and body['copy_revision'] != editor_revision(latest_drafts[matching]):
             raise HTTPException(status_code=409,detail='Saved copy changed while editing; your text is retained. Refresh before saving.')
+        if draft.get('thumbnail_enabled'):
+            checked=__import__('vertical_covers').selected_cover(request_id,current,draft,draft['thumbnail']['receipt_id'],db=db)
+            if checked!=draft['thumbnail']:raise HTTPException(status_code=409,detail='Cover receipt changed; refresh before saving')
+        if 'thumbnail_receipt_id' in body and (body['thumbnail_receipt_id'] or draft.get('thumbnail')):
+            import hashlib
+            from production_intelligence import record,identity
+            audit=dict(request_id=request_id,asset_id=draft['asset_id'],thumbnail=draft.get('thumbnail'),selected=draft.get('thumbnail_enabled'),source='owner_website',session_sha256=hashlib.sha256(token.encode()).hexdigest(),at=draft['web_review_saved_at'])
+            record('thumbnail_selection','thumbnail-selection:'+identity(audit),audit,db=db)
         latest_drafts[matching]=draft
         current['copy_drafts']=latest_drafts
         current['copy_review_index']=matching
@@ -1373,6 +1404,10 @@ def finish_review(token: str):
 
     from caption_checkpoints import missing_copy_fields
     for draft in drafts:
+        if draft.get('asset_id') in eligible_ids and draft.get('thumbnail_enabled'):
+            try:
+                if __import__('vertical_covers').selected_cover(request_id,state,draft,draft['thumbnail']['receipt_id'])!=draft['thumbnail']:raise ValueError('Cover selection changed')
+            except ValueError as exc:raise HTTPException(status_code=409,detail=str(exc))
         if draft.get('asset_id') in eligible_ids and missing_copy_fields(draft):
             raise HTTPException(status_code=409,detail='Enter the complete caption or description and required video title before scheduling: '+str(draft['asset_id'])+' — '+', '.join(missing_copy_fields(draft)))
         if draft.get('asset_id') in eligible_ids and (draft.get('copy_status') not in {'approved','edited'} or draft.get('editorial_hold')):

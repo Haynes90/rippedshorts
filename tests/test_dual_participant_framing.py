@@ -23,11 +23,14 @@ class DualParticipantFramingTests(unittest.TestCase):
         self.assertIn("crop vertically rather than stealing pixels from the other speaker", SOURCE)
 
     def test_uncertain_speaker_preserves_entire_frame_in_blurred_fallback(self):
-        from unittest.mock import patch
-        import main
-        with patch.object(main,'_probe_video_dimensions',return_value=(640,360)), patch.object(main,'_load_face_cascade',return_value=None):
-            graph,complex_filter=main._build_vertical_filter(Path('isolated'),0,10)
-        self.assertTrue(complex_filter)
+        from unittest.mock import Mock,patch
+        import cv2,vertical_engine as engine
+        capture=Mock();capture.get.side_effect=[640,360]
+        with patch.object(cv2,'VideoCapture',return_value=capture), patch.object(engine,'speaker_regions',return_value=None), patch.object(engine.detect,'detect_cuts',return_value=[]), patch.object(engine.detect,'_grab_shot',return_value=[]):
+            proof=engine.plan(Path('isolated'),0,10,engine.settings())
+        self.assertEqual(proof['points'],[dict(start=0,crop_x=.5,mode='fit')])
+        from camera_layout import blurred_full_frame
+        graph=blurred_full_frame()
         self.assertIn('gblur=',graph)
         self.assertIn('force_original_aspect_ratio=decrease',graph)
         self.assertIn('overlay=(W-w)/2:(H-h)/2',graph)

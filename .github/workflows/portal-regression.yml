@@ -7,6 +7,7 @@ on:
       - 'vertical_covers.py'
       - 'autoclip_components/**'
       - 'tests/test_autoclip*'
+      - 'tests/test_title_cover_selection.py'
       - 'caption_review_web.py'
       - 'caption_checkpoints.py'
       - 'clip_review_ui.py'

@@ -11,6 +11,7 @@ from unittest.mock import Mock
 import pytest
 from test_editorial_framing_review import review
 from test_review_copy_save import editor
+from test_title_cover_selection import selectable
 from test_finished_clip_review import read_state, save_state
 
 pytestmark = pytest.mark.skipif(os.getenv('PORTAL_BROWSER_TESTS') != '1', reason='Dedicated Chromium/WebKit CI gate')
@@ -258,4 +259,30 @@ def test_vertical_settings_restore_and_ambiguous_save_without_owner_decisions(po
         after=read_state(r)
         assert len(posts)==1 and after['website_clip_reviews']==before['website_clip_reviews']
         assert len(after['vertical_edits'])==1 and not after.get('schedule_requested_at')
+        browser.close()
+
+
+def test_title_cover_selection_refresh_and_interrupted_save(selectable,portal_server):
+    from playwright.sync_api import sync_playwright,expect
+    r,rid=selectable;_,url,calls=portal_server
+    before=read_state(r)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        page=browser.new_page(viewport={'width':390,'height':844});page.goto(url)
+        page.locator('#thumbnail-0').check();posts=[]
+        def interrupted(route):
+            response=route.fetch();assert response.status==200;posts.append(route.request.url)
+            route.fulfill(status=502,content_type='text/plain',body='isolated lost acknowledgement')
+        page.route('**/asset/0',interrupted)
+        page.evaluate('saveAsset(0)')
+        expect(page.locator('#saved-0')).to_contain_text('confirmed by server readback')
+        page.reload();expect(page.locator('#thumbnail-0')).to_be_checked()
+        assert read_state(r)['copy_drafts'][0]['thumbnail']['receipt_id']==rid
+        assert len(posts)==1 and read_state(r)['website_clip_reviews']==before['website_clip_reviews']
+        page.unroute('**/asset/0',interrupted)
+        page.locator('#title-0').fill('New owner title');page.evaluate('saveAsset(0)')
+        expect(page.locator('#saved-0')).to_contain_text('Saved')
+        page.reload();expect(page.locator('#thumbnail-0')).not_to_be_checked()
+        assert not read_state(r)['copy_drafts'][0]['thumbnail_enabled']
+        assert calls==[] and not read_state(r).get('schedule_requested_at')
         browser.close()

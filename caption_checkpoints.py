@@ -20,6 +20,7 @@ def complete_post(draft):
 
 def editor_revision(draft):
     values = [draft.get(k) for k in ('asset_id','social_caption','video_title','video_description','hashtags','post_text','post_editor_version','web_review_saved_at','copy_status','editorial_hold')]
+    if 'thumbnail' in draft:values.extend([draft.get('thumbnail'),draft.get('thumbnail_enabled')])
     return hashlib.sha256(json.dumps(values,ensure_ascii=False).encode()).hexdigest()
 
 
@@ -36,10 +37,14 @@ def missing_copy_fields(draft):
 def transport_copy(asset, draft=None):
     """The single editor already includes its hashtags; never append them twice."""
     draft = draft or asset
+    result=dict(asset)
+    if draft.get('thumbnail_enabled') and draft.get('thumbnail'):
+        result.update(thumbnail=draft['thumbnail'],media_revision=draft['thumbnail']['media_revision'])
+    else:result.pop('thumbnail',None)
     if draft.get('post_editor_version') != 1:
-        return asset
+        return result
     field = 'social_caption' if draft.get('asset_type') == '9:16_SHORT' else 'video_description'
-    return {**asset, field:complete_post(draft), 'hashtags':'',
+    return {**result, field:complete_post(draft), 'hashtags':'',
             'post_editor_version':1, 'post_text':complete_post(draft),
             'video_title':draft.get('video_title', asset.get('video_title',''))}
 

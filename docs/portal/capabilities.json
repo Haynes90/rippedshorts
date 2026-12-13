@@ -556,8 +556,8 @@
         "tests/test_autoclip_revision_recovery.py",
         "tests/test_autoclip_boundary_reuse.py"
       ],
-      "last_verified_deployment": "not_deployed",
-      "verification_status": "Implemented in isolated branch; release and production verification pending",
+      "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
+      "verification_status": "PR139 deployed: live authenticated controls and unchanged media/owner state verified; cover transport closeout has isolated and cross-repository tests, provider appearance pending genuine authorized delivery",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -586,8 +586,8 @@
       "tests": [
         "tests/test_autoclip_vertical.py"
       ],
-      "last_verified_deployment": "not_deployed",
-      "verification_status": "Implemented in isolated branch; release and production verification pending",
+      "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
+      "verification_status": "PR139 deployed: live authenticated controls and unchanged media/owner state verified; cover transport closeout has isolated and cross-repository tests, provider appearance pending genuine authorized delivery",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -613,13 +613,15 @@
         "genuine owner approval",
         "existing ScheduleMaster contract"
       ],
-      "acceptance_criteria": "Actual source-frame title cover; title changes affect metadata/cover only; exact owner title survives save and existing ScheduleMaster transport; destination thumbnail support verified separately.",
+      "acceptance_criteria": "Actual source-frame title cover; title changes affect metadata/cover only; exact owner title survives save and existing ScheduleMaster transport; destination thumbnail support verified separately. Optional cover selection must be an explicit owner save, bound to the exact title/media receipt and included in the existing approved-copy hash; technical sessions cannot select covers.",
       "tests": [
         "tests/test_review_copy_save.py",
-        "tests/test_autoclip_vertical.py"
+        "tests/test_autoclip_vertical.py",
+        "tests/test_title_cover_selection.py",
+        "tests/test_portal_browser.py"
       ],
-      "last_verified_deployment": "not_deployed",
-      "verification_status": "Implemented in isolated branch; release and production verification pending",
+      "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
+      "verification_status": "PR139 deployed: live authenticated controls and unchanged media/owner state verified; cover transport closeout has isolated and cross-repository tests, provider appearance pending genuine authorized delivery",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"

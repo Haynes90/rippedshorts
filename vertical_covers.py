@@ -107,3 +107,22 @@ def resume_pending(request_id,state):
     import telegram_intake as tg
     for asset,request in (state.get('cover_requests') or {}).items():
         if request.get('status')=='pending':tg.RENDER_EXECUTOR.submit(generate,request_id,asset)
+
+
+def selected_cover(request_id,state,draft,receipt_id,*,db=None):
+    """Validate an explicit owner selection against existing immutable receipts."""
+    if not receipt_id:return None
+    from contextlib import nullcontext
+    import production_intelligence as evidence
+    import render_recovery as recovery
+    from finished_clip_review import clips
+    asset=draft.get('asset_id')
+    clip=next((c for c in clips(request_id,state) if c['asset_id']==asset and c['finished']),None)
+    with (nullcontext(db) if db is not None else evidence.database()) as connection:
+        cover=recovery._get(connection,receipt_id,'retained_cover')
+    if (not cover or not clip or draft.get('asset_type')!='9:16_SHORT' or cover.get('request_id')!=request_id
+            or cover.get('asset_id')!=asset or cover.get('media_revision')!=clip['media_revision']
+            or cover.get('title_revision')!=evidence.identity(draft.get('video_title'))):
+        raise ValueError('This cover does not match the saved title and current video. Save the title, generate/view its cover, then select it.')
+    return dict(version=1,receipt_id=receipt_id,file_url='https://drive.google.com/file/d/'+cover['file_id']+'/view',
+                sha256=cover['sha256'],size=cover['size'],title=draft['video_title'],media_revision=clip['media_revision'])
