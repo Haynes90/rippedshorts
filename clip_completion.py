@@ -405,7 +405,7 @@ def render_complete_clip(video, segment, output, renderer, aspect):
                     specification['source_audio'])) if specification and specification.get('source_audio') else None)
         try:
             if aspect == '9:16':
-                from vertical_engine import _CONTEXT
+                from autoclip_components.runtime import _CONTEXT
                 render_context=_CONTEXT.set(segment)
                 try:renderer(video,start,end-start,output)
                 finally:_CONTEXT.reset(render_context)

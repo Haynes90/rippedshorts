@@ -1,8 +1,7 @@
 """AutoClip vertical processing adapter. No intake, ASR, approval or publisher ownership."""
 from __future__ import annotations
 import hashlib,json,math,subprocess,tempfile,threading
-from contextvars import ContextVar
-_CONTEXT=ContextVar('vertical_render_context',default=None)
+from autoclip_components.runtime import _CONTEXT
 from pathlib import Path
 from statistics import median
 from types import SimpleNamespace

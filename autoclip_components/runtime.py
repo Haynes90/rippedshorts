@@ -1,5 +1,7 @@
 """Host adapters: reuse installed OpenCV/FFmpeg; never install a runtime."""
 import os
+from contextvars import ContextVar
+_CONTEXT=ContextVar("vertical_render_context",default=None)
 
 def get_ffmpeg_path():return os.environ.get('FFMPEG_BINARY','ffmpeg')
 def input_args():return ['-threads','2']
