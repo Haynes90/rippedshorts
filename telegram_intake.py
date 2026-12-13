@@ -1143,6 +1143,7 @@ def _persist_schedule_outbox(payload: dict[str, Any], status: str = "READY") -> 
         "video_title", "video_description", "hashtags", "copy_source",
         "handoff_status", "creator_approval_json", "workflow_context_json", "copy_status",
     ]
+    if any(a.get('thumbnail') for a in payload.get('assets') or []):headers.extend(['thumbnail_json','media_revision'])
     headers = get_or_create_headers(
         RIPPED_LOG_SHEET_ID, SCHEDULE_OUTBOX_TAB, headers
     )
@@ -1201,6 +1202,8 @@ def _persist_schedule_outbox(payload: dict[str, Any], status: str = "READY") -> 
             "hashtags": str(asset.get("hashtags") or "") if payload.get("workflow_context") else _normalize_hashtags(asset.get("hashtags")),
             "copy_status": str(asset.get("copy_status") or ""),
             "copy_source": str(asset.get("copy_source") or ""),
+            "thumbnail_json":json.dumps(asset["thumbnail"],sort_keys=True) if asset.get("thumbnail") else "",
+            "media_revision":str(asset.get("media_revision") or "") if asset.get("thumbnail") else "",
         }
         ordered = [row.get(header) for header in headers]
         asset_id = row["asset_id"]
@@ -1355,6 +1358,10 @@ def _handoff_shorts_to_schedule_master(request_id: str, chat_id: str) -> bool:
         ]
     from workflow_test_status import journal, context, copy_revision
     from caption_checkpoints import transport_copy
+    for asset in assets:
+        draft=reviewed_copy.get(str(asset.get('asset_id') or '')) or {}
+        if draft.get('thumbnail_enabled') and __import__('vertical_covers').selected_cover(request_id,state,draft,draft['thumbnail']['receipt_id'])!=draft['thumbnail']:
+            raise ValueError('Approved thumbnail changed; reconcile before scheduling')
     assets = [transport_copy(asset, reviewed_copy.get(str(asset.get('asset_id') or ''))) for asset in assets]
     journal(request_id,state,creators)
     workflow_context = {**context(request_id,state), 'approved_caption_revision':copy_revision(assets),

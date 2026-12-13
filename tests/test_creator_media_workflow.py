@@ -273,7 +273,8 @@ def test_transcription_failure_waits_for_parallel_source_instead_of_downloading_
     assert result.value.result['source_video']['drive_file_id']=='retained'
 
 
-def test_outbox_preserves_creator_metadata_and_unowned_sheet_columns(monkeypatch):
+@pytest.mark.parametrize("with_cover",[False,True])
+def test_outbox_preserves_creator_metadata_and_unowned_sheet_columns(monkeypatch,with_cover):
     from unittest.mock import MagicMock
     sheets=MagicMock();values=sheets.spreadsheets().values()
     values.get().execute.return_value={'values':[['asset_id'],['asset']]}
@@ -286,9 +287,14 @@ def test_outbox_preserves_creator_metadata_and_unowned_sheet_columns(monkeypatch
     # Existing asset is found through the actual asset_id header position.
     headers=['recorded_at','request_id','asset_id','brand_id','youtube_video_id','youtube_channel_id','source_url','source_title',
       'asset_type','candidate_number','drive_url','transcript','duration_seconds','main_theme','keywords','social_caption',
-      'video_title','video_description','hashtags','copy_source','handoff_status','creator_approval_json','workflow_context_json','copy_status','custom_formula']
-    values.get().execute.return_value={'values':[headers,['','','asset']+['']*21+['=KEEP()']]}
-    env[fn.name]({'request_id':'fixture','show_id':'TCB','creator_approval':{'approval_revision':1},'assets':[{'asset_id':'asset'}]})
+      'video_title','video_description','hashtags','copy_source','handoff_status','creator_approval_json','workflow_context_json','copy_status']+( ['thumbnail_json','media_revision'] if with_cover else [])+['custom_formula']
+    values.get().execute.return_value={'values':[headers,['','','asset']+['']*(len(headers)-4)+['=KEEP()']]}
+    fixture=json.loads((Path(__file__).parent/'fixtures/approved_thumbnail_contract_v1.json').read_text(encoding='utf-8'))
+    asset={**fixture['asset'],'asset_id':'asset'} if with_cover else {'asset_id':'asset'}
+    env[fn.name]({'request_id':'fixture','show_id':'TCB','creator_approval':{'approval_revision':1},'assets':[asset]})
     data=values.batchUpdate.call_args.kwargs['body']['data']
-    assert not any("!Y" in item['range'] for item in data)
+    assert not any(("!AA" if with_cover else "!Y") in item['range'] for item in data)
+    if with_cover:
+        assert any(item["range"].endswith("!Y2") and json.loads(item["values"][0][0])==asset["thumbnail"] for item in data)
+        assert any(item["range"].endswith("!Z2") and item["values"][0][0]==asset["media_revision"] for item in data)
     assert any(item['range'].endswith('!V2') and json.loads(item['values'][0][0])['approval_revision']==1 for item in data)

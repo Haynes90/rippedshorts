@@ -861,40 +861,7 @@ def _stacked_participant_filter(
     )
 
 
-def _build_vertical_filter(
-    video_path: Path, start: float, duration: float
-) -> tuple[str, bool]:
-    """Choose stable single-person framing or a two-person stacked composition."""
-    width, height = _probe_video_dimensions(video_path)
-    if os.getenv("ACTIVE_SPEAKER_LAYOUT_ENABLED", "true").lower() not in {
-        "0", "false", "no", "off"
-    }:
-        from active_speaker import build_active_speaker_filter
 
-        active_filter = build_active_speaker_filter(
-            video_path, start, duration, width, height, _load_face_cascade
-        )
-        if active_filter:
-            return active_filter, True
-    # Face locations or a disabled tracker do not establish a safe camera-tile crop.
-    from camera_layout import blurred_full_frame
-    return blurred_full_frame(), True
-
-def _build_crop_filter(video_path: Path, start: float, duration: float) -> str:
-    width, height = _probe_video_dimensions(video_path)
-    target_width = min(width, int(height * 9 / 16))
-    target_width = max(2, target_width - (target_width % 2))
-    samples = _estimate_speaker_track(video_path, start, duration)
-    pause_boundaries = _detect_audio_pause_boundaries(video_path, start, duration)
-    sections = _plan_framing_sections(samples, duration, pause_boundaries)
-    crop_expression = _stepped_crop_expression(sections, width, target_width)
-    logger.info(
-        "Speaker reframing duration=%.2fs sections=%s pauses=%s",
-        duration,
-        len(sections),
-        len(pause_boundaries),
-    )
-    return f"crop={target_width}:{height}:x='{crop_expression}':y=0"
 
 
 def _audio_max_volume_db(

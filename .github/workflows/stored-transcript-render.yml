@@ -7,6 +7,7 @@ on:
       - 'vertical_covers.py'
       - 'autoclip_components/**'
       - 'tests/test_autoclip*'
+      - 'tests/test_title_cover_selection.py'
       - 'schedule_route_gate.py'
       - 'tests/test_intake_brand_context.py'
       - 'mobile_review_ui.py'
