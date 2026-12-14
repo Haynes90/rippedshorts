@@ -30,7 +30,7 @@ def test_failed_diagnostic_is_not_presented_as_finished_and_comparisons_are_opti
     r=review;r['register']()
     page=r['client'].get('/review/'+r['token'])
     assert page.status_code==200
-    assert 'Finished video unavailable' in page.text and 'No source preview is presented as a final export' in page.text
+    assert 'Finished video unavailable' in page.text and 'require a playable preview' in page.text
     assert '<details id="editing-workflow" >' in page.text and 'Approve Proposed' in page.text
     assert page.text.index('Finished video unavailable')<page.text.index('Complete excerpt transcript')  # player before expandable transcript
     assert post(r,choice='approve',version=0,playback_verified=True).status_code==409
@@ -59,7 +59,7 @@ def test_rejection_reason_is_separate_and_media_fault_does_not_become_topic_disl
     context=intelligence.learning_context({'brand_id':'TDOG','show_id':'TDOG'},'9:16')
     item=context['examples'][0]
     assert item['rejection_reason']=='bad_audio' and item['sign']==0
-    assert 'audio is quiet' in intelligence.learning_prompt(context)
+    assert 'audio is quiet' in item['feedback'] and 'audio is quiet' not in intelligence.learning_prompt(context)
     from finished_clip_review import blocked_assets
     assert blocked_assets('existing',read_state(r))=={'existing:short:1'}
 
@@ -99,7 +99,7 @@ def test_collaborator_section_and_approval_records_remain_unchanged(review):
     hosts=creators.suggestions('TDOG','source')
     approved=creators.confirm_batch('existing','TDOG','source','channel',[dict(h,intent='invite') for h in hosts],'fixture-owner',True)
     page=r['client'].get('/review/'+r['token']).text
-    assert page.count('id="creatorReview"')==1 and 'Add a person' in page and 'Confirm batch creators' in page
+    assert page.count('id="creatorReview"')==1 and 'Add Collaborator' in page and 'Confirm batch creators' in page
     assert page.index('id="creatorReview"')<page.index('id="finished-clips"')
     assert post(r,choice='approve',version=0,playback_verified=True).status_code==200
     assert creators.approved_batch('existing')==approved

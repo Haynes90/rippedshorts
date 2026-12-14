@@ -90,7 +90,7 @@ async function fetch(url,options){
  // readiness must refresh the label without fabricating owner confirmations.
  for(const event of ['canplay','seeked','playing']){
   a.video.readyState=1;a.video.handlers.emptied();
-  assert.equal(a.card.player.textContent,'Loading preview. On iPhone, tap the video Play control; if it does not start, use Reload preview from start.');
+  assert.equal(a.card.player.textContent,'Loading preview. On iPhone, tap the video Play control; if it does not start, use Restart Video.');
   a.video.readyState=4;a.video.paused=event!=='playing';a.video.handlers[event]();
   assert.equal(a.card.player.textContent,a.video.paused?'Preview loaded. Tap Play to watch and hear it.':'Playing preview — this does not approve it.');
   assert(a.card.controls.approve.disabled);assert(!a.playback.checked&&!a.framing.checked);

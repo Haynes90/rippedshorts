@@ -81,7 +81,7 @@ def plan(video,start,duration,options,units=()):
         if len(chosen)==1:
             return {**base,'points':[dict(start=0.,crop_x=.5,mode='tile',rect=chosen[0]['rect'])],'basis':'owner_selected_verified_whole_camera','layout':layout}
         return {**base,'points':[dict(start=0.,crop_x=.5,mode='fit')],'basis':'selected_camera_ambiguous','fallback':True,'layout':layout}
-    if layout and len([c for c in layout['regions'] if c['kind']=='camera'])>=3:
+    if options['mode']=='auto' and layout and len([c for c in layout['regions'] if c['kind']=='camera'])>=3:
         return {**base,'points':[dict(start=0.,crop_x=.5,mode='fit')],'basis':'multi_speaker_context_preserved','fallback':True,'layout':layout}
     fraction=geometry.window_fraction(width,height,1080,1920)
     points=[];observed_shots=[]
@@ -105,8 +105,8 @@ def plan(video,start,duration,options,units=()):
     binding=tracking.bind_speakers(observed,cues)
     if options['mode']=='single':
         positions=sorted(f['x'] for sample in observed for f in sample['frontal'])
-        dominant=(min(positions) if options['speaker']=='left' else max(positions)) if positions else None
-    else:dominant=None if binding else tracking._dominant_talker(observed,fraction)
+        dominant=(min(positions) if options['speaker'].endswith('left') else max(positions)) if positions else None
+    else:dominant=None if binding or options['mode']=='active' else tracking._dominant_talker(observed,fraction)
     for a,b,samples in observed_shots:
         points.extend(tracking.frame_observed(samples,a,b-a,fraction,cues,binding,dominant))
     if not points:points=[dict(start=0.,crop_x=.5,mode='fit')]
@@ -183,6 +183,60 @@ def write_captions(path,cues,style,overrides=None):
     return len(groups)
 
 
+_STREAM_LOCK = threading.Lock()
+_STREAM_DIGESTS = {}
+
+
+def review_stream(path, digest):
+    """Serve a lossless compatibility copy of the old multi-shot 1080p export.
+
+    The concat filter supplied a microsecond encoder time base. x264 signalled
+    High 6.2 even for 30fps. Never change retained bytes or delivery identity.
+    """
+    import re
+    import hashlib
+    import shutil
+    import logging
+    with path.open('rb') as stream:
+        header = stream.read(131072)
+    avc = header.find(b'avc1', 64)
+    if (avc < 0 or header[avc+28:avc+32] != bytes.fromhex('04380780')
+            or bytes.fromhex('617663430164003e') not in header
+            or not re.fullmatch('[0-9a-f]{64}',digest)):
+        return path
+    target = path.with_name('playback-' + digest + '.mp4')
+    with _STREAM_LOCK:
+        if target.is_file() and not target.is_symlink() and digest in _STREAM_DIGESTS:
+            with target.open('rb') as cached:
+                if hashlib.file_digest(cached,'sha256').hexdigest()==_STREAM_DIGESTS[digest]:
+                    return target
+        if shutil.disk_usage(path.parent).free < path.stat().st_size + 256 * 1024**2:
+            return path
+        try:
+            # Limit stream copying to the measured concat timing fault.
+            probe = subprocess.run([get_ffmpeg_path(),'-i',str(path),'-map','0:v','-c','copy',
+                '-bsf:v','trace_headers','-frames:v','1','-f','null','-'],capture_output=True,timeout=15,check=True)
+            if not re.search(rb'time_scale\s+[01]+ = 2000000\b',probe.stderr) or not re.search(
+                    rb'num_units_in_tick\s+[01]+ = 1\b',probe.stderr):
+                return path
+            with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+                temp = Path(directory)/'stream.mp4'
+                subprocess.run([get_ffmpeg_path(),'-v','error','-i',str(path),'-map','0',
+                    '-c','copy','-bsf:v','h264_metadata=level=4.1:tick_rate=60/1',
+                    '-movflags','+faststart',str(temp)],timeout=60,capture_output=True,check=True)
+                with temp.open('rb') as check:
+                    if bytes.fromhex('6176634301640029') not in check.read(131072):
+                        raise ValueError('Unexpected compatibility stream header')
+                with temp.open('rb') as verified:
+                    checksum=hashlib.file_digest(verified,'sha256').hexdigest()
+                temp.replace(target)
+                _STREAM_DIGESTS[digest]=checksum
+            return target
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            logging.getLogger(__name__).warning('Review remux failed: %s',type(exc).__name__)
+            return path
+
+
 def render(video,start,duration,output,*,options=None,units=(),framing_plan=None):
     options=settings(options);video=Path(video);output=Path(output)
     if not all(math.isfinite(t) for t in (start,duration)) or start<0 or duration<=0:raise ValueError('Invalid approved interval')
@@ -208,7 +262,9 @@ def render(video,start,duration,output,*,options=None,units=(),framing_plan=None
             if not math.isfinite(x) or not 0<=x<=1:raise ValueError('Invalid crop position')
             graph=f'[{label}]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:(iw-ow)*{x}:0,setsar=1[o{i}]'
         graphs.append(graph);outputs.append(f'[o{i}]')
-    graphs.append(''.join(outputs)+f'concat=n={len(outputs)}:v=1:a=0[framed]')
+    # Multi-shot concat reports a 1/1000000 time base to x264.
+    cadence = ',fps=30,format=yuv420p' if len(outputs)>1 else ''
+    graphs.append(''.join(outputs)+f'concat=n={len(outputs)}:v=1:a=0{cadence}[framed]')
     with tempfile.TemporaryDirectory(prefix='ripped-captions-') as folder:
         label='framed'
         if cues:

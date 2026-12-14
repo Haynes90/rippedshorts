@@ -200,7 +200,7 @@ def _payload_for_session(token: str) -> dict[str, Any]:
 
     parsed = state.get("parsed") or {}
     video_id = str(parsed.get("video_id") or "")
-    title = str(state.get("vid_title") or "").strip() or "Ripped Shorts Review"
+    title = str(state.get("vid_title") or "").strip() or "Untitled import"
     verified_clips = __import__('finished_clip_review').clips(request_id, state, __import__('clip_review_state').reviews(request_id))
     media = _media_for_state(state, request_id, verified_clips)
     playable_assets = {c['asset_id'] for c in verified_clips if c['finished']}
@@ -314,9 +314,9 @@ def _payload_for_session(token: str) -> dict[str, Any]:
         "preview_statuses": __import__('clip_review_ui').preview_status_items(verified_clips) if state.get('preview_first_version') == 1 else [],
         "schedule_blockers": schedule_blockers,
         "schedule_copy_blockers": schedule_copy_blockers,
-        "preview_review_total": len(gallery),
+        "preview_review_total": sum(bool(c["finished"]) for c in gallery),
         "preview_review_completed": sum(c['decision'].get('choice') in {'approve','reject','unused','request_adjustment'}
-            and c.get('decision_verified',False) and (c['decision'].get('choice')!='approve' or c['approval_current']) for c in gallery),
+            and c.get('decision_verified',False) and (c['decision'].get('choice')!='approve' or c['approval_current']) for c in gallery if c['finished']),
         "creator_brand": creator_brand,
         "creator_required": creator_required,
         "creator_suggestions": creator_suggestions,
@@ -470,13 +470,18 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
   </div>
 
   {__import__('mobile_review_ui').toolbar()}</div>
-  <section id="finished-clips"><h2>{'Watch previews, then choose clips' if payload.get('preview_first') else 'Review finished clips'}</h2>{__import__('clip_review_ui').finished_cards(payload.get('clips', []), token, statuses=())}</section>
-  <details id="editing-workflow" {'open' if payload.get('stage') in {'editorial','framing'} else ''}><summary>Edit boundaries or framing / compare alternatives</summary>
+  <section id="finished-clips"><h2>Review clips</h2>{__import__('clip_review_ui').finished_cards(payload.get('clips', []), token, statuses=())}</section>
+  <details id="editing-workflow" {'open' if payload.get('stage') in {'editorial','framing'} else ''}><summary>Compare proposed edits</summary>
   {__import__('clip_review_ui').sections(payload.get('comparisons', []), token)}
   </details>
 
   {__import__('clip_review_ui').candidate_cards(payload.get('candidates', []),token) if payload.get('website_first') and not payload.get('preview_first') else ''}
   <section id="final"><h2>Final rendered video and copy approval</h2><section id="assets">{cards}</section></section>
+  <details id="site-report"><summary>Report a Problem</summary>
+    <label>What went wrong with the website?<textarea maxlength="2000" id="site-message"></textarea></label>
+    <button type="button" onclick="reportSite(this)" {'disabled' if payload.get('review_read_only') else ''}>Send website feedback</button>
+    <p role="status"></p>
+  </details>
 </main>
 
 <div class="finish">
@@ -492,6 +497,15 @@ const INITIAL = {state_json};
 let state = INITIAL;
 {creator_script}
 
+async function reportSite(button){{
+  const input=document.getElementById('site-message'),status=button.nextElementSibling;
+  button.disabled=true;
+  try{{
+    const response=await fetch('/api/ripped-shorts/review/'+TOKEN+'/problem',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{message:input.value}})}});
+    if(!response.ok)throw new Error('Check your message and session. Your text is preserved.');
+    status.textContent='Website feedback saved.';input.value='';
+  }}catch(error){{status.textContent=error.message;}}finally{{button.disabled=false;}}
+}}
 function pageScheduleBlockers(data) {{
   const copyBlocks=data.schedule_copy_blockers||[];
   const blockers=(data.schedule_blockers||[]).filter(b=>!copyBlocks.some(c=>c.message===b&&(data.items||[]).some(i=>i.asset_id===c.asset_id)));
@@ -518,18 +532,24 @@ function updateProgress(data=state) {{
     document.getElementById('finishButton').textContent=accepted?'Schedule Master acknowledged ✓':'Check scheduling status';
     document.getElementById('globalStatus').textContent=accepted?'Durable Schedule Master receipt confirmed. This does not claim publication.':'Final approval is saved. Check the existing scheduling receipt; your batch will not be resubmitted.';
   }}
+  if(data.clips?.length||data.preview_first){{
+    const total=data.preview_review_total||0,done=data.preview_review_completed||0;
+    document.getElementById('progressText').textContent=`${{done}} of ${{total}} playable previews reviewed`;
+    document.getElementById('bar').style.width=total?`${{Math.round(done/total*100)}}%`:'0%';
+    if(!data.website_first&&!data.preview_first)return;
+  }}
   if(data.website_first&&!data.preview_first){{
     const total=data.candidate_total||0,done=data.candidate_reviewed||0;
-    document.getElementById('progressText').textContent=total?`${{done}}/${{total}} candidates reviewed`:data.processing_status;
+    if(!data.clips?.length){{
+    document.getElementById('progressText').textContent=total?`${{done}}/${{total}} candidates reviewed`:'No playable previews yet.';
     document.getElementById('bar').style.width=total?`${{Math.round(done/total*100)}}%`:'0%';
+    }}
+    if(data.schedule_requested)return;
     document.getElementById('finishButton').disabled=(data.schedule_blockers||[]).length>0;
     document.getElementById('globalStatus').textContent=(data.schedule_blockers||[]).join(' ');
     return;
   }}
   if(data.preview_first){{
-    const total=data.preview_review_total||0,completed=data.preview_review_completed||0;
-    document.getElementById('progressText').textContent=total?`${{completed}} of ${{total}} clips reviewed`:data.processing_status;
-    document.getElementById('bar').style.width=total?`${{Math.round(completed/total*100)}}%`:'0%';
     const blockers=pageScheduleBlockers(data);
     if(!data.schedule_requested){{
       document.getElementById('finishButton').disabled=blockers.length>0;
@@ -837,6 +857,19 @@ def candidate_source_media(token: str, asset_id: str, revision: str):
     return _preview_response({'local_path':str(path),'size':stat.st_size})
 
 
+@router.post('/api/ripped-shorts/review/{token}/problem')
+async def report_site_problem(token: str, request: Request):
+    from production_intelligence import record, identity
+    session = _session(token)
+    body = await request.json()
+    message = body.get('message') if isinstance(body,dict) else None
+    if not isinstance(message,str) or not message.strip() or len(message)>2000:
+        raise HTTPException(status_code=422,detail='Describe the website problem in up to 2000 characters')
+    report = dict(request_id=session['request_id'],message=message.strip())
+    record('portal_problem', identity(['portal_problem',report]), report)
+    return {'saved':True}
+
+
 @router.post('/api/ripped-shorts/review/{token}/candidate/{asset_id}')
 async def save_candidate_review(token: str, asset_id: str, request: Request):
     session=_session(token)
@@ -920,6 +953,9 @@ def _preview_response(artifact):
         with path.open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != artifact['sha256']:
                 raise HTTPException(status_code=409, detail='Preview fingerprint changed')
+        if artifact.get('vertical_playback'):
+            from vertical_engine import review_stream
+            path = review_stream(path, artifact['sha256'])
     return FileResponse(path, media_type='video/mp4', headers={'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer'})
 
 
@@ -1034,6 +1070,8 @@ def finished_clip_media(token: str, asset_id: str):
         if not receipt or receipt['remote']['clip_id']!=match.group(1):
             raise HTTPException(status_code=409,detail='Exact preview retention receipt unavailable')
         artifact.update(size=receipt['expected']['bytes'],sha256=receipt['expected']['output_sha256'])
+        if item.get('format')=='9:16' and len((item.get('framing') or {}).get('points') or [])>1:
+            artifact['vertical_playback']=True
     return _preview_response(artifact)
 
 

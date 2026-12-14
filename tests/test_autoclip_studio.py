@@ -91,7 +91,7 @@ def test_owner_html_has_no_operational_status_and_static_assets_are_bounded(stud
     r,_=studio;page=r['client'].get('/review/'+r['token']).text
     assert 'Workflow test status' not in page and 'id="workflowStatus"' not in page
     assert 'Open the editor to load its controls' in page and 'studio_review' not in page
-    assert 'beginRejection' in page and 'Restart Video' in page
+    assert page.count('data-review-problem><summary role="button">Reject')==1 and 'Restart Video' in page
     assert r['client'].get('/api/ripped-shorts/studio/studio.js').status_code==200
     assert r['client'].get('/api/ripped-shorts/studio/secret.txt').status_code==404
 
@@ -124,3 +124,28 @@ def test_custom_frame_cover_reuses_exact_receipt_without_changing_publishing_tit
     assert seen==[body['options']] and receipt['cover_options']==body['options']
     assert receipt['title']=='Exact owner title' and after['copy_drafts']==before['copy_drafts']
     assert covers.queue('request',asset,body)=='already_available';assert p['files'].create.call_count==1
+
+
+def test_switching_camera_playback_repair_is_lossless_and_scoped(tmp_path, monkeypatch):
+    import subprocess, imageio_ffmpeg
+    exe = imageio_ffmpeg.get_ffmpeg_exe()
+    monkeypatch.setenv('FFMPEG_BINARY',exe)
+    path = tmp_path/'switch.mp4'
+    subprocess.run([exe,'-v','error','-f','lavfi','-i','testsrc2=size=1080x1920:rate=30',
+        '-f','lavfi','-i','sine','-t','0.5','-c:v','libx264','-level:v','6.2','-c:a','aac',
+        '-bsf:v','h264_metadata=tick_rate=2000000/1','-movflags','+faststart',str(path)],check=True)
+    before = path.read_bytes()
+    digest = hashlib.sha256(before).hexdigest()
+    result = engine.review_stream(path,digest)
+    assert result != path and path.read_bytes()==before
+    assert bytes.fromhex('6176634301640029') in result.read_bytes()
+    assert engine.review_stream(result,hashlib.sha256(result.read_bytes()).hexdigest())==result
+    def hashes(source):
+        return subprocess.check_output([exe,'-v','error','-i',str(source),'-map','0:v','-map','0:a',
+            '-fps_mode','passthrough','-f','streamhash','-hash','sha256','-'])
+    assert hashes(path)==hashes(result)
+    stamp=result.stat().st_mtime_ns
+    assert engine.review_stream(path,digest).stat().st_mtime_ns==stamp
+    expected=result.read_bytes()
+    result.write_bytes(b'incomplete')
+    assert engine.review_stream(path,digest).read_bytes()==expected

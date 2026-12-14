@@ -23,7 +23,7 @@ def test_rendered_review_scripts_parse_and_save_paths_never_reload(review,tmp_pa
     r=review;render_fixture(r)
     page=r['client'].get('/review/'+r['token']).text
     assert 'location.reload()' not in page
-    assert 'Approve &amp; Next' in page and 'Previous Clip' in page
+    assert 'data-approve-next' in page and '>Approve</button>' in page and '>Previous</button>' in page
     for index,script in enumerate(re.findall(r'<script>(.*?)</script>',page,re.S)):
         path=tmp_path/f'review-{index}.js';path.write_text(script,encoding='utf-8')
         result=subprocess.run(['node','--check',str(path)],capture_output=True,text=True)

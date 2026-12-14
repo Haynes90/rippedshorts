@@ -12,10 +12,10 @@ export function EditorInspector({data,settings,cover,patch,patchCover,generateCo
   {tab==='frame'&&<fieldset disabled={blocked}><legend>Framing</legend>
    <label>Framing mode<select aria-label="Framing mode" value={settings.mode} onChange={e=>patch({mode:e.target.value as Settings['mode'],manual_crop:undefined})}>
     <option value="auto">Automatic framing</option><option value="single">Single speaker</option><option value="active">Active-speaker switching</option><option value="blurred">Original full frame with blurred background</option></select></label>
-   <label>Speaker position<select aria-label="Speaker position" value={settings.speaker} onChange={e=>patch({speaker:e.target.value})}>{['left','right','top_left','top_right','bottom_left','bottom_right'].map(v=><option key={v}>{v}</option>)}</select></label>
+   <label>Speaker position<select aria-label="Speaker position" value={settings.speaker} onChange={e=>patch({mode:'single',manual_crop:undefined,speaker:e.target.value})}>{['left','right','top_left','top_right','bottom_left','bottom_right'].map(v=><option key={v}>{v}</option>)}</select></label>
    <label>Manual horizontal crop<input aria-label="Manual horizontal crop" type="range" min="0" max="1" step=".01" disabled={settings.mode==='blurred'} value={settings.manual_crop??.5} onChange={e=>patch({mode:'single',manual_crop:Number(e.target.value)})}/></label>
    <button type="button" onClick={()=>patch({mode:'auto',manual_crop:undefined})}>Reset to automatic</button>
-   <p>Automatic and active-speaker results are verified by the existing renderer; source draft cropping is an approximation.</p>
+   <p>Draft tracking uses the last available camera positions. Speaker positions are approximate. The revised preview detects speakers again and keeps the full frame when uncertain.</p>
   </fieldset>}
   {tab==='captions'&&<fieldset disabled={blocked}><legend>Burned-in video captions</legend><label><input type="checkbox" aria-label="Enable burned-in captions" checked={settings.captions} onChange={e=>patch({captions:e.target.checked})}/> Enable captions</label>
    {presets('Caption font',CAPTION_FONT_OPTIONS,settings.style.font_preset,v=>patch({style:{...settings.style,font_preset:v as any}}))}

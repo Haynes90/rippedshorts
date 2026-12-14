@@ -5,7 +5,7 @@
     {
       "id": "P01",
       "capability": "Source identity and duplicate prevention",
-      "intended_behavior": "Existing intake \u2192 request identity; no source resubmission in this repair.",
+      "intended_behavior": "Existing intake → request identity; no source resubmission in this repair.",
       "implementation": [
         "source_ingestion.py",
         "telegram_intake.py"
@@ -71,18 +71,21 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Persisted current-media decisions determine progress; held and unreviewed are distinct.",
+      "acceptance_criteria": "Persisted current-media decisions determine progress; held and unreviewed are distinct. Gallery progress counted unavailable assets on older paths. Count only playable reviewed clips over playable clips, with the source title, expiry and brand collaborators above the same player.",
       "tests": [
         "tests/test_finished_clip_review.py",
-        "tests/test_operational_candidate_diagnostics.py"
+        "tests/test_operational_candidate_diagnostics.py",
+        "tests/test_portal_studio.py",
+        "tests/test_autoclip_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",
         "Operator GET previously dropped retained failure categories and assessment IDs; bounded code-only regression added. Technical partial completion remains distinct from owner review."
-      ]
+      ],
+      "change_impact": "Gallery progress counted unavailable assets on older paths. Count only playable reviewed clips over playable clips, with the source title, expiry and brand collaborators above the same player."
     },
     {
       "id": "P04",
@@ -99,7 +102,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Progressing video, decoded audio where supported, seek, pause/resume; only one active player.",
+      "acceptance_criteria": "Progressing video, decoded audio where supported, seek, pause/resume; only one active player. Legacy multi-shot concat signalled High 6.2 with 2000000 ticks/s. Verify retention before stream copying only this timing fault for playback. Set future multi-shot cadence explicitly. Compare decoded sound, frames and ranges. Physical iPhone acceptance is outstanding.",
       "tests": [
         "tests/test_portal_browser.py",
         "tests/test_export_sample_origin.py",
@@ -108,12 +111,13 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Studio component/browser/retained-footage evidence recorded; required CI and deployed acceptance pending. Physical iPhone remains separate.",
+      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",
         "Stateful source tail-seek false mismatch reproduced locally; same approved interval origin fixes it without reducing correlation threshold. Production affected-asset recovery remains separate."
-      ]
+      ],
+      "change_impact": "Legacy multi-shot concat signalled High 6.2 with 2000000 ticks/s. Verify retention before stream copying only this timing fault for playback. Set future multi-shot cadence explicitly. Compare decoded sound, frames and ranges. Physical iPhone acceptance is outstanding."
     },
     {
       "id": "P05",
@@ -158,17 +162,20 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Required playback/framing/rejection reason, versioned durable acknowledgment, no inferred consent.",
+      "acceptance_criteria": "Required playback/framing/rejection reason, versioned durable acknowledgment, no inferred consent. Duplicate approval buttons diverged. Approve opens publishing details, Save & Next saves before moving. A changed revision requires fresh review. Unavailable, frozen and technical sessions cannot approve.",
       "tests": [
         "tests/test_finished_clip_review.py",
-        "tests/test_portal_mobile_focus.py"
+        "tests/test_portal_mobile_focus.py",
+        "tests/test_portal_studio.py",
+        "tests/test_autoclip_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
+      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
-      ]
+      ],
+      "change_impact": "Duplicate approval buttons diverged. Approve opens publishing details, Save & Next saves before moving. A changed revision requires fresh review. Unavailable, frozen and technical sessions cannot approve."
     },
     {
       "id": "P07",
@@ -200,7 +207,7 @@
     },
     {
       "id": "P08",
-      "capability": "Previous, Next, Approve & Next",
+      "capability": "Previous, Next and progressive approval",
       "intended_behavior": "Move only after confirmed save/approval; preserve active clip and drafts.",
       "implementation": [
         "mobile_review_ui.py"
@@ -213,7 +220,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Move only after confirmed save/approval; preserve active clip and drafts.",
+      "acceptance_criteria": "Move only after confirmed save/approval; preserve active clip and drafts. Previous, Next, swipe and Restart Video share one active player and revision-specific drafts. A failed save cannot advance. Pause all hidden players.",
       "tests": [
         "tests/test_mobile_review_portal.py",
         "tests/test_portal_mobile_focus.py",
@@ -221,16 +228,17 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Studio component/browser/retained-footage evidence recorded; required CI and deployed acceptance pending. Physical iPhone remains separate.",
+      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
-      ]
+      ],
+      "change_impact": "Previous, Next, swipe and Restart Video share one active player and revision-specific drafts. A failed save cannot advance. Pause all hidden players."
     },
     {
       "id": "P09",
-      "capability": "Unused and problem reporting",
-      "intended_behavior": "Unused is distinct from rejected; problems use existing reason/adjustment feedback, not a new reporting system.",
+      "capability": "Rejection flags and website feedback",
+      "intended_behavior": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
       "implementation": [
         "clip_review_ui.py"
       ],
@@ -242,7 +250,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Unused is distinct from rejected; problems use existing reason/adjustment feedback, not a new reporting system.",
+      "acceptance_criteria": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
       "tests": [
         "tests/test_mobile_review_portal.py",
         "tests/test_portal_mobile_focus.py",
@@ -250,11 +258,12 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Studio component/browser/retained-footage evidence recorded; required CI and deployed acceptance pending. Physical iPhone remains separate.",
+      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
-      ]
+      ],
+      "change_impact": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only."
     },
     {
       "id": "P10",
@@ -327,7 +336,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance.",
+      "acceptance_criteria": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance. Use Add Collaborator and the batch confirmation for eligible brands. Explain unsupported brands and freeze submitted choices.",
       "tests": [
         "tests/test_creator_media_workflow.py",
         "tests/test_portal_browser.py",
@@ -336,11 +345,12 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Studio component/browser/retained-footage evidence recorded; required CI and deployed acceptance pending. Physical iPhone remains separate.",
+      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
-      ]
+      ],
+      "change_impact": "Use Add Collaborator and the batch confirmation for eligible brands. Explain unsupported brands and freeze submitted choices."
     },
     {
       "id": "P13",
@@ -488,7 +498,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Chromium/WebKit engine tests, no horizontal overflow; emulation is not physical iOS acceptance.",
+      "acceptance_criteria": "Chromium/WebKit engine tests, no horizontal overflow; emulation is not physical iOS acceptance. Use a single finished card for every brand, untitled imports, both aspect ratios and all review states. Show a transcript-based title, number, duration, aspect, player, navigation, Edit Video, expandable transcript and selection context. Preserve native comparisons without vertical processing.",
       "tests": [
         "tests/test_portal_browser.py",
         "tests/test_portal_mobile_focus.py",
@@ -496,11 +506,12 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Studio component/browser/retained-footage evidence recorded; required CI and deployed acceptance pending. Physical iPhone remains separate.",
+      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
-      ]
+      ],
+      "change_impact": "Use a single finished card for every brand, untitled imports, both aspect ratios and all review states. Show a transcript-based title, number, duration, aspect, player, navigation, Edit Video, expandable transcript and selection context. Preserve native comparisons without vertical processing."
     },
     {
       "id": "P19",
@@ -557,7 +568,7 @@
     {
       "id": "P21",
       "capability": "Versioned vertical framing edits",
-      "intended_behavior": "Three framing modes; uncertainty preserves full frame; isolated revisions preserve media/history and invalidate video approvals; no repeat render/upload for the same receipt.",
+      "intended_behavior": "Four framing modes; uncertainty preserves full frame; isolated revisions preserve media/history and invalidate video approvals; no repeat render/upload for the same receipt.",
       "implementation": [
         "vertical_engine.py",
         "vertical_edits.py",
@@ -577,7 +588,7 @@
         "genuine owner approval",
         "existing ScheduleMaster contract"
       ],
-      "acceptance_criteria": "Three framing modes; uncertainty preserves full frame; isolated revisions preserve media/history and invalidate video approvals; no repeat render/upload for the same receipt.",
+      "acceptance_criteria": "Four framing modes; uncertainty preserves full frame; isolated revisions preserve media/history and invalidate video approvals; no repeat render/upload for the same receipt. The unchanged verified player hid edits and ignored speaker selection. Draft mode follows retained shot positions, supports single, active, automatic, blurred and manual drag or slider. Re-detect only on an explicit render. Verify interactive changes, restore, pending and revision guards.",
       "tests": [
         "tests/test_autoclip_portal.py",
         "tests/test_autoclip_revision_recovery.py",
@@ -587,11 +598,12 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Studio component/browser/retained-footage evidence recorded; required CI and deployed acceptance pending. Physical iPhone remains separate.",
+      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
-      ]
+      ],
+      "change_impact": "The unchanged verified player hid edits and ignored speaker selection. Draft mode follows retained shot positions, supports single, active, automatic, blurred and manual drag or slider. Re-detect only on an explicit render. Verify interactive changes, restore, pending and revision guards."
     },
     {
       "id": "P22",
@@ -615,7 +627,7 @@
         "genuine owner approval",
         "existing ScheduleMaster contract"
       ],
-      "acceptance_criteria": "Caption toggle/style use retained measured timing, preserve original transcript and exact speech cuts, render within tested safe area; no estimated word timing.",
+      "acceptance_criteria": "Caption toggle/style use retained measured timing, preserve original transcript and exact speech cuts, render within tested safe area; no estimated word timing. Caption corrections were invisible on the verified video. Seek to the changed cue, use the renderer margins and preview toggle, font, size, color, position and words without modifying transcript timing.",
       "tests": [
         "tests/test_autoclip_vertical.py",
         "tests/test_portal_mobile_focus.py",
@@ -623,11 +635,12 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Studio component/browser/retained-footage evidence recorded; required CI and deployed acceptance pending. Physical iPhone remains separate.",
+      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
-      ]
+      ],
+      "change_impact": "Caption corrections were invisible on the verified video. Seek to the changed cue, use the renderer margins and preview toggle, font, size, color, position and words without modifying transcript timing."
     },
     {
       "id": "P23",
@@ -652,7 +665,7 @@
         "genuine owner approval",
         "existing ScheduleMaster contract"
       ],
-      "acceptance_criteria": "Actual source-frame title cover; title changes affect metadata/cover only; exact owner title survives save and existing ScheduleMaster transport; destination thumbnail support verified separately. Optional cover selection must be an explicit owner save, bound to the exact title/media receipt and included in the existing approved-copy hash; technical sessions cannot select covers.",
+      "acceptance_criteria": "Actual source-frame title cover; title changes affect metadata/cover only; exact owner title survives save and existing ScheduleMaster transport; destination thumbnail support verified separately. Optional cover selection must be an explicit owner save, bound to the exact title/media receipt and included in the existing approved-copy hash; technical sessions cannot select covers. Frame selection had no visual feedback and retained stale editor eligibility. Seek the current verified video, preview artwork and refresh eligibility on reopening. Confirm only the selected materialized thumbnail through copy save.",
       "tests": [
         "tests/test_review_copy_save.py",
         "tests/test_autoclip_vertical.py",
@@ -663,11 +676,12 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Studio component/browser/retained-footage evidence recorded; required CI and deployed acceptance pending. Physical iPhone remains separate.",
+      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
-      ]
+      ],
+      "change_impact": "Frame selection had no visual feedback and retained stale editor eligibility. Seek the current verified video, preview artwork and refresh eligibility on reopening. Confirm only the selected materialized thumbnail through copy save."
     }
   ]
 }

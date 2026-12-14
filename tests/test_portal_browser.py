@@ -124,14 +124,16 @@ def test_rendered_review_actions_persist_without_scheduling(portal_server):
         browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
         page=browser.new_page(viewport={'width':390,'height':900});page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort());page.goto(url,wait_until='domcontentloaded')
         page.locator('[data-review-problem] summary').first.click()
-        page.locator('#clip-reason-'+key).select_option('poor_topic')
+        page.locator('#clip-reason-'+key).select_option('missing_audio')
         page.locator('[data-clip-action="reject"]').click()
         expect(page.locator('#clip-status-'+key)).to_contain_text('Saved')
-        assert read_state(r)['website_clip_reviews']['existing:short:1']['choice']=='reject'
+        flag=read_state(r)['website_clip_reviews']['existing:short:1']
+        assert flag['choice']=='reject' and flag['flagged'] and flag['feedback_area']=='audio'
+        page.locator('#clip-reason-'+key).select_option('incomplete_thought')
         page.locator('#clip-feedback-'+key).fill('Preserve the complete answer')
-        page.locator('[data-clip-action="request_adjustment"]').click()
+        page.locator('[data-clip-action="reject"]').click()
         expect(page.locator('#clip-status-'+key)).to_contain_text('Saved')
-        assert read_state(r)['website_clip_reviews']['existing:short:1']['choice']=='request_adjustment'
+        assert read_state(r)['website_clip_reviews']['existing:short:1']['feedback_area']=='boundaries'
         page.reload();expect(page.locator('#clip-feedback-'+key)).to_have_value('Preserve the complete answer')
         page.locator('#clip-playback-'+key).check()
         page.wait_for_function('document.querySelector(".clip-card video").readyState>=2')

@@ -161,3 +161,18 @@ late control movement. Browser tests assert the aspect ratio and actual POST/sav
 outcomes, draft restoration, rejection, thumbnail selection and frozen protections.
 Required CI and read-only production preservation remain release gates. Physical
 iPhone and live provider thumbnail acceptance remain separate unverified limits.
+
+## Dec 14 owner review change impact
+
+P03–P09, P12, P18 and P21–P23 govern the shared owner experience. The finished
+card owns playback, decisions and progressive publishing details. Candidate
+selection before rendering and comparison decisions retain their own evidence
+and cannot certify a final export. The previous adjustment endpoint remains
+available for historical records. Website feedback has no editorial sign.
+Retain the pinned AutoClip stage, inspector, presets, history and cover controls.
+Live previews use retained positions and are approximate until verified export.
+Run the portal workflow for future changes and exercise the documented brand,
+media, freeze and review state matrix. Never use owner records for fixture writes.
+The timing repair affects vertical review delivery only. The original Drive
+object, revision and destination receipts must remain byte-for-byte authoritative.
+Rollback uses the prior application revision without replaying any job.

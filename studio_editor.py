@@ -30,8 +30,8 @@ def data(request_id,state,asset,token,*,readonly=False):
     cfg=cover.get('cover_options') or dict(frame_time=min(.5,max(0,end-start-.05)),title_text=title,style='card')
     frozen=bool(clip['frozen'] or state.get('schedule_requested_at'))
     return dict(version=1,asset_id=asset,media_revision=clip['media_revision'],edit_version=edit.get('version',0),title=title,
-        duration=end-start,start=start,end=end,format='9:16',frozen=frozen,readonly=readonly,settings=settings,cues=cues,
-        media_url=f'/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/media',source_url=source_url,
+        duration=end-start,start=start,end=end,format='9:16',frozen=frozen,readonly=readonly,points=(clip.get('framing') or {}).get('points') or [],settings=settings,cues=cues,
+        media_url=f'/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/media?rev='+quote(clip['media_revision'],safe=''),source_url=source_url,
         cover_url=f'/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/cover' if ready else None,
         caption_positions={key:engine.caption_margin({**settings['style'],'position_preset':key})/1920*100 for key in ['upper','bottom','lower']},
         cover_allowed=bool(draft.get('video_title')),cover_ready=ready,cover=cfg,cover_request=(state.get('cover_requests') or {}).get(asset),

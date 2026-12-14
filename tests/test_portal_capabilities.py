@@ -13,5 +13,7 @@ def test_portal_capability_register_links_existing_contracts_and_tests():
         assert all(capability.get(k) for k in ('id','capability','intended_behavior','implementation','upstream','downstream','acceptance_criteria','tests','last_verified_deployment','verification_status','limitations'))
         for path in capability['implementation']+capability['tests']:
             assert (root/path).is_file(),(capability['id'],path)
+    required={'P03','P04','P06','P08','P09','P12','P18','P21','P22','P23'}
+    assert required <= {c['id'] for c in capabilities if c.get('change_impact') and 'tests/test_portal_studio.py' in c['tests']}
     assert 'docs/portal' in (root/'AGENTS.md').read_text()
     assert 'portal-browser' in (root/'.github/workflows/portal-regression.yml').read_text()

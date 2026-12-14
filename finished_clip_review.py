@@ -7,8 +7,14 @@ import json
 from audio_master_handoff import connect
 from batch_progress import selected_assets, copy_frozen
 
-REASONS = {'poor_topic', 'weak_hook', 'incomplete_thought', 'unnecessary_length',
-           'inaccurate_transcript', 'unsuitable_framing', 'bad_audio'}
+REASONS = {
+    'video_failure':'Video will not play', 'missing_audio':'Missing audio', 'bad_audio':'Poor audio',
+    'unsuitable_framing':'Incorrect framing', 'incorrect_captions':'Incorrect burned-in captions',
+    'inaccurate_transcript':'Inaccurate transcript', 'incomplete_thought':'Incomplete sentence or thought',
+    'missing_context':'Missing context', 'poor_topic':'Poor content selection', 'weak_hook':'Weak hook',
+    'unnecessary_length':'Unnecessary length', 'repetitive':'Repetitive content', 'other':'Other'}
+TECHNICAL = {'video_failure':'playback','missing_audio':'audio','bad_audio':'audio',
+             'unsuitable_framing':'framing','incorrect_captions':'caption','inaccurate_transcript':'transcript'}
 EDIT_FIELDS = {'boundaries', 'topic_context', 'caption', 'framing', 'audio'}
 PROOF = ('media_duration', 'video_stream', 'audio_stream', 'format_valid', 'export_edges')
 
@@ -96,7 +102,10 @@ def clips(request_id, state, comparisons=()):
             except (ValueError, TypeError, KeyError, RuntimeError):
                 reason = 'Editorial evidence for the changed excerpt needs review; the retained video is unchanged.'
         result.append(dict(vertical_settings=candidate.get('vertical_settings') or {},vertical_edit=(state.get('vertical_edits') or {}).get(asset) or {},asset_id=asset, format='9:16' if lane == 'short' else '16:9',
-            number=asset.rsplit(':', 1)[-1], title=candidate.get('title') or candidate.get('topic') or next(iter(candidate.get('topic_titles') or []),None) or candidate.get('main_theme') or ((state.get('result') or {}).get('analysis') or {}).get('main_theme') or 'Clip '+asset.rsplit(':',1)[-1],
+            number=asset.rsplit(':', 1)[-1], title=next((str(t).strip() for t in (
+                candidate.get('title'),candidate.get('topic'),next(iter(candidate.get('topic_titles') or []),None),
+                ' '.join(transcript.split()[:12]),candidate.get('main_theme'))
+                if t and str(t).strip().casefold() not in {'','untitled','untitled import'}),'Clip '+asset.rsplit(':',1)[-1]),
             transcript=transcript, reason=reason,
             category=candidate.get('category') or candidate.get('highlight_type') or 'Not recorded',
             topic_ids=candidate.get('topic_ids') or [], provenance=provenance,
@@ -162,6 +171,9 @@ def save(request_id, asset_id, body, *, authorization=None):
             media_revision=item['media_revision'], version=current.get('version', 0)+1,
             actor=str(row['user_id']), decided_at=datetime.now(timezone.utc).isoformat(),
             approval_scope='clip_editorial_only', native_invitation_authorized=False)
+        if choice=='reject':
+            decision.update(flagged=True,feedback_area=TECHNICAL.get(reason,'boundaries' if reason in
+                {'missing_context','incomplete_thought','unnecessary_length'} else 'other' if reason=='other' else 'selection'))
         decision['provenance']=dict(authorization or {'source':'internal_unverified'})
         decision['verification_status']='owner_attested' if (authorization or {}).get('source')=='owner_website' and (authorization or {}).get('session_sha256') else 'unverified'
         if state.get('preview_first_version')==1:
