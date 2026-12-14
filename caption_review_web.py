@@ -475,6 +475,7 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
   {__import__('clip_review_ui').sections(payload.get('comparisons', []), token)}
   </details>
 
+  {__import__('clip_review_ui').candidate_cards(payload.get('candidates', []),token) if payload.get('website_first') and not payload.get('preview_first') else ''}
   <section id="final"><h2>Final rendered video and copy approval</h2><section id="assets">{cards}</section></section>
 </main>
 

@@ -17,6 +17,7 @@ def test_studio_actual_edits_drafts_combined_request_and_return(portal_server,mo
         page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort());page.goto(url,wait_until='load')
         page.locator('[data-video-editor]>summary').first.click();expect(page.locator('[data-studio-ready]')).to_be_visible()
         expect(page.get_by_label('Framing mode')).to_have_value('auto')
+        dimensions=page.locator('.studio-canvas').bounding_box();assert abs(dimensions['width']/dimensions['height']-9/16)<.01
         page.get_by_label('Framing mode').select_option('single')
         page.get_by_label('Manual horizontal crop').fill('0.7')
         page.get_by_role('button',name='Burned-in captions',exact=True).click()
@@ -27,7 +28,10 @@ def test_studio_actual_edits_drafts_combined_request_and_return(portal_server,mo
         assert read_state(r)==before and executor.submit.call_count==0
         page.get_by_role('button',name='Return to clip',exact=True).click();expect(page.locator('.clip-card:visible>video')).to_be_visible()
         page.reload(wait_until='load');page.locator('[data-video-editor]>summary').first.click();expect(page.get_by_label('Framing mode')).to_have_value('single');expect(page.get_by_label('Manual horizontal crop')).to_have_value('0.7')
-        page.get_by_role('button',name='Generate Revised Preview',exact=True).click();expect(page.locator('[data-studio-status]')).to_contain_text('Revised preview requested')
+        with page.expect_response(lambda response:response.url.endswith('/video-settings') and response.request.method=='POST') as submitted:
+            page.get_by_role('button',name='Generate Revised Preview',exact=True).click()
+        assert submitted.value.status==200
+        expect(page.locator('[data-studio-status]')).to_contain_text('Revised preview requested')
         saved=read_state(r);options=saved['vertical_edits']['existing:short:1']['settings']
         assert options['manual_crop']==.7 and options['style']['font_preset']=='serif' and options['style']['position_preset']=='upper'
         assert list(options['caption_overrides'].values())==[original.upper()];assert executor.submit.call_count==1

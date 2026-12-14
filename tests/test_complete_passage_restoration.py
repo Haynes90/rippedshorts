@@ -128,8 +128,13 @@ def test_gallery_accounts_for_seven_without_admitting_five_holds_or_blocking_rea
         assert len(d['clips'])==2 and len(d['preview_statuses'])==7
         assert (d['preview_review_completed'],d['preview_review_total'])==(0,2)
         html=client.get('/review/'+p['token']).text
-        assert html.count('class="clip-card"')==2 and html.count('class="preview-status"')==5
-        assert '2/5 rendered previews available' in html and '0/2 rendered previews available' in html
-        assert 'awaiting boundary resolution' in html and 'NO_EVIDENCE_SUPPORTED_PROGRESS' not in html
+        assert html.count('class="clip-card"')==2 and html.count('class="preview-status"')==0
+        # The simplified owner gallery shows playable media; all seven dispositions
+        # and the existing diagnostic renderer remain available to authorized tools.
+        diagnostic=__import__('clip_review_ui').preview_status_sections(d['preview_statuses'])
+        assert diagnostic.count('class="preview-status"')==5
+        assert '2/5 rendered previews available' in diagnostic and '0/2 rendered previews available' in diagnostic
+        assert 'awaiting boundary resolution' in diagnostic and 'NO_EVIDENCE_SUPPORTED_PROGRESS' not in html
+        assert len(d['preview_statuses'])==7
         assert html.count('I watched this finished clip')==2
     assert p['read']()==before and len(p['calls'])==2
