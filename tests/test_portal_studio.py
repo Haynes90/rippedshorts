@@ -86,3 +86,81 @@ def test_reject_reason_feedback_next_is_durable_without_scheduling(portal_server
         page.get_by_role('button',name='Save Feedback & Next',exact=True).first.click();expect(page.locator('.clip-card:visible')).to_have_attribute('data-asset','existing:short:2')
         saved=read_state(r)['website_clip_reviews']['existing:short:1'];assert saved['choice']=='reject' and saved['reason']=='poor_topic' and 'redundant' in saved['feedback']
         assert calls==[] and not read_state(r).get('schedule_requested_at');browser.close()
+
+
+@pytest.mark.parametrize("brand,width",[("TDOG",390),("TCB",1365),("AGAPE_CHURCH",390),("",360)])
+def test_gallery_draft_presentation_and_website_feedback(portal_server,monkeypatch,brand,width):
+    from playwright.sync_api import sync_playwright,expect
+    import studio_editor
+    r,url,calls=portal_server
+    state=read_state(r)
+    state.update(show_id=brand,vid_title='')
+    state['topic_result']={'segments':[copy.deepcopy(state['result']['segments'][0])]}
+    state['topic_reviews']={'0':{'status':'rendered','segment_url':state['candidate_reviews']['0']['clip_url']}}
+    state['result']['segments'][0]['words']=[dict(start=10,end=12,text='A caption.')]
+    save_state(r,state)
+    before=read_state(r)
+    original=studio_editor.data
+    def source(*args,**kwargs):
+        data=original(*args,**kwargs)
+        return dict(data,start=0,end=3,duration=3,source_url=data['media_url'],
+                    points=[dict(start=0,mode='crop',crop_x=.3),dict(start=1,mode='crop',crop_x=.8)])
+    monkeypatch.setattr(studio_editor,'data',source)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        page=browser.new_page(viewport={'width':width,'height':900})
+        page.goto(url,wait_until='load')
+        expect(page.locator('h1')).to_have_text('Untitled import')
+        expect(page.locator('#progressText')).to_have_text('1 of 2 playable previews reviewed')
+        expect(page.get_by_role('button',name='Add Collaborator')).to_have_count(int(brand in {'TDOG','TCB'}))
+        expect(page.locator('.clip-card:visible')).to_have_count(1)
+        page.locator('[data-video-editor]>summary').click()
+        mode=page.get_by_label('Framing mode')
+        mode.select_option('active')
+        player=page.locator('.studio-canvas.draft video')
+        expect(player).to_have_css('object-position','30% 50%')
+        page.get_by_label('Editor playback position').fill('1.5')
+        expect(player).to_have_css('object-position','80% 50%')
+        mode.select_option('blurred')
+        expect(player).to_have_css('object-fit','contain')
+        expect(page.locator('.studio-canvas canvas')).to_be_visible()
+        page.get_by_label('Speaker position').select_option('right')
+        expect(mode).to_have_value('single')
+        expect(player).to_have_css('object-position','86% 50%')
+        page.get_by_label('Manual horizontal crop').fill('0.41')
+        expect(player).to_have_css('object-position','41% 50%')
+        page.get_by_role('button',name='Burned-in captions').click()
+        enabled=page.get_by_label('Enable burned-in captions')
+        enabled.uncheck()
+        overlay=page.locator('.studio-caption')
+        expect(overlay).to_have_count(0)
+        enabled.check()
+        expect(overlay).to_be_visible()
+        bottom=overlay.evaluate('e=>e.style.bottom')
+        page.get_by_label('Caption position').select_option('upper')
+        assert bottom!=overlay.evaluate('e=>e.style.bottom')
+        page.get_by_label('Caption color').select_option('cinema_yellow')
+        expect(overlay).to_have_css('color','rgb(255, 224, 76)')
+        page.get_by_text('Correct an individual caption').click()
+        page.get_by_label('Caption text 1').fill('Corrected words')
+        expect(overlay).to_have_text('Corrected words')
+        page.get_by_role('button',name='Thumbnail',exact=True).click()
+        page.get_by_label('Thumbnail frame time').fill('1.2')
+        page.wait_for_function('Math.abs(document.querySelector(".studio-art video").currentTime-1.2)<.1')
+        page.get_by_label('Thumbnail title text').fill('Fresh cover')
+        expect(page.locator('.studio-art strong')).to_have_text('Fresh cover')
+        page.get_by_role('button',name='Return to clip').click()
+        page.locator('[data-review-next]').click()
+        native=page.locator('.clip-card:visible')
+        expect(native.locator('.pill')).to_have_text('16:9')
+        expect(native.locator('[data-video-editor]')).to_have_count(0)
+        expect(native.locator('[data-native-edit]')).to_be_disabled()
+        expect(native.locator('[data-restart-preview]')).to_be_visible()
+        expect(native.locator('[data-review-problem] summary')).to_have_text('Reject')
+        expect(native.locator('[data-approve-next]')).to_have_text('Approve')
+        page.locator('#site-report summary').click()
+        page.locator('#site-message').fill('Test website issue')
+        page.get_by_role('button',name='Send website feedback').click()
+        expect(page.locator('#site-report p')).to_have_text('Website feedback saved.')
+        assert read_state(r)==before and not calls
+        browser.close()

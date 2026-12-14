@@ -8,7 +8,7 @@ def section():
       #creatorReview input:read-only {opacity:.85;}
     </style><section class="source" id="creatorReview"><div class="source-copy">
       <h2>Who's featured?</h2><p>Confirm once for all accepted clips in this batch. Source-channel suggestions do not prove someone appears.</p>
-      <div id="creatorChoices"></div><button type="button" class="secondary" onclick="addCreator()">Add a person</button>
+      <div id="creatorChoices"></div><button type="button" class="secondary" onclick="addCreator()">Add Collaborator</button>
       <p><label><input type="checkbox" id="creatorConfirmed"> I confirm the selected people, handles and choices (or no featured people).</label></p>
       <button type="button" class="primary" onclick="saveCreators()">Confirm batch creators</button><p id="creatorStatus"></p>
       <p>Choose up to 3 native Instagram collaborators. An invitation request is separate from the person accepting it. If Instagram rejects the collaborators, the delivery is held for review; it will not publish without them. Captions remain unchanged.</p>
@@ -42,9 +42,10 @@ if(state.creator_required){
  const saved=state.creator_approval;
  (saved?saved.creators.map(p=>({...p,selected:true})):(state.creator_suggestions||[]).map(p=>({...p,selected:state.creator_brand==='TDOG'&&!!p.recurring_host}))).forEach(addCreator);
  if(saved){document.getElementById('creatorConfirmed').checked=true;document.getElementById('creatorStatus').textContent='Batch creators confirmed.';}
-}else{document.getElementById('creatorReview').hidden=true;}
+}else{document.getElementById('creatorReview').textContent='Collaborators are unavailable for this brand.';}
+if(state.schedule_requested||state.review_read_only)document.querySelectorAll('#creatorReview input,#creatorReview select,#creatorReview button').forEach(control=>control.disabled=true);
 // UI drafts are not creator approval. Only the existing explicit save can confirm them.
-if(state.creator_required){
+if(state.creator_required&&!state.schedule_requested&&!state.review_read_only){
  const key='ripped-creators:'+TOKEN,revision=state.creator_approval?.approval_revision||0;
  const classes=['creator-selected','creator-name','creator-handle','creator-intent','creator-host','creator-source'];
  const panel=document.getElementById('creatorReview');

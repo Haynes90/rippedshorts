@@ -21,7 +21,7 @@ function StudioEditor({data,host}:{data:EditorData;host:Host}){
   setBusy(true);setMessage('Saving one combined video revision…');
   try{const result=await host.save(button,draft.settings);if(!result)throw new Error('Revision save is not confirmed. Check processing before retrying.');
    dispatch({type:'COMMIT_SAVED',serverDraft:{...draft,revision:result.video_edit?.version??draft.revision},preserveLocalIfChanged:true,sentSnapshot:JSON.stringify(draft)});
-   setMessage('Revised preview requested. The previous video remains playable; the new revision requires personal review.');
+   setMessage(result.video_edit?.status==='already_current'?'These settings already match this preview.':'Revised preview requested. Review the new video before approving it.');
   }catch(error){setMessage((error as Error).message)}finally{setBusy(false)}
  };
  const generateCover=async()=>{setBusy(true);setMessage('Generating from the selected frame of the current verified video…');try{const next=await host.generateCover(draft.cover);setCurrent(next);setMessage(next.cover_ready?'Thumbnail ready. Review it, then confirm the selection.':'Thumbnail request saved; check its current status before retrying.')}catch(error){setMessage((error as Error).message)}finally{setBusy(false)}};
@@ -36,4 +36,4 @@ function StudioEditor({data,host}:{data:EditorData;host:Host}){
  </div>
 }
 const roots=new WeakMap<Element,Root>();
-(window as any).RippedStudio={mount(element:Element,data:EditorData,host:Host){let root=roots.get(element);if(!root){root=createRoot(element);roots.set(element,root)}root.render(<StudioEditor key={data.asset_id+':'+data.media_revision} data={data} host={host}/>)}};
+(window as any).RippedStudio={mount(element:Element,data:EditorData,host:Host){let root=roots.get(element);if(!root){root=createRoot(element);roots.set(element,root)}root.render(<StudioEditor key={[data.asset_id,data.media_revision,data.edit_version,data.title,data.cover_allowed,data.frozen,data.readonly].join(':')} data={data} host={host}/>)}};

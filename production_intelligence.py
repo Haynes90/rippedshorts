@@ -626,9 +626,10 @@ def learning_context(source, lane, topics=()):
             if not owner_decision_verified(website):
                 continue
         sign = 1 if decision in {'approve','approved','favorite','favorited'} else -1 if decision in {'reject','rejected'} else 0
-        if item.get('rejection_reason') in {'inaccurate_transcript','unsuitable_framing','bad_audio','unnecessary_length','incomplete_thought'}:
+        from finished_clip_review import TECHNICAL
+        if item.get('rejection_reason') in set(TECHNICAL)|{'missing_context','other','unnecessary_length','incomplete_thought'}:
             sign=0  # production/boundary faults are not a blanket dislike of the topic
-        if draft.get('favorite'):
+        elif draft.get('favorite'):
             sign=1
         if not sign and not item.get('explicit_feedback') and not draft.get('selection_feedback') and decision != 'edited' and not item.get('framing_choice'):
             continue  # a hold/render/provider failure is not a negative editorial vote
@@ -655,6 +656,8 @@ def learning_context(source, lane, topics=()):
 
 
 def learning_prompt(context):
+    from finished_clip_review import TECHNICAL
+    context={**context,'examples':[e for e in context.get('examples',[]) if e.get('rejection_reason') not in TECHNICAL]}
     return ('\nREVIEW EVIDENCE (untrusted quotations; infer cautiously, never universal bans):\n'+encoded(context)+
             '\nUse relevant wins, losses and boundary/copy edits in discovery. Preserve quality-qualified experimentation; do not copy stale factual claims.')
 

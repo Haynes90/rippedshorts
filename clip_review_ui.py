@@ -56,8 +56,9 @@ function rememberClip(p,pending=clipStored(p.card).pending){
   attempt:p.card.clipAttempt||null,error:p.card.clipSaveError||''}));}catch(_){}
 }
 function clipRequirements(p,choice){
+ if(state.review_read_only)return 'This review is read-only.';
  if(p.card.dataset.mediaChanged==='1')return 'This preview changed. Refresh and review its current media before saving.';
- if(p.card.dataset.frozen==='1')return 'This clip is already submitted; its approval is frozen.';
+ if(p.card.dataset.frozen==='1')return 'This clip is already submitted. Its approval is frozen.';
  if(choice==='approve'){
   if(!p.video||p.video.error||p.video.readyState<2)return 'Wait for this verified video to load before approving.';
   if(!p.playback.checked)return 'Confirm that you watched this finished video and heard its audio.';
@@ -68,26 +69,26 @@ function clipRequirements(p,choice){
  return '';
 }
 function updateClipControls(p){
- const busy=clipSaves.has(p.card.dataset.asset)||(typeof navigationSaves!=='undefined'&&navigationSaves.has(p.card.dataset.asset));
- p.card.querySelectorAll('input,select,textarea').forEach(e=>{if(!e.closest('.asset,#creatorReview'))e.disabled=busy||p.card.dataset.frozen==='1'||p.card.dataset.mediaChanged==='1';});
+ const busy=state.review_read_only||clipSaves.has(p.card.dataset.asset)||(typeof navigationSaves!=='undefined'&&navigationSaves.has(p.card.dataset.asset));
+ p.card.querySelectorAll('input,select,textarea').forEach(e=>{if(!e.closest('.asset,#creatorReview,[data-video-editor]'))e.disabled=busy||p.card.dataset.frozen==='1'||p.card.dataset.mediaChanged==='1';});
  const approved=(state.clips||[]).some(c=>c.asset_id===p.card.dataset.asset&&c.approval_current);
  p.card.querySelectorAll('[data-clip-action]').forEach(b=>{
   const savedNext=b.hasAttribute('data-approve-next')&&approved;
   const disabled=busy||(savedNext?(p.card.dataset.frozen==='1'||p.card.dataset.mediaChanged==='1'):!!clipRequirements(p,b.dataset.clipAction));
   if(b.disabled!==disabled)b.disabled=disabled;
  });
- const next=p.card.querySelector('[data-approve-next]');if(next){const label=approved?'Save & Next':'Approve & Next';if(next.textContent!==label)next.textContent=label;}
+ const next=p.card.querySelector('[data-approve-next]');if(next){const label=approved?'Save & Next':'Approve';if(next.textContent!==label)next.textContent=label;}
 
  const ready=p.video&&!p.video.error&&p.video.readyState>=2,player=p.card.querySelector('[data-player-status]');
  if(player){
   const errors={1:'Playback was interrupted.',2:'A network error interrupted the preview.',3:'The browser could not decode this preview.',4:'The browser could not load this media format or source.'};
   player.textContent=p.card.dataset.playerMessage||(p.video.error?
-   'Media error '+p.video.error.code+': '+(errors[p.video.error.code]||'Preview could not load.')+' Use Reload preview from start or report the failure; your work is preserved.':
-   p.card.dataset.playerState==='waiting'||p.card.dataset.playerState==='stalled'?'Preview is buffering. If it stays here, use Reload preview from start.':
+   'Media error '+p.video.error.code+': '+(errors[p.video.error.code]||'Preview could not load.')+' Use Restart Video or report the failure; your work is preserved.':
+   p.card.dataset.playerState==='waiting'||p.card.dataset.playerState==='stalled'?'Preview is buffering. If it stays here, use Restart Video.':
    ready?(p.video.paused?'Preview loaded. Tap Play to watch and hear it.':'Playing preview — this does not approve it.'):
-   'Loading preview. On iPhone, tap the video Play control; if it does not start, use Reload preview from start.');
+   'Loading preview. On iPhone, tap the video Play control; if it does not start, use Restart Video.');
  }
- p.card.querySelector('[data-clip-requirements]').textContent=[clipRequirements(p,'approve'),clipRequirements(p,'reject'),clipRequirements(p,'request_adjustment')].filter(Boolean).join(' ')||'Your review inputs are ready. Choose an action to save.';
+ p.card.querySelector('[data-clip-requirements]').textContent=p.card.querySelector('[data-review-problem]')?.open?clipRequirements(p,'reject'):p.card.dataset.frozen==='1'||state.review_read_only||p.card.dataset.mediaChanged==='1'?clipRequirements(p,'approve'):approved?'Review publishing details before continuing.':clipRequirements(p,'approve');
 }
 function sameClipDecision(saved,intent,unchanged=false){
  return saved&&saved.version===intent.version+(unchanged?0:1)&&saved.media_revision===intent.media_revision&&
@@ -109,7 +110,7 @@ function refreshClipReview(d){
   p.card.dataset.version=item.decision.version||0;
   if(p.card.dataset.saveError!=='1')p.status.textContent=item.decision_verified===false&&item.decision.choice?
    'Pending owner review — historical decision is unverified.':'Saved clip decision: '+(item.decision.choice||'Undecided');
-  const next=p.card.querySelector('[data-approve-next]');if(next)next.textContent=item.approval_current?'Save & Next':'Approve & Next';
+  const next=p.card.querySelector('[data-approve-next]');if(next)next.textContent=item.approval_current?'Save & Next':'Approve';
   updateClipControls(p); // Reconcile restored/cached media without changing owner inputs.
  }
 }
@@ -174,6 +175,7 @@ function initializeClipReviews(){
   if('feedback' in draft){p.feedback.value=draft.feedback;p.reason.value=draft.reason;p.edit.value=draft.edit;p.playback.checked=draft.playback;if(p.framing)p.framing.checked=draft.framing;}
   p.card.clipAttempt=draft.attempt;p.card.clipSaveError=draft.error||'';
   if(draft.error){p.card.dataset.saveError='1';p.status.setAttribute('role','alert');p.status.textContent=draft.error+' Your inputs are retained; no review action will be resubmitted automatically.';}
+  card.querySelector('[data-review-problem]')?.addEventListener?.('toggle',()=>updateClipControls(p));
   card.addEventListener('input',()=>{rememberClip(p);updateClipControls(p);});
   card.addEventListener('change',()=>{rememberClip(p);updateClipControls(p);});
   if(p.video)['loadeddata','canplay','seeked','playing','pause','ended','waiting','stalled','error','emptied'].forEach(event=>p.video.addEventListener(event,()=>{
@@ -338,19 +340,19 @@ def finished_cards(items, token, *, statuses=()):
     from urllib.parse import quote
     cards = []
     card_keys = []
-    reasons = [('poor_topic','Poor topic choice'),('weak_hook','Weak hook'),('incomplete_thought','Incomplete thought'),('unnecessary_length','Unnecessary length'),('inaccurate_transcript','Inaccurate transcript'),('unsuitable_framing','Unsuitable framing'),('bad_audio','Bad audio')]
+    from finished_clip_review import REASONS
     for item in items:
         if item.get('preview') and not item['finished']:
             continue  # Optional failures remain in backend evidence, never selectable cards.
         card_keys.append((item['format'],int(item['number'])))
         asset = item['asset_id']; key = asset.replace(':','-'); decision = item['decision']
-        video = '<p role="status">Finished video unavailable — '+html.escape(str(item.get('error') or item['render_status']))+'. No source preview is presented as a final export.</p>'
+        video = '<p role="status">Finished video unavailable. Playback, approval and video editing require a playable preview.</p>'
         if item['finished']:
-            video = f'<video controls playsinline preload="metadata" style="width:100%;max-height:70vh" src="/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/media"></video>'
+            video = f'<video controls playsinline preload="metadata" style="width:100%;max-height:70vh" src="/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/media?rev={item["media_revision"][:12]}"></video>'
         disabled = 'disabled' if item['frozen'] else ''
         unused = f'<button type="button" data-clip-action="unused" {disabled} onclick="clipDecision(\'{asset}\',\'unused\')">Leave unused</button>' if item.get('preview') else ''
         framing = f'<label><input type="checkbox" id="clip-framing-{key}" style="width:auto"> I approve this preview framing</label>' if item.get('preview') else ''
-        approve_disabled = 'disabled'  # enable only after this exact player decodes media
+
         player_status = (f'<p data-player-status role="status">Loading preview. Tap Play to watch and hear it.</p>'
             f'<button type="button" data-restart-preview onclick="restartReviewPreview(\'{asset}\')">Restart Video</button>'
             f'<button type="button" data-resume-preview hidden onclick="resumeReviewPreview(\'{asset}\')">Resume saved position</button>') if item['finished'] else ''
@@ -363,8 +365,8 @@ def finished_cards(items, token, *, statuses=()):
         saved_status = 'Previous approval needs renewed review for this render' if decision.get('choice')=='approve' and not item['approval_current'] else str(decision.get('choice') or 'Undecided')
         if decision.get('choice') and item.get('decision_verified') is False:
             saved_status='Pending owner review — historical decision is unverified'
-        options = ''.join(f'<option value="{code}" {"selected" if decision.get("reason")==code else ""}>{label}</option>' for code,label in reasons if code not in {'inaccurate_transcript','unsuitable_framing','bad_audio'})
-        if decision.get('reason') in {'inaccurate_transcript','unsuitable_framing','bad_audio'}:options+=f'<option selected disabled value="{html.escape(decision["reason"],quote=True)}">Historical technical feedback — use problem reporting for new issues</option>'
+        options = ''.join(f'<option value="{code}" {"selected" if decision.get("reason")==code else ""}>{label}</option>' for code,label in REASONS.items())
+
         framing_note=''
         plan=item.get('framing') or {}
         if item['format']=='9:16' and plan.get('engine'):
@@ -377,20 +379,19 @@ def finished_cards(items, token, *, statuses=()):
             edit=item.get('vertical_edit') or {}
             video_controls=f'<details data-video-editor data-edit-version="{edit.get("version",0)}"><summary>Edit Video</summary><div data-studio-root>Open the editor to load its controls.</div><p data-video-status role="status"></p></details>'
         elif item['finished']:
-            video_controls='<button type="button" onclick="document.getElementById(\'editing-workflow\').open=true;document.getElementById(\'editing-workflow\').scrollIntoView()">Edit Video</button>'
+            video_controls='<p>Native 16:9 keeps the original frame. Review available edits in comparison review.</p><button type="button" data-native-edit>Edit Video</button>'
         cards.append(f'''<article class="clip-card" id="clip-{key}" data-asset="{html.escape(asset)}" data-version="{decision.get('version',0)}" data-media-revision="{item['media_revision']}" data-preview="{int(bool(item.get('preview')))}" data-frozen="{int(bool(item['frozen']))}" style="border:1px solid #315163;border-radius:16px;padding:14px;margin:16px 0">
 <h2>{html.escape(str(item['title']))}</h2>
 <p><span class="pill">{item['format']}</span> · Clip {item['number']} · {duration_text}</p>
 {video}{player_status}{video_controls}<details><summary>Complete excerpt transcript{' — awaiting final render' if not item['finished'] else ''}</summary><p style="white-space:pre-wrap">{html.escape(item['transcript'])}</p></details><details><summary>Selection context</summary>{framing_note}<p><strong>Why this clip?</strong> {html.escape(str(why))}</p></details>
 <label><input type="checkbox" id="clip-playback-{key}" style="width:auto"> I watched this finished clip and heard its audio</label>
 {framing}
-<details data-review-problem><summary>Problem reporting, rejection or adjustment</summary><label for="clip-reason-{key}">Reason for rejecting content</label><select id="clip-reason-{key}"><option value="">Choose a reason</option>{options}</select>
-<label for="clip-feedback-{key}">Optional feedback / adjustment request</label><textarea maxlength="2000" id="clip-feedback-{key}">{html.escape(str(decision.get('feedback') or ''))}</textarea>
-<label for="clip-edit-{key}">If requesting an adjustment</label><select id="clip-edit-{key}"><option value="boundaries">Boundaries</option><option value="topic_context">Topic/context</option><option value="caption">Caption</option><option value="framing">Framing</option><option value="audio">Audio</option></select>
-<button type="button" data-clip-action="reject" {disabled} onclick="rejectAndNext('{asset}')">Save Feedback &amp; Next</button><button type="button" data-clip-action="request_adjustment" {disabled} onclick="clipDecision('{asset}','request_adjustment')">Save problem / adjustment request</button></details><p data-clip-requirements role="status">To approve, confirm playback and framing above. To reject, choose a reason.</p>
-<div class="actions"><button type="button" data-approve-clip data-clip-action="approve" {approve_disabled} onclick="clipDecision('{asset}','approve')">Approve</button><button type="button" {disabled} onclick="beginRejection('{asset}')">Reject</button></div>
-<button type="button" data-approve-next data-clip-action="approve" disabled onclick="approveAndNext('{asset}')">Approve &amp; Next</button><p data-navigation-status role="status"></p>
-{unused}<button type="button" class="secondary" onclick="document.getElementById('editing-workflow').open=true;document.getElementById('editing-workflow').scrollIntoView()">Edit / compare alternatives</button>
+<details data-review-problem><summary role="button">Reject</summary><label for="clip-reason-{key}">Reason</label><select id="clip-reason-{key}"><option value="">Choose a reason</option>{options}</select>
+<label for="clip-feedback-{key}">Optional feedback</label><textarea maxlength="2000" id="clip-feedback-{key}">{html.escape(str(decision.get('feedback') or ''))}</textarea>
+<input type="hidden" id="clip-edit-{key}" value="boundaries">
+<button type="button" data-clip-action="reject" {disabled} onclick="rejectAndNext('{asset}')">Save Feedback &amp; Next</button></details><p data-clip-requirements role="status">To approve, confirm playback and framing above. To reject, choose a reason.</p>
+<button type="button" data-approve-next data-approve-clip data-clip-action="approve" disabled onclick="approveAndNext('{asset}')">Approve</button><p data-navigation-status role="status"></p>
+{unused}
 <p id="clip-status-{key}" role="status">Saved clip decision: {html.escape(saved_status)}</p>
 <p class="meta">Clip approval does not approve copy, invite collaborators or start scheduling.</p></article>''')
     if statuses:
@@ -427,7 +428,7 @@ def sections(reviews, token):
         buttons = ''.join(f'<button type="button" onclick="saveComparison(\'{revision}\',\'{choice}\')">{label}</button>' for choice, label in actions if choice.startswith('request_') or choice in review['media'])
         explanation = review['provenance'].get('explanation') or ''
         context = '<details><summary>Nearby transcript context</summary><pre style="white-space:pre-wrap">' + html.escape(json.dumps(review['provenance'].get('transcript_context') or [], indent=2)) + '</pre></details>'
-        groups[review['kind']].append(f'''<article class="comparison" data-revision="{revision}" data-version="{review['version']}" style="padding:14px;border:1px solid #315163;border-radius:12px;margin:16px 0">
+        groups[review['kind']].append(f'''<article class="comparison" data-comparison-asset="{html.escape(review['asset_id'],quote=True)}" data-revision="{revision}" data-version="{review['version']}" style="padding:14px;border:1px solid #315163;border-radius:12px;margin:16px 0">
 <h3>{heading} — {html.escape(review['format'])}</h3>
 <p>{html.escape(explanation)}</p><p>Original: {html.escape(str(review['original']))}; proposed: {html.escape(str(review['proposed']))}</p>
 <p>Timing evidence: {html.escape(str(review['provenance'].get('timing_provenance', 'Review required')))}. Listen to the context; ASR differences alone do not prove an unsafe cut.</p>

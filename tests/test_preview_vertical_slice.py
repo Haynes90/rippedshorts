@@ -70,7 +70,7 @@ def test_playable_before_selection_then_reuse_after_caption_edit_and_new_connect
         data=client.get(base).json();ready=[c for c in data['clips'] if c['finished']]
         assert len(ready)==2 and {c['format'] for c in ready}=={'9:16','16:9'}
         html=client.get('/review/'+p['token']).text
-        assert '<video controls' in html and 'Leave unused' in html and 'Watch previews' in html
+        assert '<video controls' in html and 'Leave unused' in html and 'Review clips' in html
         for item in ready:
             media=client.get(base+'/clip/'+item['asset_id']+'/media')
             assert media.status_code==200 and media.content==p['blobs'][item['media_url'].split('/d/')[1].split('/')[0]]
