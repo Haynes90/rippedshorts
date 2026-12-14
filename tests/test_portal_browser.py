@@ -139,7 +139,7 @@ def test_rendered_review_actions_persist_without_scheduling(portal_server):
         page.evaluate("Promise.all([clipDecision('existing:short:1','approve'),clipDecision('existing:short:1','approve')])")
         saved=read_state(r)['website_clip_reviews']['existing:short:1']
         assert saved['choice']=='approve' and saved['version']==before+1
-        page.reload();expect(page.locator('#progressText')).to_contain_text('1/1')
+        page.reload();expect(page.locator('#progressText')).to_contain_text('1 of 1')
         assert calls==[] and not read_state(r).get('schedule_requested_at')
         browser.close()
 
@@ -206,7 +206,7 @@ def test_rendered_collaborators_and_scheduling_hold_survive_reload(portal_server
         page=browser.new_page(viewport={'width':390,'height':900})
         page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort())
         page.goto(url,wait_until='domcontentloaded')
-        page.locator('#batch-publishing > summary').click()
+        if not page.locator('#batch-publishing').evaluate('(e)=>e.open'):page.locator('#batch-publishing > summary').click()
         page.evaluate('addCreator()')
         person=page.locator('.creator-choice').last
         person.locator('.creator-selected').check()
@@ -214,7 +214,7 @@ def test_rendered_collaborators_and_scheduling_hold_survive_reload(portal_server
         person.locator('.creator-handle').fill('fixture_guest')
         person.locator('.creator-intent').select_option('invite')
         page.reload()
-        page.locator('#batch-publishing > summary').click()
+        if not page.locator('#batch-publishing').evaluate('(e)=>e.open'):page.locator('#batch-publishing > summary').click()
         expect(page.locator('.creator-handle').last).to_have_value('fixture_guest')
         expect(page.locator('#creatorStatus')).to_contain_text('Unsaved collaborator choices restored')
         page.locator('#creatorConfirmed').check()
@@ -235,37 +235,32 @@ def test_rendered_collaborators_and_scheduling_hold_survive_reload(portal_server
 
 
 def test_vertical_settings_restore_and_ambiguous_save_without_owner_decisions(portal_server,monkeypatch):
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import sync_playwright,expect
     r,url,_=portal_server
     import vertical_edits
-    worker=Mock();monkeypatch.setattr(vertical_edits,'run',worker)
-    before=read_state(r)
-    with sync_playwright() as playwright:
-        browser=getattr(playwright,os.getenv('PORTAL_BROWSER','chromium')).launch()
-        page=browser.new_page(viewport={'width':390,'height':844})
-        page.goto(url);editor=page.locator('[data-video-editor]').first
-        editor.locator('summary').click()
-        assert editor.locator('[data-video-style]').input_value()=='classic_white'
-        editor.locator('[data-video-mode]').select_option('blurred')
-        editor.locator('[data-video-captions]').uncheck()
-        page.reload();editor=page.locator('[data-video-editor]').first
-        editor.locator('summary').click()
-        assert editor.locator('[data-video-mode]').input_value()=='blurred'
-        assert not editor.locator('[data-video-captions]').is_checked()
+    worker=Mock();monkeypatch.setattr(vertical_edits,'run',worker);before=read_state(r)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':844})
+        page.goto(url);page.locator('[data-video-editor]>summary').first.click()
+        page.get_by_role('button',name='Burned-in captions',exact=True).click()
+        expect(page.get_by_label('Caption color',exact=True)).to_have_value('classic_white')
+        page.get_by_label('Enable burned-in captions').uncheck()
+        page.get_by_role('button',name='Framing',exact=True).click();page.get_by_label('Framing mode').select_option('blurred')
+        page.reload();page.locator('[data-video-editor]>summary').first.click()
+        expect(page.get_by_label('Framing mode')).to_have_value('blurred')
+        page.get_by_role('button',name='Burned-in captions',exact=True).click();expect(page.get_by_label('Enable burned-in captions')).not_to_be_checked()
         assert not read_state(r).get('vertical_edits')
         posts=[]
         def ambiguous(route):
-            response=route.fetch();posts.append({'url':route.request.url,'status':response.status,'body':response.text()})
-            route.fulfill(status=502,content_type='text/plain',body='isolated interrupted response')
+            response=route.fetch();posts.append({'status':response.status,'body':response.text()});route.fulfill(status=502,content_type='text/plain',body='isolated interrupted response')
         page.route('**/video-settings',ambiguous)
-        editor.locator('[data-video-generate]').click()
-        try:page.wait_for_function("document.querySelector('[data-video-status]').textContent.includes('reconciled')",timeout=5000)
-        except Exception:
-            raise AssertionError({'status':editor.locator('[data-video-status]').text_content(),'posts':posts,'saved_edits':read_state(r).get('vertical_edits')})
+        page.get_by_role('button',name='Generate Revised Preview',exact=True).click()
+        expect(page.locator('[data-video-status]').first).to_contain_text('reconciled')
         after=read_state(r)
         assert len(posts)==1 and after['website_clip_reviews']==before['website_clip_reviews']
         assert len(after['vertical_edits'])==1 and not after.get('schedule_requested_at')
         browser.close()
+
 
 
 def test_title_cover_selection_refresh_and_interrupted_save(selectable,portal_server):

@@ -7,6 +7,15 @@ from test_finished_clip_review import read_state, save_state
 
 pytestmark=pytest.mark.skipif(os.getenv('PORTAL_BROWSER_TESTS')!='1',reason='Dedicated browser gate')
 
+def restored_mode(page):
+    page.locator('[data-video-editor]>summary').first.click()
+    from playwright.sync_api import expect
+    expect(page.get_by_label('Framing mode')).to_have_value('blurred')
+    value=page.get_by_label('Framing mode').input_value()
+    page.get_by_role('button',name='Return to clip',exact=True).click()
+    return value
+
+
 def two_clips(r):
     state=read_state(r)
     state['result']['segments'].append(copy.deepcopy(state['result']['segments'][0]))
@@ -31,16 +40,17 @@ def test_single_clip_entry_swipe_drafts_refresh_and_player_controls(portal_serve
         expect(page.locator('.clip-card:visible')).to_have_attribute('data-asset','existing:short:1')
         assert page.evaluate('location.hash')=='#clip-existing-short-1'
         assert page.locator('.clip-card:visible').bounding_box()['y']<260
-        assert not page.locator('#workflow-test-status').evaluate('(e)=>e.open')
+        assert page.locator('#workflow-test-status').count()==0
         page.locator('#caption-0').fill('Unsaved exact social caption 🌱')
         page.locator('[data-video-editor] summary').first.click()
-        page.locator('[data-video-mode]').first.select_option('blurred')
-        video=page.locator('.clip-card:visible video')
+        page.get_by_label('Framing mode').select_option('blurred')
+        page.get_by_role('button',name='Return to clip',exact=True).click()
+        video=page.locator('.clip-card:visible > video')
         video.evaluate('(v)=>{v.muted=true;return v.play();}')
         page.wait_for_function('document.querySelector(".clip-card:not([hidden]) video").currentTime>.1')
         video.evaluate('(v)=>{v.pause();v.currentTime=.6;}')
         page.wait_for_function('Math.abs(document.querySelector(".clip-card:not([hidden]) video").currentTime-.6)<.2')
-        swipe(page,'.clip-card:visible video')
+        swipe(page,'.clip-card:visible > video')
         assert page.evaluate('activeReviewAsset')=='existing:short:1'
         swipe(page,'.clip-card:visible > h2',y2=400)
         assert page.evaluate('activeReviewAsset')=='existing:short:1'
@@ -50,19 +60,19 @@ def test_single_clip_entry_swipe_drafts_refresh_and_player_controls(portal_serve
         page.locator('[data-review-previous]').click()
         expect(page.locator('#caption-0')).to_have_value('Unsaved exact social caption 🌱')
         assert video.evaluate('(v)=>v.paused&&v.currentTime>=.4')
-        assert page.locator('[data-video-mode]').first.input_value()=='blurred'
+        assert restored_mode(page)=='blurred'
         page.locator('[data-review-next]').click();page.reload(wait_until='load')
         expect(page.locator('.clip-card:visible')).to_have_attribute('data-asset','existing:short:2')
         page.locator('[data-review-previous]').click()
         expect(page.locator('#caption-0')).to_have_value('Unsaved exact social caption 🌱')
-        assert page.locator('[data-video-mode]').first.input_value()=='blurred'
+        assert restored_mode(page)=='blurred'
         page.locator('[data-publishing-details] summary').first.click()
         expect(page.locator('#caption-0')).to_be_hidden()
         page.locator('[data-publishing-details] summary').first.click()
         page.locator('[data-thumbnail-details] summary').first.click()
         expect(page.locator('#thumbnail-0')).to_be_visible()
         expect(page.locator('#thumbnail-0')).to_be_disabled()
-        page.locator('#batch-publishing summary').click()
+        if not page.locator('#batch-publishing').evaluate('(e)=>e.open'):page.locator('#batch-publishing summary').click()
         expect(page.locator('#creatorReview')).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         assert read_state(r)==before and calls==[] and errors==[]

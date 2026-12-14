@@ -6,10 +6,16 @@ from urllib.parse import quote
 
 FINISHED_REVIEW_SCRIPT = r'''<script>
 const clipSaves=new Map();
-async function saveVideoSettings(button){
+function sameVideoSettings(saved,submitted){
+ const normalize=value=>{const copy={...value,engine:value.engine||saved.engine};if(copy.manual_crop==null)delete copy.manual_crop;if(copy.caption_overrides&&Object.keys(copy.caption_overrides).length===0)delete copy.caption_overrides;
+  const sort=v=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sort(v[k])])):Array.isArray(v)?v.map(sort):v;return JSON.stringify(sort(copy));};
+ return normalize(saved)===normalize(submitted);
+}
+
+async function saveVideoSettings(button,suppliedSettings=null){
  const editor=button.closest('[data-video-editor]'),card=button.closest('[data-asset]'),status=editor.querySelector('[data-video-status]');
  if(button.disabled)return;button.disabled=true;
- const settings={mode:editor.querySelector('[data-video-mode]').value,speaker:editor.querySelector('[data-video-speaker]').value,captions:editor.querySelector('[data-video-captions]').checked,style:{...JSON.parse(editor.dataset.videoStyleSettings||'{}'),color_preset:editor.querySelector('[data-video-style]').value}};
+ const settings=suppliedSettings||{mode:editor.querySelector('[data-video-mode]').value,speaker:editor.querySelector('[data-video-speaker]').value,captions:editor.querySelector('[data-video-captions]').checked,style:{...JSON.parse(editor.dataset.videoStyleSettings||'{}'),color_preset:editor.querySelector('[data-video-style]').value}};
  const body={settings,media_revision:card.dataset.mediaRevision,version:Number(editor.dataset.editVersion)};
  const key='ripped-video:'+TOKEN+':'+card.dataset.asset+':'+card.dataset.mediaRevision;
  try{localStorage.setItem(key,JSON.stringify(body));}catch(_){}
@@ -20,10 +26,11 @@ async function saveVideoSettings(button){
   editor.dataset.editVersion=result.video_edit.version;
   status.textContent='Saved revision request: '+result.video_edit.status+'. Your existing preview and review history are preserved. Refresh after processing to review the new media.';
   try{localStorage.removeItem(key);}catch(_){}
+  return result;
  }catch(error){
   try{
    const data=await readClipReview(),saved=data.clips.find(c=>c.asset_id===card.dataset.asset)?.vertical_edit;
-   if(saved&&saved.media_revision===body.media_revision&&saved.settings.mode===settings.mode&&saved.settings.speaker===settings.speaker&&saved.settings.captions===settings.captions&&saved.settings.style.color_preset===settings.style.color_preset){editor.dataset.editVersion=saved.version;status.textContent='Saved request reconciled: '+saved.status+'. No duplicate revision submitted.';return;}
+   if(saved&&saved.media_revision===body.media_revision&&sameVideoSettings(saved.settings,settings)){editor.dataset.editVersion=saved.version;status.textContent='Saved request reconciled: '+saved.status+'. No duplicate revision submitted.';return {video_edit:saved};}
   }catch(_){}
   status.textContent='Save not confirmed: '+error.message+'. Your settings remain here. Check current processing status before retrying.';
  }finally{button.disabled=false;}
@@ -162,12 +169,7 @@ function initializeClipReviews(){
   if(card.dataset.clipInitialized)return;card.dataset.clipInitialized='1';
   const p=clipParts(card.dataset.asset),draft=clipStored(card);
   const videoEditor=card.querySelector('[data-video-editor]');
-  if(videoEditor){
-   videoEditor.querySelector('[data-video-speaker]').value=videoEditor.dataset.videoSpeakerValue||'left';
-   const videoKey='ripped-video:'+TOKEN+':'+card.dataset.asset+':'+card.dataset.mediaRevision;
-   try{const saved=JSON.parse(localStorage.getItem(videoKey)||'null');if(saved?.settings){const v=saved.settings;videoEditor.querySelector('[data-video-mode]').value=v.mode;videoEditor.querySelector('[data-video-speaker]').value=v.speaker;videoEditor.querySelector('[data-video-captions]').checked=v.captions;videoEditor.querySelector('[data-video-style]').value=v.style.color_preset;videoEditor.querySelector('[data-video-status]').textContent='Unsaved video settings restored. No processing was started.';}}catch(_){}
-   videoEditor.addEventListener('change',()=>{try{localStorage.setItem(videoKey,JSON.stringify({settings:{mode:videoEditor.querySelector('[data-video-mode]').value,speaker:videoEditor.querySelector('[data-video-speaker]').value,captions:videoEditor.querySelector('[data-video-captions]').checked,style:{...JSON.parse(videoEditor.dataset.videoStyleSettings||'{}'),color_preset:videoEditor.querySelector('[data-video-style]').value}}}));}catch(_){}});
-  }
+  if(videoEditor)videoEditor.addEventListener('toggle',()=>openStudio(videoEditor));
 
   if('feedback' in draft){p.feedback.value=draft.feedback;p.reason.value=draft.reason;p.edit.value=draft.edit;p.playback.checked=draft.playback;if(p.framing)p.framing.checked=draft.framing;}
   p.card.clipAttempt=draft.attempt;p.card.clipSaveError=draft.error||'';
@@ -350,7 +352,7 @@ def finished_cards(items, token, *, statuses=()):
         framing = f'<label><input type="checkbox" id="clip-framing-{key}" style="width:auto"> I approve this preview framing</label>' if item.get('preview') else ''
         approve_disabled = 'disabled'  # enable only after this exact player decodes media
         player_status = (f'<p data-player-status role="status">Loading preview. Tap Play to watch and hear it.</p>'
-            f'<button type="button" data-restart-preview onclick="restartReviewPreview(\'{asset}\')">Reload preview from start</button>'
+            f'<button type="button" data-restart-preview onclick="restartReviewPreview(\'{asset}\')">Restart Video</button>'
             f'<button type="button" data-resume-preview hidden onclick="resumeReviewPreview(\'{asset}\')">Resume saved position</button>') if item['finished'] else ''
         why = item.get('reason') or 'No selection explanation was saved for this legacy candidate.'
         try:
@@ -361,7 +363,8 @@ def finished_cards(items, token, *, statuses=()):
         saved_status = 'Previous approval needs renewed review for this render' if decision.get('choice')=='approve' and not item['approval_current'] else str(decision.get('choice') or 'Undecided')
         if decision.get('choice') and item.get('decision_verified') is False:
             saved_status='Pending owner review — historical decision is unverified'
-        options = ''.join(f'<option value="{code}" {"selected" if decision.get("reason")==code else ""}>{label}</option>' for code,label in reasons)
+        options = ''.join(f'<option value="{code}" {"selected" if decision.get("reason")==code else ""}>{label}</option>' for code,label in reasons if code not in {'inaccurate_transcript','unsuitable_framing','bad_audio'})
+        if decision.get('reason') in {'inaccurate_transcript','unsuitable_framing','bad_audio'}:options+=f'<option selected disabled value="{html.escape(decision["reason"],quote=True)}">Historical technical feedback — use problem reporting for new issues</option>'
         framing_note=''
         plan=item.get('framing') or {}
         if item['format']=='9:16' and plan.get('engine'):
@@ -371,23 +374,21 @@ def finished_cards(items, token, *, statuses=()):
             framing_note='<p>'+html.escape(actual)+'. Review the framing of this exact preview.</p>'
         video_controls=''
         if item['format']=='9:16' and item['finished']:
-            cfg=item.get('vertical_settings') or {};edit=item.get('vertical_edit') or {};cfg=edit.get('settings') or cfg
-            option=lambda value,label: '<option value="'+value+'"'+(' selected' if cfg.get('mode','auto')==value else '')+'>'+label+'</option>'
-            modes=''.join(option(v,label) for v,label in [('auto','Automatic'),('single','Selected speaker'),('active','Active-speaker switching'),('blurred','Blurred full frame')])
-            colors=''.join('<option value="'+v+'"'+(' selected' if (cfg.get('style') or {}).get('color_preset','classic_white')==v else '')+'>'+label+'</option>' for v,label in [('classic_white','Classic white'),('cinema_yellow','Cinema yellow'),('high_contrast','High contrast'),('warm_gold','Warm gold')])
-            video_controls=f'<details data-video-editor data-video-speaker-value="{html.escape(str(cfg.get("speaker","left")),quote=True)}" data-video-style-settings="{html.escape(json.dumps(cfg.get("style") or {}),quote=True)}" data-edit-version="{edit.get("version",0)}"><summary>Video framing and captions</summary><label>Framing</label><select data-video-mode>{modes}</select><label>Selected speaker position</label><select data-video-speaker><option value="left">Left</option><option value="right"'+(' selected' if cfg.get('speaker')=='right' else '')+f'>Right</option><option value="top_left">Top left camera</option><option value="top_right">Top right camera</option><option value="bottom_left">Bottom left camera</option><option value="bottom_right">Bottom right camera</option></select><label><input type="checkbox" data-video-captions'+(' checked' if cfg.get('captions',True) else '')+f'> Burned-in captions</label><label>Caption style</label><select data-video-style>{colors}</select><button type="button" data-video-generate onclick="saveVideoSettings(this)"'+(' disabled' if item['frozen'] else '')+'>Generate revised preview</button><p data-video-status role="status">'+html.escape(str(edit.get('status') or 'Changes create a new preview requiring your review.'))+'</p></details>'
+            edit=item.get('vertical_edit') or {}
+            video_controls=f'<details data-video-editor data-edit-version="{edit.get("version",0)}"><summary>Edit Video</summary><div data-studio-root>Open the editor to load its controls.</div><p data-video-status role="status"></p></details>'
+        elif item['finished']:
+            video_controls='<button type="button" onclick="document.getElementById(\'editing-workflow\').open=true;document.getElementById(\'editing-workflow\').scrollIntoView()">Edit Video</button>'
         cards.append(f'''<article class="clip-card" id="clip-{key}" data-asset="{html.escape(asset)}" data-version="{decision.get('version',0)}" data-media-revision="{item['media_revision']}" data-preview="{int(bool(item.get('preview')))}" data-frozen="{int(bool(item['frozen']))}" style="border:1px solid #315163;border-radius:16px;padding:14px;margin:16px 0">
-<span class="pill">{item['format']}</span><h2>{html.escape(str(item['title']))}</h2>
-<p>{duration_text} · Clip {item['number']}</p>
-<details><summary>Complete excerpt transcript{' — awaiting final render' if not item['finished'] else ''}</summary><p style="white-space:pre-wrap">{html.escape(item['transcript'])}</p></details>
-{video}{player_status}{framing_note}{video_controls}<details><summary>Selection context</summary><p><strong>Why this clip?</strong> {html.escape(str(why))}</p></details>
+<h2>{html.escape(str(item['title']))}</h2>
+<p><span class="pill">{item['format']}</span> · Clip {item['number']} · {duration_text}</p>
+{video}{player_status}{video_controls}<details><summary>Complete excerpt transcript{' — awaiting final render' if not item['finished'] else ''}</summary><p style="white-space:pre-wrap">{html.escape(item['transcript'])}</p></details><details><summary>Selection context</summary>{framing_note}<p><strong>Why this clip?</strong> {html.escape(str(why))}</p></details>
 <label><input type="checkbox" id="clip-playback-{key}" style="width:auto"> I watched this finished clip and heard its audio</label>
 {framing}
-<details data-review-problem><summary>Problem reporting, rejection or adjustment</summary><label for="clip-reason-{key}">Reason if rejecting</label><select id="clip-reason-{key}"><option value="">Choose a reason</option>{options}</select>
+<details data-review-problem><summary>Problem reporting, rejection or adjustment</summary><label for="clip-reason-{key}">Reason for rejecting content</label><select id="clip-reason-{key}"><option value="">Choose a reason</option>{options}</select>
 <label for="clip-feedback-{key}">Optional feedback / adjustment request</label><textarea maxlength="2000" id="clip-feedback-{key}">{html.escape(str(decision.get('feedback') or ''))}</textarea>
 <label for="clip-edit-{key}">If requesting an adjustment</label><select id="clip-edit-{key}"><option value="boundaries">Boundaries</option><option value="topic_context">Topic/context</option><option value="caption">Caption</option><option value="framing">Framing</option><option value="audio">Audio</option></select>
-</details><p data-clip-requirements role="status">To approve, confirm playback and framing above. To reject, choose a reason.</p>
-<div class="actions"><button type="button" data-approve-clip data-clip-action="approve" {approve_disabled} onclick="clipDecision('{asset}','approve')">Approve Clip</button><button type="button" data-clip-action="reject" {disabled} onclick="clipDecision('{asset}','reject')">Reject Clip</button><button type="button" data-clip-action="request_adjustment" {disabled} onclick="clipDecision('{asset}','request_adjustment')">Request Adjustment</button></div>
+<button type="button" data-clip-action="reject" {disabled} onclick="rejectAndNext('{asset}')">Save Feedback &amp; Next</button><button type="button" data-clip-action="request_adjustment" {disabled} onclick="clipDecision('{asset}','request_adjustment')">Save problem / adjustment request</button></details><p data-clip-requirements role="status">To approve, confirm playback and framing above. To reject, choose a reason.</p>
+<div class="actions"><button type="button" data-approve-clip data-clip-action="approve" {approve_disabled} onclick="clipDecision('{asset}','approve')">Approve</button><button type="button" {disabled} onclick="beginRejection('{asset}')">Reject</button></div>
 <button type="button" data-approve-next data-clip-action="approve" disabled onclick="approveAndNext('{asset}')">Approve &amp; Next</button><p data-navigation-status role="status"></p>
 {unused}<button type="button" class="secondary" onclick="document.getElementById('editing-workflow').open=true;document.getElementById('editing-workflow').scrollIntoView()">Edit / compare alternatives</button>
 <p id="clip-status-{key}" role="status">Saved clip decision: {html.escape(saved_status)}</p>

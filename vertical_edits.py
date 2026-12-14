@@ -32,6 +32,11 @@ def request(request_id,asset_id,body):
         if old.get('version',0)!=body.get('version',0):raise ValueError('Video settings changed; refresh before saving')
         if old.get('status') in {'pending','running'}:raise ValueError('This clip already has a pending video revision')
         index=next(i for i,c in enumerate(state['result']['segments']) if identify(request_id,'short',c,i)==asset_id)
+        if options.get('caption_overrides'):
+            from render_recovery import preview_items
+            retained=next((entry[3] for entry in preview_items(request_id,state,db=db) if entry[0]==asset_id),state['result']['segments'][index])
+            units=retained.get('words') or state.get('topic_source_segments') or []
+            engine.caption_pages(engine.caption_cues(units,retained['start'],retained['end']),options['caption_overrides'])
         edit=dict(settings=options,media_revision=actual['media_revision'],version=old.get('version',0)+1,status='pending',index=index)
         edit['id']=identity(request_id,asset_id,edit)
         record('vertical_edit','vertical-edit:'+edit['id'],dict(request_id=request_id,asset_id=asset_id,edit=edit,previous_clip=state['result']['segments'][index],verified_clip=next((entry[3] for entry in __import__('render_recovery').preview_items(request_id,state,db=db) if entry[0]==asset_id),state['result']['segments'][index]),previous_review=(state.get('candidate_reviews') or {}).get(str(index))),db=db)

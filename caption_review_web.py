@@ -456,49 +456,25 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
 <main>
   {'<p role="status">ISOLATED ACCEPTANCE DEMO — decisions here do not change the production TDOG request.</p>' if payload.get('acceptance_demo') else ''}
   <section class="source">
-    {thumb}
     <div class="source-copy">
       <div class="meta">Source video</div>
       <h1>{html.escape(payload["title"])}</h1>
-      <div class="meta">Review link expires {expires}. Drive files and saved copy do not expire with this page.</div>
+      <div class="meta">Review available until {expires}.</div>
     </div>
   </section>
 
-  <details id="batch-publishing"><summary>Collaborators — whole batch</summary>{creator_section}</details>
-  <details class="asset" id="workflow-test-status"><summary>Processing status and diagnostics</summary>
-    <p>Internal checks do not publish content. Live testing requires separate owner approval.</p>
-    <button type="button" id="refreshWorkflow">Refresh test status</button>
-    <p id="processingStatus" role="status">{html.escape(payload.get('processing_status') or 'Loading processing status')}</p>
-    <pre id="workflowStatus" style="white-space:pre-wrap">Loading status…</pre>
-  </details>
-  <script>
-  async function refreshWorkflow(){{
-   try{{
-    const result=await fetch('/api/ripped-shorts/review/{token}/test-status');
-    const data=await result.json();
-    if(result.ok && data.request_id!=={json.dumps(payload['request_id'])})throw new Error('Review request identity mismatch');
-    if(!result.ok)throw new Error('Status API returned HTTP '+result.status);
-    document.getElementById('workflowStatus').textContent=[
-      'Request: '+data.request_id,
-      ...Object.entries(data.checkpoints).map(([name,v])=>name.replaceAll('_',' ')+': '+v.status),
-      'Next: '+data.next_required_action].join(String.fromCharCode(10));
-   }}catch(error){{document.getElementById('workflowStatus').textContent='Status could not load. Your saved decisions remain intact. '+error.message;}}
-  }}
-  document.getElementById('refreshWorkflow').onclick=refreshWorkflow;
-  refreshWorkflow();
-  {'setInterval(async()=>{if(document.hidden)return;try{const d=await refreshReviewState();if(typeof refreshClipReview==="function")refreshClipReview(d);document.getElementById("processingStatus").textContent=d.processing_status;}catch(e){document.getElementById("workflowStatus").textContent="Status refresh failed. Saved decisions remain intact. "+e.message;}},15000);' if payload.get('website_first') and (payload.get('preview_first') or payload.get('processing_stage') in {'accepted','source_resolution','selection','parallel_format_analysis','processing','retrying','awaiting_render_completion'}) else ''}
-  </script>
+  <details id="batch-publishing" open><summary>Collaborators — whole batch</summary>{creator_section}</details>
   <div class="review-controls"><div class="progress">
     <div class="progressbar"><div id="bar"></div></div>
     <div class="progress-text" id="progressText"></div>
   </div>
 
   {__import__('mobile_review_ui').toolbar()}</div>
-  <section id="finished-clips"><h2>{'Watch previews, then choose clips' if payload.get('preview_first') else 'Review finished clips'}</h2>{__import__('clip_review_ui').finished_cards(payload.get('clips', []), token, statuses=payload.get('preview_statuses', []))}</section>
+  <section id="finished-clips"><h2>{'Watch previews, then choose clips' if payload.get('preview_first') else 'Review finished clips'}</h2>{__import__('clip_review_ui').finished_cards(payload.get('clips', []), token, statuses=())}</section>
   <details id="editing-workflow" {'open' if payload.get('stage') in {'editorial','framing'} else ''}><summary>Edit boundaries or framing / compare alternatives</summary>
   {__import__('clip_review_ui').sections(payload.get('comparisons', []), token)}
   </details>
-  <details id="candidate-diagnostics"><summary>Candidate status and construction details</summary>{__import__('clip_review_ui').candidate_cards(payload.get('candidates', []),token) if payload.get('website_first') and not payload.get('preview_first') else __import__('clip_review_ui').preview_status_sections(payload.get('preview_statuses', []))}</details>
+
   <section id="final"><h2>Final rendered video and copy approval</h2><section id="assets">{cards}</section></section>
 </main>
 
@@ -551,7 +527,7 @@ function updateProgress(data=state) {{
   }}
   if(data.preview_first){{
     const total=data.preview_review_total||0,completed=data.preview_review_completed||0;
-    document.getElementById('progressText').textContent=total?`${{completed}}/${{total}} playable previews reviewed`:data.processing_status;
+    document.getElementById('progressText').textContent=total?`${{completed}} of ${{total}} clips reviewed`:data.processing_status;
     document.getElementById('bar').style.width=total?`${{Math.round(completed/total*100)}}%`:'0%';
     const blockers=pageScheduleBlockers(data);
     if(!data.schedule_requested){{
@@ -564,11 +540,12 @@ function updateProgress(data=state) {{
   const completed = data.completed || 0;
   const regenerated = data.regenerated || 0;
   document.getElementById('progressText').textContent =
-    `${{completed}}/${{total}} reviewed • ${{regenerated}} regenerated`;
+    `${{completed}} of ${{total}} clips reviewed`;
   document.getElementById('bar').style.width =
     total ? `${{Math.round((completed/total)*100)}}%` : '0%';
 }}
 updateProgress();
+{'setInterval(async()=>{if(document.hidden)return;try{await refreshReviewState();}catch(_){}},15000);' if payload.get('website_first') and (payload.get('preview_first') or payload.get('processing_stage') in {'accepted','source_resolution','selection','parallel_format_analysis','processing','retrying','awaiting_render_completion'}) else ''}
 
 async function requestCover(button,asset) {{
   button.disabled=true;
@@ -770,6 +747,7 @@ async function finishReview() {{
   }} finally{{finishing=false;}}
 }}
 </script>
+{__import__('studio_review_ui').SCRIPT}
 {__import__('mobile_review_ui').SCRIPT}
 </body>
 </html>"""
@@ -944,10 +922,28 @@ def _preview_response(artifact):
     return FileResponse(path, media_type='video/mp4', headers={'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer'})
 
 
+@router.get('/api/ripped-shorts/studio/{filename}')
+def studio_static(filename: str):
+    from pathlib import Path
+    from fastapi.responses import FileResponse
+    if filename not in {'studio.js','studio.css','THIRD_PARTY_LICENSES.txt'}:raise HTTPException(status_code=404,detail='Editor asset unavailable')
+    path=Path(__file__).parent/'static'/'studio'/filename
+    return FileResponse(path,media_type='text/javascript' if filename.endswith('.js') else 'text/css' if filename.endswith('.css') else 'text/plain',headers={'Cache-Control':'no-cache'})
+
+
+@router.get('/api/ripped-shorts/review/{token}/clip/{asset_id}/editor')
+def studio_data(token: str,asset_id: str):
+    session=_session(token);rid=str(session['request_id']);state=json.loads(_request_row(rid)['state_json'])
+    try:return __import__('studio_editor').data(rid,state,asset_id,token,readonly=session['purpose']=='technical_validation')
+    except (ValueError,StopIteration) as exc:raise HTTPException(status_code=409,detail=str(exc) or 'Verified Short unavailable')
+
+
 @router.post('/api/ripped-shorts/review/{token}/clip/{asset_id}/cover')
-def request_title_cover(token: str,asset_id: str):
+async def request_title_cover(token: str,asset_id: str,request: Request):
     session=_session(token)
-    try:result=__import__('vertical_covers').queue(str(session['request_id']),asset_id)
+    try:
+        body=await request.json() if await request.body() else None
+        result=__import__('vertical_covers').queue(str(session['request_id']),asset_id,body) if body else __import__('vertical_covers').queue(str(session['request_id']),asset_id)
     except ValueError as exc:raise HTTPException(status_code=409,detail=str(exc))
     return dict(status=result,scheduling_started=False)
 

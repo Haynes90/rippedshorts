@@ -2,6 +2,10 @@ name: Portal browser regression
 on:
   pull_request:
     paths:
+      - 'studio_frontend/**'
+      - 'static/studio/**'
+      - 'studio_editor.py'
+      - 'studio_review_ui.py'
       - 'vertical_engine.py'
       - 'vertical_edits.py'
       - 'vertical_covers.py'
@@ -46,13 +50,15 @@ jobs:
         run: python -m pip install -r requirements.txt -r tests/requirements-browser.txt pytest httpx imageio-ffmpeg
       - name: Install browser engine and system dependencies
         run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify pinned Studio frontend and bundle
+        run: npm --prefix studio_frontend ci --ignore-scripts --no-audit --no-fund && npm --prefix studio_frontend run check
       - name: Verify rendered portal and persistent outcomes
         env:
           PYTHONPATH: .
           DATA_DIR: ${{ runner.temp }}/portal-data
           PORTAL_BROWSER_TESTS: '1'
           PORTAL_BROWSER: ${{ matrix.browser }}
-        run: python -m pytest tests/test_portal_browser.py tests/test_portal_mobile_focus.py tests/test_portal_capabilities.py -vv --junitxml=portal-${{ matrix.browser }}.xml
+        run: python -m pytest tests/test_portal_browser.py tests/test_portal_mobile_focus.py tests/test_portal_studio.py tests/test_portal_capabilities.py -vv --junitxml=portal-${{ matrix.browser }}.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
