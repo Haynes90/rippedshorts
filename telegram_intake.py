@@ -3856,7 +3856,7 @@ def _accept_update(
         request_id = retry_match.group(1)
         with _LOCK, _telegram_db() as db:
             retry_row = db.execute(
-                "SELECT request_id FROM telegram_requests WHERE request_id=?",
+                "SELECT chat_id,user_id,status,state_json FROM telegram_requests WHERE request_id=?",
                 (request_id,),
             ).fetchone()
         if not retry_row:
@@ -3873,7 +3873,14 @@ def _accept_update(
                 "request_id": request_id,
                 "next_action": "resend_original_youtube_url",
             }
-        retry_state=json.loads(retry_row['state_json'])
+        if str(retry_row["chat_id"]) != chat_id or str(retry_row["user_id"]) != user_id:
+            return {"status": "unauthorized"}
+        retry_state = json.loads(retry_row["state_json"])
+        if (retry_row["status"] != "error" or retry_state.get("retryable") is not True
+                or (retry_state.get("schedule_master") or {}).get("shorts_status") in {"sending", "accepted"}
+                or retry_state.get("candidate_reviews") or retry_state.get("topic_reviews")
+                or retry_state.get("copy_drafts")):
+            return {"status": "retry_unavailable", "request_id": request_id}
         if retry_state.get('source_intelligence'):
             from production_intelligence import retry_failed
             retry_failed(retry_state['source_intelligence']['map_id'])
