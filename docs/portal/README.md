@@ -55,7 +55,7 @@ Private captures use the actual owner-facing page with every non-GET request blo
 | 11 | Finish & Schedule / Check scheduling status | `finishReview`, POST `/review/{token}/finish` | Verified approved unheld media, complete copy, creator approval; reconcile uncertain existing receipt without repeating intake |
 | 12 | Actionable errors and acknowledgment | `globalStatus`, per-card status | 404/502/timeout preserve input; accepted queue receipt does not claim publication |
 
-Leave unused appears for preview-first cards and remains distinct from rejection. Edit/compare alternatives opens the existing boundary/framing review. Problem reporting uses the existing reason/adjustment feedback controls; no separate reporting service exists. Incomplete candidate diagnostics remain in the existing processing section. Telegram remains intake/notification/navigation only.
+Leave unused appears for preview-first cards and remains distinct from rejection. Edit/compare alternatives opens the existing boundary/framing review. Problem reporting uses the existing reason/adjustment feedback controls; no separate reporting service exists. Incomplete candidate diagnostics remain in the existing authenticated backend/status projection, outside the simplified owner gallery. Explicit pre-render candidate-selection workflows retain their existing controls; they cannot approve finished media. Telegram remains intake/notification/navigation only.
 
 Private annotated screenshots are retained in the Tech Wizardry workspace at `railway-workflow/repository-docs/rippedshorts/PORTAL_REFERENCE_ILLUSTRATED.md`. They are intentionally not uploaded to GitHub.
 
@@ -65,7 +65,8 @@ Private annotated screenshots are retained in the Tech Wizardry workspace at `ra
 flowchart LR
  Intake[Existing intake / duplicate identity] --> Evidence[Retained source, transcript and topic map]
  Evidence --> Preview[Existing validation / FFmpeg / Drive receipts]
- Preview --> Gallery[Verified website gallery + processing status]
+ Preview --> Gallery[Verified website gallery]
+ Preview --> Diagnostics[Existing authenticated diagnostic projection]
  Gallery --> Decisions[Versioned owner review decisions]
  Decisions --> Copy[Exact copy + creator approval + per-clip hold]
  Copy --> Finish[Guarded final approval]
@@ -136,3 +137,27 @@ navigation. Technical sessions cannot gain owner authority. Protect native16:9 a
 all production records. Existing Chromium/WebKit CI gates enforce the affected tests.
 Rollback is the preceding exact deployment, with no data/media migration or replay.
 Production preservation and physical-device limits remain separate acceptance evidence.
+
+## Pinned AutoClip Studio review workspace
+
+PR142 adds a self-hosted React island through `studio_editor` (read-only identity-bound
+projection) and `studio_review_ui` (existing save/retention adapters). `Edit Video`
+opens framing, burned-in captions and thumbnail tabs in the active clip. The pinned
+upstream reducer, caption presets and selected shared UI are directly reused;
+host-dependent components are adapted. See `docs/AUTOCLIP_INTEGRATION.md` and
+`studio_frontend/PROVENANCE.json` for exact reuse and licensing.
+
+Visual caption corrections do not modify source transcripts or speech timing.
+Framing/caption changes create one explicit versioned preview request through the
+existing worker; they cannot inherit approval. Thumbnail frame/artwork choices use
+the existing cover ledger and explicit copy save. Frozen and technical sessions
+remain read-only. Source preview is available only while verified local source
+exists; editor opening never downloads media or extends retention. Native16:9
+keeps its existing editing/production path. The authenticated backend retains
+all held-candidate diagnostics. No additional scheduling/publishing mechanism exists.
+
+The Studio canvas reserves its known9:16 dimensions before metadata loads, avoiding
+late control movement. Browser tests assert the aspect ratio and actual POST/save
+outcomes, draft restoration, rejection, thumbnail selection and frozen protections.
+Required CI and read-only production preservation remain release gates. Physical
+iPhone and live provider thumbnail acceptance remain separate unverified limits.

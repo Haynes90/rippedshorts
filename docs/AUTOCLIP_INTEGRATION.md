@@ -173,3 +173,16 @@ Advanced timeline/full-source transcript editing, logos/templates and unrelated
 enhancements remain deferred. Physical iPhone and actual provider thumbnail delivery
 remain distinct owner/account acceptance limits. Do not retry unchanged authorization
 blockers or automatically regenerate approved media.
+
+
+Release-gate follow-up: the explicit website pre-render candidate-selection route
+remains available; operational/held diagnostics are removed only from the owner
+gallery, with all seven-state fixture records still asserted through the existing
+API/diagnostic renderer. Updated assertions preserve independent source-range,
+selection, media-denial and scheduling protections.55affected contract tests pass.
+The Studio canvas now reserves known vertical dimensions before metadata loads;
+the WebKit save test observes the actual request and durable revision.19WebKit
+cases pass locally with one existing Windows audio limitation. The earlier isolated
+Linux360WebKit click failure did not retain enough evidence to establish a unique
+cause; the expanded request/geometry assertions and exact-head CI remain required.
+No existing valid media was rerendered to investigate the browser failure.
