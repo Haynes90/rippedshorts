@@ -123,6 +123,7 @@ def test_rendered_review_actions_persist_without_scheduling(portal_server):
     with sync_playwright() as pw:
         browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
         page=browser.new_page(viewport={'width':390,'height':900});page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort());page.goto(url,wait_until='domcontentloaded')
+        page.locator('[data-review-problem] summary').first.click()
         page.locator('#clip-reason-'+key).select_option('poor_topic')
         page.locator('[data-clip-action="reject"]').click()
         expect(page.locator('#clip-status-'+key)).to_contain_text('Saved')
@@ -205,12 +206,17 @@ def test_rendered_collaborators_and_scheduling_hold_survive_reload(portal_server
         page=browser.new_page(viewport={'width':390,'height':900})
         page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort())
         page.goto(url,wait_until='domcontentloaded')
+        page.locator('#batch-publishing > summary').click()
         page.evaluate('addCreator()')
         person=page.locator('.creator-choice').last
         person.locator('.creator-selected').check()
         person.locator('.creator-name').fill('Fixture Guest')
         person.locator('.creator-handle').fill('fixture_guest')
         person.locator('.creator-intent').select_option('invite')
+        page.reload()
+        page.locator('#batch-publishing > summary').click()
+        expect(page.locator('.creator-handle').last).to_have_value('fixture_guest')
+        expect(page.locator('#creatorStatus')).to_contain_text('Unsaved collaborator choices restored')
         page.locator('#creatorConfirmed').check()
         page.evaluate('saveCreators()')
         expect(page.locator('#creatorStatus')).to_contain_text('Batch creators confirmed')
@@ -269,6 +275,7 @@ def test_title_cover_selection_refresh_and_interrupted_save(selectable,portal_se
     with sync_playwright() as pw:
         browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
         page=browser.new_page(viewport={'width':390,'height':844});page.goto(url)
+        page.locator('[data-thumbnail-details] summary').first.click()
         page.locator('#thumbnail-0').check();posts=[]
         def interrupted(route):
             response=route.fetch();assert response.status==200;posts.append(route.request.url)

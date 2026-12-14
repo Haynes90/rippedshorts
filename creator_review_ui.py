@@ -36,11 +36,34 @@ async function saveCreators() {
  if(entries.filter(p=>p.intent==='invite').length>3){document.getElementById('creatorStatus').textContent='Choose at most 3 native Instagram collaborators.';return;}
  const response=await fetch(`/api/ripped-shorts/review/${TOKEN}/creators`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmed:true,entries})});
  const result=await response.json();document.getElementById('creatorStatus').textContent=response.ok?'Batch creators confirmed.':(result.detail||'Could not save creator approval.');
- if(response.ok&&typeof refreshReviewState==='function')await refreshReviewState();
+ if(response.ok){try{localStorage.removeItem('ripped-creators:'+TOKEN);}catch(_){}if(typeof refreshReviewState==='function')await refreshReviewState();}
 }
 if(state.creator_required){
  const saved=state.creator_approval;
  (saved?saved.creators.map(p=>({...p,selected:true})):(state.creator_suggestions||[]).map(p=>({...p,selected:state.creator_brand==='TDOG'&&!!p.recurring_host}))).forEach(addCreator);
  if(saved){document.getElementById('creatorConfirmed').checked=true;document.getElementById('creatorStatus').textContent='Batch creators confirmed.';}
 }else{document.getElementById('creatorReview').hidden=true;}
+// UI drafts are not creator approval. Only the existing explicit save can confirm them.
+if(state.creator_required){
+ const key='ripped-creators:'+TOKEN,revision=state.creator_approval?.approval_revision||0;
+ const classes=['creator-selected','creator-name','creator-handle','creator-intent','creator-host','creator-source'];
+ const panel=document.getElementById('creatorReview');
+ const retain=()=>{try{localStorage.setItem(key,JSON.stringify({revision,confirmed:document.getElementById('creatorConfirmed').checked,
+  rows:[...panel.querySelectorAll('.creator-choice')].map(row=>classes.map(name=>{const input=row.querySelector('.'+name);return input.type==='checkbox'?input.checked:input.value;}))}));}catch(_){} };
+ try{
+  const draft=JSON.parse(localStorage.getItem(key)||'null');
+  if(draft&&draft.revision===revision&&Array.isArray(draft.rows)){
+   while(panel.querySelectorAll('.creator-choice').length<draft.rows.length)addCreator();
+   const rows=panel.querySelectorAll('.creator-choice');
+   draft.rows.forEach((values,i)=>{if(!Array.isArray(values))return;classes.forEach((name,j)=>{
+    const input=rows[i].querySelector('.'+name);if(input.disabled||input.readOnly)return;
+    if(input.type==='checkbox')input.checked=values[j]===true;else if(typeof values[j]==='string')input.value=values[j];
+   });});
+   document.getElementById('creatorConfirmed').checked=draft.confirmed===true;
+   document.getElementById('creatorStatus').textContent='Unsaved collaborator choices restored. Confirm batch creators to save.';
+  }else if(draft)document.getElementById('creatorStatus').textContent+=' Saved creator choices changed; the older unsaved draft is retained separately.';
+ }catch(_){}
+ panel.addEventListener('input',retain);panel.addEventListener('change',retain);
+}
+
 '''

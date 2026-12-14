@@ -52,7 +52,7 @@ jobs:
           DATA_DIR: ${{ runner.temp }}/portal-data
           PORTAL_BROWSER_TESTS: '1'
           PORTAL_BROWSER: ${{ matrix.browser }}
-        run: python -m pytest tests/test_portal_browser.py tests/test_portal_capabilities.py -vv --junitxml=portal-${{ matrix.browser }}.xml
+        run: python -m pytest tests/test_portal_browser.py tests/test_portal_mobile_focus.py tests/test_portal_capabilities.py -vv --junitxml=portal-${{ matrix.browser }}.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:

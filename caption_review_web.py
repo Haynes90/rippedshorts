@@ -350,12 +350,12 @@ def _card_html(item: dict[str, Any], token: str) -> str:
 
     if kind == "9:16_SHORT":
         fields = f"""
-          <p><button type="button" onclick="requestCover(this,'{html.escape(item['asset_id'],quote=True)}')">Generate title cover</button> <a href="/api/ripped-shorts/review/{token}/clip/{quote(item['asset_id'],safe='')}/cover" target="_blank" rel="noopener">View current cover when ready</a></p>
+          <details data-thumbnail-details><summary>Thumbnail selection</summary><p><button type="button" onclick="requestCover(this,'{html.escape(item['asset_id'],quote=True)}')">Generate title cover</button> <a href="/api/ripped-shorts/review/{token}/clip/{quote(item['asset_id'],safe='')}/cover" target="_blank" rel="noopener">View current cover when ready</a></p>
           <label><input type="checkbox" id="thumbnail-{index}" value="{html.escape(item['cover_receipt_id'],quote=True)}" data-title="{html.escape(item['video_title'],quote=True)}" {'checked' if item['thumbnail_receipt_id'] else ''} {'disabled' if not item['cover_ready'] else ''}> I reviewed this title cover; use it on supported destinations.</label>
-          <p>Optional. Cover selection clears when its title or video changes. Save after selecting.</p>
+          <p>Optional. Cover selection clears when its title or video changes. Save after selecting.</p></details>
           <label>YouTube Shorts title</label>
           <input id="title-{index}" maxlength="100" value="{html.escape(item["video_title"])}">
-          <label>Complete caption, including hashtags</label>
+          <label>Complete caption, including hashtags — social media publishing</label>
           <textarea id="caption-{index}" rows="10">{html.escape(item["complete_post"])}</textarea>
         """
     else:
@@ -464,13 +464,13 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
     </div>
   </section>
 
-  {creator_section}
-  <section class="asset"><h2>Workflow test status</h2>
+  <details id="batch-publishing"><summary>Collaborators — whole batch</summary>{creator_section}</details>
+  <details class="asset" id="workflow-test-status"><summary>Processing status and diagnostics</summary>
     <p>Internal checks do not publish content. Live testing requires separate owner approval.</p>
     <button type="button" id="refreshWorkflow">Refresh test status</button>
     <p id="processingStatus" role="status">{html.escape(payload.get('processing_status') or 'Loading processing status')}</p>
     <pre id="workflowStatus" style="white-space:pre-wrap">Loading status…</pre>
-  </section>
+  </details>
   <script>
   async function refreshWorkflow(){{
    try{{
@@ -488,17 +488,17 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
   refreshWorkflow();
   {'setInterval(async()=>{if(document.hidden)return;try{const d=await refreshReviewState();if(typeof refreshClipReview==="function")refreshClipReview(d);document.getElementById("processingStatus").textContent=d.processing_status;}catch(e){document.getElementById("workflowStatus").textContent="Status refresh failed. Saved decisions remain intact. "+e.message;}},15000);' if payload.get('website_first') and (payload.get('preview_first') or payload.get('processing_stage') in {'accepted','source_resolution','selection','parallel_format_analysis','processing','retrying','awaiting_render_completion'}) else ''}
   </script>
-  <div class="progress">
+  <div class="review-controls"><div class="progress">
     <div class="progressbar"><div id="bar"></div></div>
     <div class="progress-text" id="progressText"></div>
   </div>
 
-  {__import__('mobile_review_ui').toolbar()}
+  {__import__('mobile_review_ui').toolbar()}</div>
   <section id="finished-clips"><h2>{'Watch previews, then choose clips' if payload.get('preview_first') else 'Review finished clips'}</h2>{__import__('clip_review_ui').finished_cards(payload.get('clips', []), token, statuses=payload.get('preview_statuses', []))}</section>
   <details id="editing-workflow" {'open' if payload.get('stage') in {'editorial','framing'} else ''}><summary>Edit boundaries or framing / compare alternatives</summary>
   {__import__('clip_review_ui').sections(payload.get('comparisons', []), token)}
   </details>
-  {__import__('clip_review_ui').candidate_cards(payload.get('candidates', []),token) if payload.get('website_first') and not payload.get('preview_first') else __import__('clip_review_ui').preview_status_sections(payload.get('preview_statuses', []))}
+  <details id="candidate-diagnostics"><summary>Candidate status and construction details</summary>{__import__('clip_review_ui').candidate_cards(payload.get('candidates', []),token) if payload.get('website_first') and not payload.get('preview_first') else __import__('clip_review_ui').preview_status_sections(payload.get('preview_statuses', []))}</details>
   <section id="final"><h2>Final rendered video and copy approval</h2><section id="assets">{cards}</section></section>
 </main>
 
