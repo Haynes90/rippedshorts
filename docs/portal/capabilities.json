@@ -7,7 +7,8 @@
       "capability": "Source identity and duplicate prevention",
       "intended_behavior": "Existing intake \u2192 request identity; no source resubmission in this repair.",
       "implementation": [
-        "source_ingestion.py"
+        "source_ingestion.py",
+        "telegram_intake.py"
       ],
       "upstream": [
         "retained request/media/transcript identity"
@@ -17,9 +18,10 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Existing intake \u2192 request identity; no source resubmission in this repair.",
+      "acceptance_criteria": "Owner retry of a retryable processing error keeps the same request and saved upstream evidence. Protect review decisions and submitted batches.",
       "tests": [
-        "tests/test_source_ingestion.py"
+        "tests/test_source_ingestion.py",
+        "tests/test_telegram_website_only.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",

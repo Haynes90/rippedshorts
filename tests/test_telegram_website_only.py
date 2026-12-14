@@ -59,3 +59,32 @@ def test_old_button_cannot_leak_another_owners_review_link(review):
     result=r['tg']._accept_update({'callback_query':{'id':'wrong-owner','data':'rs:approve:existing:0','from':{'id':'owner'},'message':{'chat':{'id':'other-chat'},'message_id':1}}},BackgroundTasks(),trusted_source=True)
     assert result['status']=='unauthorized' and read_state(r)==before
     r['telegram'].assert_not_called()
+
+
+def test_retry_loads_only_owner_failure_checkpoint(review,monkeypatch):
+    import production_intelligence
+    r=review
+    retry=Mock()
+    monkeypatch.setattr(production_intelligence,'retry_failed',retry)
+    state={'stage':'error','retryable':True,'source_intelligence':{'map_id':'saved'},
+           'audio_master_ingest':{'job_id':'retained'}}
+    save_state(r,state)
+    with r['storage'].connect() as db:
+        db.execute("UPDATE telegram_requests SET status='error' WHERE request_id='existing'")
+    tasks=BackgroundTasks()
+    def submit(owner='owner',chat='saved-chat'):
+        return r['tg']._accept_update({'message':{'from':{'id':owner},'chat':{'id':chat},
+            'text':'/retry existing'}},tasks,trusted_source=True)['status']
+    assert submit('other')=='unauthorized'
+    assert submit(chat='other')=='unauthorized'
+    save_state(r,{**state,'retryable':False})
+    assert submit()=='retry_unavailable'
+    save_state(r,{**state,'schedule_master':{'shorts_status':'accepted'}})
+    assert submit()=='retry_unavailable'
+    retry.assert_not_called()
+    assert not tasks.tasks
+    save_state(r,state)
+    assert submit()=='retry_accepted'
+    retry.assert_called_once_with('saved')
+    assert [(t.func,t.args) for t in tasks.tasks]==[(r['tg']._process,('existing',))]
+    assert read_state(r)==state
