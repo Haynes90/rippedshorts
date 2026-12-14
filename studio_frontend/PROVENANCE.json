@@ -1,0 +1,75 @@
+{
+  "repository": "https://github.com/zhouxiaoka/autoclip",
+  "commit": "45eea05a804e602d0da72098438de5039577762a",
+  "files": [
+    {
+      "source": "features/studio/captionAppearance.ts",
+      "target": "upstream/captionAppearance.ts",
+      "sha256": "88f20f3701ef077ef793eb80e5ba84b84b4a5fbc6e058a61818e1653be538066",
+      "reuse": "unchanged"
+    },
+    {
+      "source": "features/studio/editor/editorReducer.ts",
+      "target": "upstream/editorReducer.ts",
+      "sha256": "391fbdd0873de7fec4519ac235dccd2ba2f572f61f02637d5a904ee82e4e5b48",
+      "reuse": "unchanged"
+    },
+    {
+      "source": "ui/index.tsx",
+      "target": "upstream/ui.tsx",
+      "sha256": "42ce7a19294cf768b691dc10c4cd11498c79c4d2dff70321e1ddad090a909379",
+      "reuse": "selected Segmented/Btn bodies unchanged; unrelated providers omitted"
+    },
+    {
+      "source": "features/studio/StudioEditor.tsx",
+      "sha256": "c34b624c860435ab12de1b6d9bdd180c279885659a5b6588232f86ed9d6fa7f7",
+      "reuse": "host adaptation; existing Ripped auth/revision/render/cover/approval contracts replace AutoClip project APIs"
+    },
+    {
+      "source": "features/studio/editor/EditorStage.tsx",
+      "sha256": "7cea6ea69a6a0e1d1bbf6457c5f2662683234890a5b62aa71991715a6d4754fc",
+      "reuse": "host adaptation; existing Ripped auth/revision/render/cover/approval contracts replace AutoClip project APIs"
+    },
+    {
+      "source": "features/studio/editor/EditorInspector.tsx",
+      "sha256": "08b4e2cd989577292d6b54e63d057b3d993e5d522ac8d589bbbca6ccc361decf",
+      "reuse": "host adaptation; existing Ripped auth/revision/render/cover/approval contracts replace AutoClip project APIs"
+    },
+    {
+      "source": "features/studio/ExportCover.tsx",
+      "sha256": "002cc115196d0874498f5febeef4db6f80c6c40764faf5347a9f8b5882cddc0d",
+      "reuse": "host adaptation; existing Ripped auth/revision/render/cover/approval contracts replace AutoClip project APIs"
+    },
+    {
+      "source": "features/studio/editor/useEditorFraming.ts",
+      "sha256": "d66100d17538c7a7a4f40d07b76df98045dfde72ff15445f502092c3bcb3c710",
+      "reuse": "Evaluated, not directly imported: upstream project/timeline/installer APIs conflict with host ownership; existing Ripped renderer/timing/review playback contracts retained."
+    },
+    {
+      "source": "features/studio/editor/useEditorSubtitles.ts",
+      "sha256": "08bc9b6173557d34a42cf79eb48a207cb218dadfc75d3790ea7d628b113d9b76",
+      "reuse": "Evaluated, not directly imported: upstream project/timeline/installer APIs conflict with host ownership; existing Ripped renderer/timing/review playback contracts retained."
+    },
+    {
+      "source": "features/studio/editor/useEditorPlayback.ts",
+      "sha256": "3ae8f56068d70de65c21a3d60c23c65f841ee7968454a94a6dd748cb4ef7a99c",
+      "reuse": "Evaluated, not directly imported: upstream project/timeline/installer APIs conflict with host ownership; existing Ripped renderer/timing/review playback contracts retained."
+    },
+    {
+      "source": "features/studio/editor/useDraftPersistence.ts",
+      "sha256": "009ea4344a96a3431a6a65de9f31414013a441044ead05352baf42966e04debe",
+      "reuse": "host adaptation; existing Ripped auth/revision/render/cover/approval contracts replace AutoClip project APIs"
+    }
+  ],
+  "excluded": [
+    "project management",
+    "publishing",
+    "authentication",
+    "transcription",
+    "processing queues",
+    "storage",
+    "native installers",
+    "template galleries",
+    "full transcript/timeline editing"
+  ]
+}

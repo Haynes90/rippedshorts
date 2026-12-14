@@ -101,3 +101,88 @@ Closeout verification:9explicit-cover/untitled/cross-repository tests passed;25a
 CI contract-access correction: the default Ripped GitHub Actions token cannot read private ScheduleMaster. No additional credential or permission was introduced. Both existing suites now verify the same versioned wire fixture (SHA256550d361279adb60b565cbfef601a5affeb3f4701207fba266b4220ce81df1e1d, consumer model blobb761d5bbc6d3f1a2b903052ecfa241941eeeb281), and direct local producer-to-consumer model/hash replay remains enabled and verified. CI gains always-running wire assertions instead of a private checkout or a skipped contract test. Provider implementation also uses the existing recovery-attempt budget for processing waits and explicit authorization/unknown-outcome states; the canonical wire contract is unchanged.
 
 Final outbox recovery contract: the existing fallback Sheets outbox also reconstructs assets during restart recovery. Added optional thumbnail_json/media_revision to that same producer/consumer so the approved cover and copy digest survive recovery. Existing owned-column/formula protections and immutable receipts remain. Isolated recovery tests cover both directions; no production outbox is submitted or replayed.
+
+## Studio frontend integration — December 2026 (current implementation)
+
+Pinned upstream remains45eea05a804e602d0da72098438de5039577762a. Existing main
+b0e23094957fbd574f9b96299f31d84057bac05b is the release baseline. No previous
+backend assessment or completed mode renders were repeated.
+
+| Component | Decision and host boundary |
+|---|---|
+| captionAppearance.ts | Direct unchanged reuse; same four-axis presets as the existing Python renderer. Preview positions consume the renderer's caption-margin calculation. |
+| editorReducer.ts | Direct unchanged reuse of30-entry undo/redo/coalescing and save reconciliation, with a host Draft type containing one immutable passage. |
+| Segmented/Btn | Selected unchanged implementation bodies; unrelated UI providers excluded. |
+| StudioEditor / EditorStage / EditorInspector | Adapted React island in the existing Edit Video disclosure, with source/export distinction, crop drag/snap, caption sample/controls and three compact tabs. Existing auth, asset IDs, save handlers, leases, renderer and receipts stay authoritative. |
+| ExportCover | Adapted actual-frame/time, title, supported plain/impact/card styles and preview/confirmation workflow. No upstream image provider or publishing API. |
+| useDraftPersistence | Adapted revision-bound local backup in the existing ripped-video namespace; old saved settings migrate. No project API/autosave authority. |
+| useEditorFraming / useEditorSubtitles / useEditorPlayback | Evaluated, not imported whole: project/installer/timeline/transcript-edit APIs conflict with host ownership. Existing Ripped framing, measured-caption, bounded media and revision contracts are retained. |
+
+Provenance uses exact Git-blob SHA256 (not Windows worktree hashes), recorded in
+studio_frontend/PROVENANCE.json. Upstream MIT and React/runtime notices accompany
+the self-hosted bundle. React18.3.1, ReactDOM18.3.1, esbuild0.21.5 and
+TypeScript5.9.2 match the pinned lock; the owner approved the minimal isolated
+build installation. No production Node service/runtime or external CDN is needed.
+Existing browser CI verifies types and deterministic bundled assets.
+
+Manual horizontal crop is optional normalized0..1 data in the existing visual
+settings contract, with deterministic rendering instead of another tracking engine.
+Caption corrections reference exact measured caption-page identities, preserve all
+timing/source words and live only in versioned visual revisions. Unknown references,
+nonfinite numbers, malformed data and frozen/technical-session writes fail closed.
+Legacy settings without these optional edits retain identical fingerprints. Existing
+construction/specification rebinding and independent media validation remain in use.
+
+Thumbnail options add a validated current-video frame, independent artwork text and
+supported style to the existing cover receipt identity and upload intent. The approved
+YouTube title remains unchanged and remains the v1 ScheduleMaster title/media binding.
+Exact repeated requests reuse their receipt; uncertain uploads retain existing holds.
+No ScheduleMaster deployment, new publisher or optional image service is introduced.
+
+The owner header now retains title/expiry, source-level brand collaborators and review
+progress. Internal workflow/status/construction diagnostics remain in existing backend
+and authorized operator APIs instead of the owner page. Clip title/metadata/player,
+navigation, Restart Video, editor, transcript/context and approval/rejection reuse the
+existing components. Rejection reasons and feedback use the same ledger and learning;
+technical issues use adjustment reporting and remain excluded from negative topic
+weights. Progressive copy, collaborators, favorites, holds, thumbnails, exact saves
+and final scheduling gates remain intact. No owner decisions or publications are made
+by technical verification.
+
+Source draft preview reuses the existing authenticated, identity-checked source GET
+only when the verified local source remains available. It never downloads/retranscribes
+on editor open or extends source retention merely for editorial review. After cleanup,
+the verified output and caption appearance sample remain usable; crop/source preview
+is explicitly unavailable. An explicit revised render uses existing retained-source
+recovery. Draft previews cannot satisfy final media approval. Native16:9 keeps its
+existing comparison/adjustment and production routes, with no vertical editor/renderer.
+
+Current verification:38focused backend/retention contracts passed; Chromium18browser
+cases passed; WebKit17passed/1existing Windows audio limitation. A new combined
+retained-footage control was necessary for new crop/text/style behavior:35.232047s,
+1080x1920, full decode,6,214,932decoded audio bytes,34caption events;26.703s render.
+One selected1.5s-frame cover with independent artwork text passed. Source SHA256
+26a6fa17024822da2f7f509ad34db244771417fa4b2bc852bb0ac815036c559a, outputSHA256
+4fe42d4287d20baf08fa8675b1db2f03614bd0167e3f120e14c5f7229ce73b4e.
+Zero provider/model requests, production uploads or production changes for this control.
+It is isolated feature evidence, not owner approval, a publication or autonomous success.
+Required CI and controlled deployed preservation/live checks remain release gates.
+
+Supersedes the old inline framing/style controls, not historical artifacts/settings.
+Advanced timeline/full-source transcript editing, logos/templates and unrelated
+enhancements remain deferred. Physical iPhone and actual provider thumbnail delivery
+remain distinct owner/account acceptance limits. Do not retry unchanged authorization
+blockers or automatically regenerate approved media.
+
+
+Release-gate follow-up: the explicit website pre-render candidate-selection route
+remains available; operational/held diagnostics are removed only from the owner
+gallery, with all seven-state fixture records still asserted through the existing
+API/diagnostic renderer. Updated assertions preserve independent source-range,
+selection, media-denial and scheduling protections.55affected contract tests pass.
+The Studio canvas now reserves known vertical dimensions before metadata loads;
+the WebKit save test observes the actual request and durable revision.19WebKit
+cases pass locally with one existing Windows audio limitation. The earlier isolated
+Linux360WebKit click failure did not retain enough evidence to establish a unique
+cause; the expanded request/geometry assertions and exact-head CI remain required.
+No existing valid media was rerendered to investigate the browser failure.

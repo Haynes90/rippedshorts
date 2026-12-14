@@ -14,7 +14,7 @@ MODES={'auto','single','active','blurred'}
 
 def settings(value=None):
     value={} if value is None else value
-    if not isinstance(value,dict) or set(value)-{'mode','speaker','captions','style','engine'}:
+    if not isinstance(value,dict) or set(value)-{'mode','speaker','captions','style','engine','manual_crop','caption_overrides'}:
         raise ValueError('Unsupported vertical settings')
     if value.get('engine',VERSION)!=VERSION:raise ValueError('Video settings version requires reconciliation')
     mode=value.get('mode','auto');speaker=value.get('speaker','left')
@@ -22,7 +22,18 @@ def settings(value=None):
     enabled=value.get('captions',True)
     if type(enabled) is not bool:raise ValueError('Caption toggle must be boolean')
     style=CaptionAppearance.model_validate(value.get('style') or {}).model_dump()
-    return dict(mode=mode,speaker=speaker,captions=enabled,style=style,engine=VERSION)
+    result=dict(mode=mode,speaker=speaker,captions=enabled,style=style,engine=VERSION)
+    crop=value.get('manual_crop')
+    if crop is not None:
+        if type(crop) not in (int,float) or not math.isfinite(crop) or not 0<=crop<=1:raise ValueError('Manual crop must be a finite position from zero to one')
+        if mode=='blurred':raise ValueError('Manual crop is unavailable in full-frame mode')
+        result['manual_crop']=float(crop)
+    corrections=value.get('caption_overrides',{})
+    if not isinstance(corrections,dict):raise ValueError('Caption corrections must reference measured caption identities')
+    if corrections:
+        if any(not isinstance(k,str) or len(k)!=24 or not isinstance(v,str) or not v.strip() or len(v)>500 for k,v in corrections.items()):raise ValueError('Invalid caption correction identity or text')
+        result['caption_overrides']={k:v.strip() for k,v in sorted(corrections.items())}
+    return result
 
 
 def fingerprint(value):
@@ -57,6 +68,7 @@ def plan(video,start,duration,options,units=()):
     finally:capture.release()
     if width<=0 or height<=0:raise ValueError('Source dimensions unavailable')
     base=dict(engine=VERSION,source_size=[width,height],mode=options['mode'],speaker=options['speaker'])
+    if options.get('manual_crop') is not None:return {**base,'points':[dict(start=0.,crop_x=options['manual_crop'],mode='crop')],'basis':'owner_manual_crop'}
     if options['mode']=='blurred':return {**base,'points':[dict(start=0.,crop_x=.5,mode='fit')],'basis':'owner_full_frame'}
     layout=speaker_regions(video,start,duration)
     if layout and options['mode']=='single':
@@ -129,23 +141,39 @@ def caption_cues(units,start,end):
     return cues
 
 
+def caption_pages(cues,overrides=None):
+    from autoclip_components.caption_chunks import _chunks
+    pages=[]
+    for group in _chunks(cues):
+        start,end=group[0][0],max(c[1] for c in group)
+        text=' '.join(c[2] for c in group)
+        identity=hashlib.sha256(json.dumps([start,end,text],ensure_ascii=False).encode()).hexdigest()[:24]
+        pages.append(dict(id=identity,start=start,end=end,text=text))
+    corrections=overrides or {}
+    if set(corrections)-{p['id'] for p in pages}:raise ValueError('Caption correction does not match the retained measured caption revision')
+    return [{**p,'text':corrections.get(p['id'],p['text']),'original':p['text']} for p in pages]
+
+
 def _clock(t):
     n=round(t*100);return f'{n//360000}:{n//6000%60:02}:{n//100%60:02}.{n%100:02}'
 
 
-def write_captions(path,cues,style):
+def caption_margin(style):
+    return round(420-resolve_caption_appearance(style).position_offset_frac*1920)
+
+
+def write_captions(path,cues,style,overrides=None):
     look=resolve_caption_appearance(style)
     # Common interior caption region; destination-overlay acceptance remains required.
     header='[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n'
     header+='[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n'
-    margin=round(420-look.position_offset_frac*1920)
+    margin=caption_margin(style)
     font=look.ass_font_override or 'DejaVu Sans'
     header+=f'Style: Default,{font},{round(52*look.size_scale)},{look.ass_primary},{look.ass_outline_colour},{look.ass_back_colour},1,{look.ass_border_style},3,0,2,120,220,{margin},1\n'
     header+='[Events]\nFormat: Layer,Start,End,Style,Text\n'
-    from autoclip_components.caption_chunks import _chunks
-    groups=_chunks(cues)
+    groups=caption_pages(cues,overrides)
     for group in groups:
-        a,b,text=group[0][0],max(c[1] for c in group),' '.join(c[2] for c in group)
+        a,b,text=group['start'],group['end'],group['text']
         from autoclip_components.caption_chunks import _esc
         from autoclip_components.caption_layout import lines_for
         lines=lines_for(text,(1080-120-220)/(52*look.size_scale))
@@ -184,7 +212,7 @@ def render(video,start,duration,output,*,options=None,units=(),framing_plan=None
     with tempfile.TemporaryDirectory(prefix='ripped-captions-') as folder:
         label='framed'
         if cues:
-            ass=Path(folder)/'captions.ass';event_count=write_captions(ass,cues,options['style'])
+            ass=Path(folder)/'captions.ass';event_count=write_captions(ass,cues,options['style'],options.get('caption_overrides'))
             escaped=str(ass.resolve()).replace('\\','/').replace(':',r'\:').replace("'",r"\'")
             graphs.append(f"[framed]subtitles=filename='{escaped}'[captioned]");label='captioned'
         command=[get_ffmpeg_path(),'-v','error','-y','-threads','2','-ss',str(start),'-t',str(duration),'-i',str(video),'-filter_complex_threads','2','-filter_complex',';'.join(graphs),'-map',f'[{label}]','-map','0:a:0?','-c:v','libx264','-preset','fast','-threads','2','-c:a','aac','-movflags','+faststart',str(output)]
@@ -196,16 +224,28 @@ def render(video,start,duration,output,*,options=None,units=(),framing_plan=None
     return proof
 
 
-def cover(video,title,destination):
+def cover_options(value,title,duration):
+    value={} if value is None else value
+    if not isinstance(value,dict) or set(value)-{'frame_time','title_text','style'}:raise ValueError('Unsupported thumbnail options')
+    at=value.get('frame_time',min(.5,max(0,duration-.05)));text=value.get('title_text',title);style=value.get('style','card')
+    if type(at) not in (int,float) or not math.isfinite(at) or not 0<=at<duration:raise ValueError('Choose a frame within the verified clip')
+    if not isinstance(text,str) or not text.strip() or len(text)>150:raise ValueError('Thumbnail title text must contain 1 to 150 characters')
+    if style not in {'plain','impact','card'}:raise ValueError('Choose a supported thumbnail style')
+    return dict(frame_time=float(at),title_text=text.strip(),style=style)
+
+
+def cover(video,title,destination,*,options=None):
     """Title-specific cover from actual finished footage, no image provider."""
     from autoclip_components.cover_frame import extract_frame_jpeg
     if not isinstance(title,str) or not title.strip():raise ValueError('Clip title required for cover')
     with tempfile.TemporaryDirectory(prefix='ripped-cover-') as folder:
-        image=Path(folder)/'frame.jpg';image.write_bytes(extract_frame_jpeg(Path(video),max_width=1080))
+        image=Path(folder)/'frame.jpg';image.write_bytes(extract_frame_jpeg(Path(video),at_sec=(options or {}).get('frame_time',.5),max_width=1080))
         import textwrap
-        text=Path(folder)/'title.txt';text.write_text('\n'.join(textwrap.wrap(title,width=28)),encoding='utf-8')
+        text=Path(folder)/'title.txt';text.write_text('\n'.join(textwrap.wrap((options or {}).get('title_text',title),width=28)),encoding='utf-8')
         escaped=str(text.resolve()).replace(chr(92),'/').replace(':',r'\:').replace("'",r"\'")
-        command=[get_ffmpeg_path(),'-v','error','-y','-i',str(image),'-vf',f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,drawtext=textfile='{escaped}':expansion=none:fontsize=56:fontcolor=white:borderw=3:box=1:boxcolor=black@0.6:x=(w-tw)/2:y=h*0.2",'-frames:v','1','-threads','2',str(destination)]
+        style=(options or {}).get('style','card')
+        color='yellow' if style=='impact' else 'white';box='1' if style=='card' else '0'
+        command=[get_ffmpeg_path(),'-v','error','-y','-i',str(image),'-vf',f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,drawtext=textfile='{escaped}':expansion=none:fontsize=56:fontcolor={color}:borderw=3:box={box}:boxcolor=black@0.6:x=(w-tw)/2:y=h*0.2",'-frames:v','1','-threads','2',str(destination)]
         result=subprocess.run(command,capture_output=True,timeout=30)
         if result.returncode or not Path(destination).is_file():raise RuntimeError('Title cover export failed')
     return dict(title_sha256=hashlib.sha256(title.encode()).hexdigest(),media_sha256=hashlib.sha256(Path(video).read_bytes()).hexdigest(),sha256=hashlib.sha256(Path(destination).read_bytes()).hexdigest(),engine=VERSION)

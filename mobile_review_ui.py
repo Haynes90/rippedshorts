@@ -4,7 +4,7 @@
 def toolbar():
     return '''<style>
     .review-controls{position:sticky;top:0;z-index:10;background:#07131d}.review-controls .progress{position:static}.review-navigation{background:#0b202c;display:flex;gap:.5rem;padding:.5rem;flex-wrap:wrap}
-    .review-navigation button{min-height:44px;flex:1}.clip-card{scroll-margin-top:9rem}
+    .review-navigation button{min-height:44px;flex:1}.review-navigation{position:static}.clip-card{scroll-margin-top:9rem}
     .clip-card[hidden]{display:none!important}.clip-card h2{font-size:1.15rem;margin:.4rem 0}
     .clip-card details{margin:.6rem 0;border:1px solid #315163;border-radius:10px;padding:.6rem}
     .clip-card summary{cursor:pointer;font-weight:600}.clip-card .copy-editor{margin:.5rem 0;padding:.5rem}
@@ -35,7 +35,8 @@ async function restartReviewPreview(asset){
  const p=clipParts(asset);if(!p.video)return;
  p.video.pause();p.card.dataset.playerMessage='';
  try{localStorage.setItem(previewPositionKey(p.card),'0');}catch(_){}
- p.video.load(); // Existing authenticated media only; no render or decision request.
+ if(!p.video.error&&p.video.readyState>=1){try{p.video.currentTime=0;await playReviewPreview(p);return;}catch(_){}}
+ p.video.load(); // Recovery fallback only; never a page reload or render.
  await playReviewPreview(p);
 }
 async function resumeReviewPreview(asset){
@@ -64,7 +65,7 @@ function showReviewCard(card,scroll=false){
  const position=document.querySelector('[data-review-position]');if(position)position.textContent='Clip '+(index+1)+' of '+cards.length+' · '+(card.querySelector('.pill')?.textContent||'');
  const previous=document.querySelector('[data-review-previous]'),next=document.querySelector('[data-review-next]');
  if(previous)previous.disabled=index===0;if(next)next.disabled=index===cards.length-1;
- const creators=document.getElementById('batch-publishing');if(creators&&creators.parentElement!==card)card.append(creators);
+ const nav=document.querySelector('.review-navigation'),player=card.querySelector('video');if(nav&&player&&nav.previousElementSibling!==player)player.after(nav);
  if(typeof history!=='undefined')history.replaceState(history.state,'',location.pathname+location.search+'#'+card.id);
  if(scroll)card.scrollIntoView({block:'start'});
 }

@@ -32,7 +32,7 @@ def test_failed_diagnostic_is_not_presented_as_finished_and_comparisons_are_opti
     assert page.status_code==200
     assert 'Finished video unavailable' in page.text and 'No source preview is presented as a final export' in page.text
     assert '<details id="editing-workflow" >' in page.text and 'Approve Proposed' in page.text
-    assert page.text.index('Complete excerpt transcript')<page.text.index('Finished video unavailable')
+    assert page.text.index('Finished video unavailable')<page.text.index('Complete excerpt transcript')  # player before expandable transcript
     assert post(r,choice='approve',version=0,playback_verified=True).status_code==409
     assert r['client'].get('/api/ripped-shorts/review/'+r['token']+'/clip/existing:short:1/media').status_code==409
 

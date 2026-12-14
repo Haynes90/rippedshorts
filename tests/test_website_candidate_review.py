@@ -55,7 +55,8 @@ def test_both_formats_are_visible_before_render_and_session_is_request_specific(
     assert page.count('data-source-excerpt data-start=')==6 and 'watched this finished clip' not in page
     assert 'Intended transcript and boundaries' in page and 'Full frame on blurred background' in page
     assert 'Status not loaded' not in page and 'Candidate selection remains in Telegram' not in page
-    assert 'refreshWorkflow();' in page and 'id="finishButton" disabled' in page
+    assert 'refreshWorkflow();' not in page and 'id="workflow-test-status"' not in page
+    assert 'id="finishButton" disabled' in page
     assert r['client'].post(base(r)+'/finish').status_code==409
     r['submit'].assert_not_called();r['telegram'].assert_not_called()
 
