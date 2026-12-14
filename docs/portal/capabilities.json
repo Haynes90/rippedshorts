@@ -100,10 +100,11 @@
       "acceptance_criteria": "Progressing video, decoded audio where supported, seek, pause/resume; only one active player.",
       "tests": [
         "tests/test_portal_browser.py",
-        "tests/test_export_sample_origin.py"
+        "tests/test_export_sample_origin.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",
@@ -155,10 +156,11 @@
       ],
       "acceptance_criteria": "Required playback/framing/rejection reason, versioned durable acknowledgment, no inferred consent.",
       "tests": [
-        "tests/test_finished_clip_review.py"
+        "tests/test_finished_clip_review.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -207,10 +209,11 @@
       ],
       "acceptance_criteria": "Move only after confirmed save/approval; preserve active clip and drafts.",
       "tests": [
-        "tests/test_mobile_review_portal.py"
+        "tests/test_mobile_review_portal.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -233,10 +236,11 @@
       ],
       "acceptance_criteria": "Unused is distinct from rejected; problems use existing reason/adjustment feedback, not a new reporting system.",
       "tests": [
-        "tests/test_mobile_review_portal.py"
+        "tests/test_mobile_review_portal.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -259,10 +263,11 @@
       ],
       "acceptance_criteria": "One exact editable post; correct highlight title, clip-specific copy, no overwritten human wording.",
       "tests": [
-        "tests/test_review_copy_save.py"
+        "tests/test_review_copy_save.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -285,10 +290,11 @@
       ],
       "acceptance_criteria": "No generation over owner edits; compare revisions; update clean editors and preserve dirty text.",
       "tests": [
-        "tests/test_review_finalization.py"
+        "tests/test_review_finalization.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -312,10 +318,11 @@
       "acceptance_criteria": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance.",
       "tests": [
         "tests/test_creator_media_workflow.py",
-        "tests/test_portal_browser.py"
+        "tests/test_portal_browser.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -469,10 +476,11 @@
       ],
       "acceptance_criteria": "Chromium/WebKit engine tests, no horizontal overflow; emulation is not physical iOS acceptance.",
       "tests": [
-        "tests/test_portal_browser.py"
+        "tests/test_portal_browser.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -554,10 +562,11 @@
       "tests": [
         "tests/test_autoclip_portal.py",
         "tests/test_autoclip_revision_recovery.py",
-        "tests/test_autoclip_boundary_reuse.py"
+        "tests/test_autoclip_boundary_reuse.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "PR139 deployed: live authenticated controls and unchanged media/owner state verified; cover transport closeout has isolated and cross-repository tests, provider appearance pending genuine authorized delivery",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -584,10 +593,11 @@
       ],
       "acceptance_criteria": "Caption toggle/style use retained measured timing, preserve original transcript and exact speech cuts, render within tested safe area; no estimated word timing.",
       "tests": [
-        "tests/test_autoclip_vertical.py"
+        "tests/test_autoclip_vertical.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "PR139 deployed: live authenticated controls and unchanged media/owner state verified; cover transport closeout has isolated and cross-repository tests, provider appearance pending genuine authorized delivery",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -618,10 +628,11 @@
         "tests/test_review_copy_save.py",
         "tests/test_autoclip_vertical.py",
         "tests/test_title_cover_selection.py",
-        "tests/test_portal_browser.py"
+        "tests/test_portal_browser.py",
+        "tests/test_portal_mobile_focus.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "PR139 deployed: live authenticated controls and unchanged media/owner state verified; cover transport closeout has isolated and cross-repository tests, provider appearance pending genuine authorized delivery",
+      "verification_status": "Focused mobile browser regression and release verification required; physical iPhone remains pending.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"

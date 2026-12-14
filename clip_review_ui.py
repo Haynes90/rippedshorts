@@ -61,9 +61,16 @@ function clipRequirements(p,choice){
  return '';
 }
 function updateClipControls(p){
- const busy=clipSaves.has(p.card.dataset.asset);
- p.card.querySelectorAll('input,select,textarea').forEach(e=>e.disabled=busy||p.card.dataset.frozen==='1'||p.card.dataset.mediaChanged==='1');
- p.card.querySelectorAll('[data-clip-action]').forEach(b=>b.disabled=busy||!!clipRequirements(p,b.dataset.clipAction));
+ const busy=clipSaves.has(p.card.dataset.asset)||(typeof navigationSaves!=='undefined'&&navigationSaves.has(p.card.dataset.asset));
+ p.card.querySelectorAll('input,select,textarea').forEach(e=>{if(!e.closest('.asset,#creatorReview'))e.disabled=busy||p.card.dataset.frozen==='1'||p.card.dataset.mediaChanged==='1';});
+ const approved=(state.clips||[]).some(c=>c.asset_id===p.card.dataset.asset&&c.approval_current);
+ p.card.querySelectorAll('[data-clip-action]').forEach(b=>{
+  const savedNext=b.hasAttribute('data-approve-next')&&approved;
+  const disabled=busy||(savedNext?(p.card.dataset.frozen==='1'||p.card.dataset.mediaChanged==='1'):!!clipRequirements(p,b.dataset.clipAction));
+  if(b.disabled!==disabled)b.disabled=disabled;
+ });
+ const next=p.card.querySelector('[data-approve-next]');if(next){const label=approved?'Save & Next':'Approve & Next';if(next.textContent!==label)next.textContent=label;}
+
  const ready=p.video&&!p.video.error&&p.video.readyState>=2,player=p.card.querySelector('[data-player-status]');
  if(player){
   const errors={1:'Playback was interrupted.',2:'A network error interrupted the preview.',3:'The browser could not decode this preview.',4:'The browser could not load this media format or source.'};
@@ -95,6 +102,7 @@ function refreshClipReview(d){
   p.card.dataset.version=item.decision.version||0;
   if(p.card.dataset.saveError!=='1')p.status.textContent=item.decision_verified===false&&item.decision.choice?
    'Pending owner review — historical decision is unverified.':'Saved clip decision: '+(item.decision.choice||'Undecided');
+  const next=p.card.querySelector('[data-approve-next]');if(next)next.textContent=item.approval_current?'Save & Next':'Approve & Next';
   updateClipControls(p); // Reconcile restored/cached media without changing owner inputs.
  }
 }
@@ -372,15 +380,15 @@ def finished_cards(items, token, *, statuses=()):
 <span class="pill">{item['format']}</span><h2>{html.escape(str(item['title']))}</h2>
 <p>{duration_text} · Clip {item['number']}</p>
 <details><summary>Complete excerpt transcript{' — awaiting final render' if not item['finished'] else ''}</summary><p style="white-space:pre-wrap">{html.escape(item['transcript'])}</p></details>
-{video}{player_status}{framing_note}{video_controls}<p><strong>Why this clip?</strong> {html.escape(str(why))}</p>
+{video}{player_status}{framing_note}{video_controls}<details><summary>Selection context</summary><p><strong>Why this clip?</strong> {html.escape(str(why))}</p></details>
 <label><input type="checkbox" id="clip-playback-{key}" style="width:auto"> I watched this finished clip and heard its audio</label>
 {framing}
-<label for="clip-reason-{key}">Reason if rejecting</label><select id="clip-reason-{key}"><option value="">Choose a reason</option>{options}</select>
+<details data-review-problem><summary>Problem reporting, rejection or adjustment</summary><label for="clip-reason-{key}">Reason if rejecting</label><select id="clip-reason-{key}"><option value="">Choose a reason</option>{options}</select>
 <label for="clip-feedback-{key}">Optional feedback / adjustment request</label><textarea maxlength="2000" id="clip-feedback-{key}">{html.escape(str(decision.get('feedback') or ''))}</textarea>
 <label for="clip-edit-{key}">If requesting an adjustment</label><select id="clip-edit-{key}"><option value="boundaries">Boundaries</option><option value="topic_context">Topic/context</option><option value="caption">Caption</option><option value="framing">Framing</option><option value="audio">Audio</option></select>
-<p data-clip-requirements role="status">To approve, confirm playback and framing above. To reject, choose a reason.</p>
+</details><p data-clip-requirements role="status">To approve, confirm playback and framing above. To reject, choose a reason.</p>
 <div class="actions"><button type="button" data-approve-clip data-clip-action="approve" {approve_disabled} onclick="clipDecision('{asset}','approve')">Approve Clip</button><button type="button" data-clip-action="reject" {disabled} onclick="clipDecision('{asset}','reject')">Reject Clip</button><button type="button" data-clip-action="request_adjustment" {disabled} onclick="clipDecision('{asset}','request_adjustment')">Request Adjustment</button></div>
-<button type="button" data-clip-action="approve" disabled onclick="approveAndNext('{asset}')">Approve &amp; Next</button><p data-navigation-status role="status"></p>
+<button type="button" data-approve-next data-clip-action="approve" disabled onclick="approveAndNext('{asset}')">Approve &amp; Next</button><p data-navigation-status role="status"></p>
 {unused}<button type="button" class="secondary" onclick="document.getElementById('editing-workflow').open=true;document.getElementById('editing-workflow').scrollIntoView()">Edit / compare alternatives</button>
 <p id="clip-status-{key}" role="status">Saved clip decision: {html.escape(saved_status)}</p>
 <p class="meta">Clip approval does not approve copy, invite collaborators or start scheduling.</p></article>''')

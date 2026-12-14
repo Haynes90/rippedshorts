@@ -103,3 +103,33 @@ receipt, website saves/approvals/handoff, rich transcript rebasing, brand-specif
 shared-source protection and disposable-file retention. Legacy tests asserting Telegram
 review menus are replaced by these website-only behavioral regressions. Production
 proof is recorded separately; tests alone do not establish a 90% operational success rate.
+
+## Focused review restoration — December 2026
+
+The active gallery now presents one existing playable card at a time, across both
+formats. Previous/Next and directional swipes share navigateReview; gestures starting
+on video, seeking controls, inputs, links or buttons never navigate. Vertical gestures
+remain scrolling. Navigation retains the same player/editor nodes, pauses inactive
+players, and does not reload, regenerate media or submit decisions.
+
+Existing stage=final#final links previously targeted the bottom copy section; the
+existing navigation only scrolled stacked cards and had no swipe handler. Initial
+position now restores the request-scoped active asset and replaces the fragment with
+that card, including after document load. The explicit iOS Resume behavior remains.
+
+Publishing details remain the existing form, revealed only for authoritative current
+clip approval. Approve & Next first approves and reveals copy; Save & Next confirms
+the existing copy save before advancing, without resubmitting current clip approval.
+Collaboration, thumbnail selection, framing/burned-in video captions, problem reporting
+and technical diagnostics remain accessible through labeled details. Social publishing
+captions are labeled separately. One shared creator panel moves only when the active
+card changes; editable collaborator drafts survive refresh bound to the saved creator
+revision, without conferring approval or overriding protected standing-host controls.
+
+Protected APIs, media identities, copy/version guards, learning, native16:9 rendering,
+AudioMaster and ScheduleMaster transport, finalization and publishing are unchanged.
+tests/test_portal_mobile_focus.py covers360/390/430px and desktop, fragments, safe
+swipes, playback/seek, drafts, refresh and progressive approval. The existing browser
+workflow runs it alongside persistence/finalization tests in Chromium and WebKit.
+Physical iPhone/Safari remains separate owner acceptance. Rollback is the preceding
+application revision; the presentation change requires no database or media migration.

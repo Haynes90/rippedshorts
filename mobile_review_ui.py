@@ -3,15 +3,21 @@
 
 def toolbar():
     return '''<style>
-    .review-navigation{position:sticky;top:0;z-index:4;background:#0b202c;display:flex;gap:.5rem;padding:.5rem;flex-wrap:wrap}
-    .review-navigation button{min-height:44px;flex:1}.clip-card{scroll-margin-top:5rem}
+    .review-controls{position:sticky;top:0;z-index:10;background:#07131d}.review-controls .progress{position:static}.review-navigation{background:#0b202c;display:flex;gap:.5rem;padding:.5rem;flex-wrap:wrap}
+    .review-navigation button{min-height:44px;flex:1}.clip-card{scroll-margin-top:9rem}
+    .clip-card[hidden]{display:none!important}.clip-card h2{font-size:1.15rem;margin:.4rem 0}
+    .clip-card details{margin:.6rem 0;border:1px solid #315163;border-radius:10px;padding:.6rem}
+    .clip-card summary{cursor:pointer;font-weight:600}.clip-card .copy-editor{margin:.5rem 0;padding:.5rem}
+    .clip-card .copy-editor>.asset-head,.clip-card .copy-editor>label:first-of-type{display:none}
+    .review-navigation [data-review-position]{flex-basis:100%;font-size:.9rem}
+    @media(max-width:600px){main{padding:8px 8px 110px}.clip-card video{max-height:48svh}.clip-card{padding:10px!important;margin:8px 0!important}.review-navigation{gap:.25rem}.review-navigation button{font-size:.85rem}}
     .clip-card video{width:100%;max-height:65svh;object-fit:contain;background:#000}
     .gallery-held{border:1px dashed #315163;border-radius:16px;padding:14px;margin:16px 0}
-    .copy-editor video{display:none}@media(max-width:600px){input,select,textarea{font-size:16px}.review-navigation button{padding:.5rem}}
+    .copy-editor video{display:none}@media(max-width:600px){.clip-card video{max-height:48svh}input,select,textarea{font-size:16px}.review-navigation button{padding:.5rem}}
     </style><nav class="review-navigation" aria-label="Clip navigation">
-    <button type="button" onclick="navigateReview(-1)">Previous Clip</button>
-    <button type="button" onclick="saveCurrentCopy()">Save caption</button>
-    <button type="button" onclick="navigateReview(1)">Next Clip</button></nav>'''
+    <span data-review-position role="status"></span><button type="button" data-review-previous onclick="navigateReview(-1)">Previous Clip</button>
+    <button type="button" onclick="saveCurrentCopy()">Save publishing details</button>
+    <button type="button" data-review-next onclick="navigateReview(1)">Next Clip</button></nav>'''
 
 
 SCRIPT = r'''<script>
@@ -48,7 +54,33 @@ function rememberReview(card){activeReviewAsset=card.dataset.asset;try{localStor
 function navigateReview(delta){
  const cards=[...document.querySelectorAll('.clip-card')],index=cards.findIndex(c=>c.dataset.asset===activeReviewAsset);
  const card=cards[Math.max(0,Math.min(cards.length-1,(index<0?0:index)+delta))];
- if(card){rememberReview(card);card.scrollIntoView({block:'start'});}
+ if(card)showReviewCard(card,true);
+}
+function showReviewCard(card,scroll=false){
+ if(!card)return;
+ document.querySelectorAll('.clip-card').forEach(other=>{other.hidden=other!==card;if(other!==card)other.querySelector('video')?.pause();});
+ rememberReview(card);
+ const cards=[...document.querySelectorAll('.clip-card')],index=cards.indexOf(card);
+ const position=document.querySelector('[data-review-position]');if(position)position.textContent='Clip '+(index+1)+' of '+cards.length+' · '+(card.querySelector('.pill')?.textContent||'');
+ const previous=document.querySelector('[data-review-previous]'),next=document.querySelector('[data-review-next]');
+ if(previous)previous.disabled=index===0;if(next)next.disabled=index===cards.length-1;
+ const creators=document.getElementById('batch-publishing');if(creators&&creators.parentElement!==card)card.append(creators);
+ if(typeof history!=='undefined')history.replaceState(history.state,'',location.pathname+location.search+'#'+card.id);
+ if(scroll)card.scrollIntoView({block:'start'});
+}
+function installReviewSwipe(card){
+ let start=null;
+ const interactive='video,button,a,input,select,textarea,summary,[contenteditable]';
+ card.addEventListener('touchstart',event=>{
+  start=null;if(event.touches.length!==1||event.target.closest(interactive))return;
+  const t=event.touches[0];start={x:t.clientX,y:t.clientY};
+ },{passive:true});
+ card.addEventListener('touchend',event=>{
+  if(!start||event.changedTouches.length!==1){start=null;return;}
+  const t=event.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;start=null;
+  if(Math.abs(dx)>=Math.max(48,card.clientWidth*.15)&&Math.abs(dx)>Math.abs(dy)*1.5)navigateReview(dx<0?1:-1);
+ },{passive:true});
+ card.addEventListener('touchcancel',()=>{start=null;},{passive:true});
 }
 async function saveCurrentCopy(){
  const card=reviewCard(activeReviewAsset),editor=card?.querySelector('.asset[data-index]');
@@ -60,13 +92,15 @@ async function approveAndNext(asset){
  const operation=(async()=>{
   const card=reviewCard(asset),status=card.querySelector('[data-navigation-status]');rememberReview(card);
   try{
-   const editor=card.querySelector('.asset[data-index]');if(editor)await saveAsset(Number(editor.dataset.index));
-   if(await clipDecision(asset,'approve')!==true)return;
+   const currentEditor=card.querySelector('.asset[data-index]');const editor=currentEditor&&!currentEditor.closest?.('[data-publishing-details]')?.hidden?currentEditor:null;if(editor)await saveAsset(Number(editor.dataset.index));
+   const alreadyApproved=(state.clips||[]).some(c=>c.asset_id===asset&&c.approval_current);
+   if(!alreadyApproved&&await clipDecision(asset,'approve')!==true)return;
    const data=await refreshReviewState();
    if(!(data.clips||[]).some(c=>c.asset_id===asset&&c.approval_current))throw new Error('Approval is not confirmed. Your inputs are retained.');
+   if(!editor&&card.querySelector('.asset[data-index]')){card.querySelector('[data-publishing-details]').open=true;status.textContent='Clip approved. Review and save publishing details before continuing.';return;}
    navigateReview(1);
   }catch(error){status.textContent=error.message;status.setAttribute('role','alert');}
- })().finally(()=>navigationSaves.delete(asset));navigationSaves.set(asset,operation);return operation;
+ })().finally(()=>{navigationSaves.delete(asset);if(typeof updateClipControls==='function')updateClipControls(clipParts(asset));});navigationSaves.set(asset,operation);if(typeof updateClipControls==='function')updateClipControls(clipParts(asset));return operation;
 }
 async function synchronizeReviewCards(data){
  for(const clip of data.clips||[]){
@@ -85,12 +119,12 @@ function initializeMobileReview(){
  if(!activeReviewAsset){try{activeReviewAsset=localStorage.getItem('ripped-last:'+TOKEN)||'';}catch(_){} }
  document.querySelectorAll('.asset[data-index]').forEach(editor=>{
   const card=reviewCard(editor.dataset.asset);
-  if(card&&!editor.closest('.clip-card')){editor.classList.add('copy-editor');editor.querySelector('video')?.remove();card.append(editor);}
+  if(card&&!editor.closest('.clip-card')){editor.classList.add('copy-editor');editor.querySelector('video')?.remove();const details=document.createElement('details');details.dataset.publishingDetails='';details.open=true;const summary=document.createElement('summary');summary.textContent='Publishing details';details.append(summary,editor);card.append(details);}
  });
  document.querySelectorAll('.clip-card').forEach(card=>{
   document.getElementById('held-'+card.dataset.asset.replaceAll(':','-'))?.remove();
   if(card.dataset.mobileInitialized)return;card.dataset.mobileInitialized='1';
-  card.addEventListener('focusin',()=>rememberReview(card));card.addEventListener('pointerdown',()=>rememberReview(card));
+  installReviewSwipe(card);card.addEventListener('focusin',()=>rememberReview(card));card.addEventListener('pointerdown',()=>rememberReview(card));
   card.querySelectorAll('video').forEach(video=>{
    const key=previewPositionKey(card);let lastSaved=0;
    video.addEventListener('play',()=>{rememberReview(card);document.querySelectorAll('video').forEach(other=>{if(other!==video)other.pause();});});
@@ -103,7 +137,15 @@ function initializeMobileReview(){
    if(video.readyState>=1)restore();else video.addEventListener('loadedmetadata',restore,{once:true});
   });
  });
- if(!portalInitialized){portalInitialized=true;const card=reviewCard(activeReviewAsset);if(card)requestAnimationFrame(()=>card.scrollIntoView({block:'start'}));else activeReviewAsset=document.querySelector('.clip-card')?.dataset.asset||'';}
+ document.querySelectorAll('.clip-card').forEach(card=>{
+  const details=card.querySelector('[data-publishing-details]');if(!details)return;
+  const approved=(state.clips||[]).some(c=>c.asset_id===card.dataset.asset&&c.approval_current);
+  const newlyApproved=details.hidden&&approved;details.hidden=!approved;if(newlyApproved)details.open=true;
+ });
+ const card=reviewCard(activeReviewAsset)||document.querySelector('.clip-card');
+ if(!portalInitialized){portalInitialized=true;showReviewCard(card);requestAnimationFrame(()=>showReviewCard(card,true));window.addEventListener('load',()=>showReviewCard(reviewCard(activeReviewAsset),true),{once:true});}
+ else showReviewCard(card);
+
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initializeMobileReview);else initializeMobileReview();
 </script>'''

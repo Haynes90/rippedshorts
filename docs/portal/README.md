@@ -109,3 +109,30 @@ New required checks extend the existing stored-transcript and portal workflows. 
 
 
 Optional title covers extend existing P23copy review: generate/view the current cover, explicitly select it, then save. The exact title/media revision/receipt is transported through the existing ScheduleMaster approval hash. Changed media/title requires renewed cover selection; technical sessions and frozen submissions cannot select new covers. Provider contracts and production evidence are in ../AUTOCLIP_INTEGRATION.md. No production approval or publication is implied by a cover preview.
+
+## Focused mobile presentation change impact
+
+Baseline:1a073d3676c4880f64033c9ee13bcbec1b590f50. Native index search,
+mobile_review_ui/clip_review_ui impact queries and _page references locate the existing
+frontend handlers and their API consumers. Source and retained navigation history
+confirm that navigateReview only scrolled stacked cards; no swipe handler existed in
+the current implementation. stage=final#final targets the bottom copy section. Earlier
+coverage checked DOM count and active asset, not single-card visibility or initial
+fragment positioning. The new rendered regression fails on that baseline(two visible
+cards) and protects the actual interaction rather than restoring historical source.
+
+Change: existing card visibility/navigation, load positioning and safe swipes; existing
+copy forms progressively revealed by current clip approval; labeled details for existing
+secondary controls; revision-bound local collaborator drafts. Direct consumers are
+caption_review_web._page, finished cards, existing card-fragment refresh and creator UI.
+Approval, copy, creator, finalization, ScheduleMaster and AudioMaster APIs/data contracts
+are unchanged. No rendering, processing, learning or publishing-policy code changes.
+
+Risks: focus/player interruption, hidden controls losing access, premature copy approval,
+gesture interference and draft loss. Regression coverage includes all three mobile
+widths plus desktop, mixed capacity, actual isolated save/finalization acknowledgments,
+ambiguous502/404, copy/cover/creator persistence, progressive approval and same-node
+navigation. Technical sessions cannot gain owner authority. Protect native16:9 and
+all production records. Existing Chromium/WebKit CI gates enforce the affected tests.
+Rollback is the preceding exact deployment, with no data/media migration or replay.
+Production preservation and physical-device limits remain separate acceptance evidence.

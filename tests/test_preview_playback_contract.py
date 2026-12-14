@@ -119,9 +119,9 @@ def test_player_gate_requires_decoded_media_and_preserves_frozen_approvals(previ
     cards=__import__('clip_review_ui').finished_cards(__import__('finished_clip_review').clips('request',p['read']()),p['token'])
     script='function clipRequirements'+cards.split('function clipRequirements',1)[1].split('function sameClipDecision',1)[0]
     harness="""const assert=require('node:assert/strict');
-const clipSaves=new Map(),video={readyState:1,error:null};
-const approve={disabled:false,dataset:{clipAction:'approve'}},status={textContent:''},requirements={textContent:''};
-const card={dataset:{asset:'fixture',frozen:'0'},querySelector:s=>s==='[data-player-status]'?status:requirements,querySelectorAll:s=>s==='input,select,textarea'?[]:[approve]};
+const clipSaves=new Map(),state={clips:[]},video={readyState:1,error:null};
+const approve={disabled:false,dataset:{clipAction:'approve'},hasAttribute:()=>false},status={textContent:''},requirements={textContent:''};
+const card={dataset:{asset:'fixture',frozen:'0'},querySelector:s=>s==='[data-player-status]'?status:s==='[data-clip-requirements]'?requirements:null,querySelectorAll:s=>s==='input,select,textarea'?[]:[approve]};
 const p={card,video,playback:{checked:true},framing:{checked:true},reason:{value:'weak_hook'},feedback:{value:''}};
 """+script+"""
 updateClipControls(p);assert.equal(approve.disabled,true);
