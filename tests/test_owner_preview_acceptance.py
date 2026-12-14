@@ -25,7 +25,7 @@ const TOKEN='owner',INITIAL={request_id:'r'},state={};
 const video={readyState:1,duration:30,addEventListener(){},get currentTime(){return 0},set currentTime(v){seeks++;throw new Error('Not seekable yet')}};
 const resume={hidden:true,textContent:''},card={dataset:{asset:'a',mediaRevision:'v'},addEventListener(){},scrollIntoView(){},querySelector:s=>s==='[data-resume-preview]'?resume:null,querySelectorAll:()=>[video]};
 const document={readyState:'loading',addEventListener(){},getElementById:()=>null,querySelector:s=>card,querySelectorAll:s=>s==='.clip-card'?[card]:[]};
-const requestAnimationFrame=f=>f();
+const requestAnimationFrame=f=>f();const window={addEventListener(){}};
 ''','''
 initializeMobileReview();assert.equal(seeks,0,'Opening a gallery must not force a saved seek before native playback');
 assert.equal(saved.get('ripped-position:owner:a:v'),'12');assert.equal(resume.hidden,false);
