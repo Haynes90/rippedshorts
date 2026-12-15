@@ -290,3 +290,41 @@ def test_title_cover_selection_refresh_and_interrupted_save(selectable,portal_se
         assert not read_state(r)['copy_drafts'][0]['thumbnail_enabled']
         assert calls==[] and not read_state(r).get('schedule_requested_at')
         browser.close()
+
+
+def test_manual_collaborator_at_handle_defaults_to_invite_and_survives_refresh(portal_server,monkeypatch):
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls=portal_server
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',r['creator_batch_reader'])
+    before=read_state(r)['copy_drafts']
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url)
+        page.get_by_role('button',name='Add Collaborator',exact=True).click()
+        row=page.locator('.creator-choice').last
+        expect(row.locator('.creator-selected')).to_be_checked();expect(row.locator('.creator-intent')).to_have_value('invite')
+        row.locator('.creator-name').fill('Fixture guest');row.locator('.creator-handle').fill(' @Fixture_Guest ');row.locator('.creator-name').click()
+        expect(row.locator('.creator-handle')).to_have_value('fixture_guest')
+        page.locator('#creatorConfirmed').check();page.get_by_role('button',name='Confirm batch creators',exact=True).click()
+        expect(page.locator('#creatorStatus')).to_have_text('Batch creators confirmed.')
+        page.reload();expect(page.locator('.creator-choice').last.locator('.creator-handle')).to_have_value('fixture_guest')
+        approved=r['creator_batch_reader']('existing');guest=next(c for c in approved['creators'] if c['instagram_handle']=='fixture_guest');assert guest['intent']=='invite'
+        assert {c['instagram_handle'] for c in approved['creators']}=={'andrethefarmer','urbangardeningwithgray','fixture_guest'}
+        assert read_state(r)['copy_drafts']==before and calls==[];browser.close()
+
+
+def test_source_guest_is_visible_and_cannot_be_silently_omitted(portal_server,monkeypatch):
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls=portal_server;state=read_state(r);state.update(show_id='TDOG',vid_title='Propagation w/ Felicia of @pothosiblyaboutplants');save_state(r,state)
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',r['creator_batch_reader'])
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url)
+        expect(page.locator('#creatorGuestNotice')).to_contain_text('episode guests')
+        guest=page.locator('.creator-choice').last;expect(guest.locator('.creator-handle')).to_have_value('pothosiblyaboutplants')
+        expect(guest.locator('.creator-selected')).not_to_be_checked()
+        page.locator('#creatorConfirmed').check();page.get_by_role('button',name='Confirm batch creators',exact=True).click()
+        expect(page.locator('#creatorStatus')).to_contain_text('pothosiblyaboutplants')
+        assert r['creator_batch_reader']('existing') is None
+        guest.locator('.creator-selected').check();page.get_by_role('button',name='Confirm batch creators',exact=True).click()
+        expect(page.locator('#creatorStatus')).to_have_text('Batch creators confirmed.')
+        approved=r['creator_batch_reader']('existing');assert len(approved['creators'])==3 and approved['creators'][-1]['intent']=='invite'
+        assert calls==[] and not read_state(r).get('schedule_requested_at');browser.close()

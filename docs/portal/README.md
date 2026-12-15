@@ -176,3 +176,21 @@ media, freeze and review state matrix. Never use owner records for fixture write
 The timing repair affects vertical review delivery only. The original Drive
 object, revision and destination receipts must remain byte-for-byte authoritative.
 Rollback uses the prior application revision without replaying any job.
+
+
+## Guest collaborator review
+
+The existing source-level creator confirmation accepts `@handle` and stores the
+canonical lowercase username without a leading `@`. Manual Add Collaborator rows
+start included with native invitation intent; existing saved credit/mention choices
+are preserved. Explicit source-title handles are unconfirmed, unselected suggestions
+in new review sessions. Confirmation must account for those handles, including an
+explicit credit-only choice when no invitation is desired. Names without handles
+are never resolved by guessing; the episode-specific notice asks the owner to add
+and confirm them. No paid identity/provider request or caption rewrite is involved.
+
+Existing confirmations, immutable accepted batches, three-invitation limit, technical
+session isolation, approval revision and ScheduleMaster transport remain unchanged.
+Historical deliveries are not retroactively edited or replayed by this correction.
+Regression: tests/test_creator_media_workflow.py and the existing Chromium/WebKit
+portal gate's manual @handle and explicit-source-guest cases.

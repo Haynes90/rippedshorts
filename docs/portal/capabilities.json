@@ -5,7 +5,7 @@
     {
       "id": "P01",
       "capability": "Source identity and duplicate prevention",
-      "intended_behavior": "Existing intake → request identity; no source resubmission in this repair.",
+      "intended_behavior": "Existing intake \u2192 request identity; no source resubmission in this repair.",
       "implementation": [
         "source_ingestion.py",
         "telegram_intake.py"
@@ -238,7 +238,7 @@
     {
       "id": "P09",
       "capability": "Rejection flags and website feedback",
-      "intended_behavior": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
+      "intended_behavior": "Technical choices were excluded and adjustment reporting competed with rejection. Reject \u2192 Reason \u2192 Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
       "implementation": [
         "clip_review_ui.py"
       ],
@@ -250,7 +250,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
+      "acceptance_criteria": "Technical choices were excluded and adjustment reporting competed with rejection. Reject \u2192 Reason \u2192 Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
       "tests": [
         "tests/test_mobile_review_portal.py",
         "tests/test_portal_mobile_focus.py",
@@ -263,7 +263,7 @@
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
       ],
-      "change_impact": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only."
+      "change_impact": "Technical choices were excluded and adjustment reporting competed with rejection. Reject \u2192 Reason \u2192 Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only."
     },
     {
       "id": "P10",
@@ -326,7 +326,9 @@
       "capability": "Collaborators",
       "intended_behavior": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance.",
       "implementation": [
-        "creator_review_ui.py"
+        "creator_review_ui.py",
+        "creator_approval.py",
+        "caption_review_web.py"
       ],
       "upstream": [
         "retained request/media/transcript identity"
@@ -336,7 +338,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance. Use Add Collaborator and the batch confirmation for eligible brands. Explain unsupported brands and freeze submitted choices.",
+      "acceptance_criteria": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance. Use Add Collaborator and the batch confirmation for eligible brands. Explain unsupported brands and freeze submitted choices. Accept @handle and persist its canonical username. New manual collaborators default to included native invitation; preserve saved credit-only choices. Explicit source-title handles require a recorded choice, not guessed identity or automatic approval.",
       "tests": [
         "tests/test_creator_media_workflow.py",
         "tests/test_portal_browser.py",
@@ -345,12 +347,12 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "Dec 15 guest/@handle regressions added; exact CI/deployment evidence tracked in the existing PR and ALIGNMENT record.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
       ],
-      "change_impact": "Use Add Collaborator and the batch confirmation for eligible brands. Explain unsupported brands and freeze submitted choices."
+      "change_impact": "Source-level suggestion/confirmation boundary and existing UI only. Existing defaults, approval revisions, immutable submissions, captions, three-collaborator maximum and ScheduleMaster handoff remain protected. No live invitation or delivery modification by technical verification."
     },
     {
       "id": "P13",
