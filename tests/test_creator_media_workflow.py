@@ -298,3 +298,36 @@ def test_outbox_preserves_creator_metadata_and_unowned_sheet_columns(monkeypatch
         assert any(item["range"].endswith("!Y2") and json.loads(item["values"][0][0])==asset["thumbnail"] for item in data)
         assert any(item["range"].endswith("!Z2") and item["values"][0][0]==asset["media_revision"] for item in data)
     assert any(item['range'].endswith('!V2') and json.loads(item['values'][0][0])['approval_revision']==1 for item in data)
+
+
+def test_at_handles_are_canonical_and_duplicates_cannot_bypass_approval(directory):
+    first=creators.confirm_batch('prefix','TCB','v','c',[
+        dict(display_name='Guest',instagram_handle=' @PothosiblyAboutPlants ',intent='invite')],'human',True)
+    assert first['creators'][0]['instagram_handle']=='pothosiblyaboutplants'
+    assert creators.confirm_batch('prefix','TCB','v','c',[
+        dict(display_name='Guest',instagram_handle='pothosiblyaboutplants',intent='invite')],'human',True)==first
+    with pytest.raises(ValueError,match='once'):
+        creators.confirm_batch('duplicate','TCB','v','c',[
+            dict(display_name='Guest',instagram_handle=handle,intent='invite') for handle in ['@guest','GUEST']],'human',True)
+
+
+def test_source_handles_are_unconfirmed_suggestions_not_automatic_approvals(directory):
+    title='Houseplant Propagation w/ Felicia of @pothosiblyaboutplants | TDOG'
+    hints=creators.source_suggestions(title,[])
+    assert len(hints)==1 and hints[0]['instagram_handle']=='pothosiblyaboutplants'
+    assert hints[0]['intent']=='invite' and hints[0]['selected'] is False
+    assert hints[0]['verification_status']=='source_metadata_unconfirmed'
+    assert creators.suggestions('TDOG')==[] and creators.approved_batch('unused') is None
+    assert creators.source_suggestions('Richie of GrowFolds',[])==[]  # never invent a handle
+    assert creators.source_suggestions('Email person@example.com',[])==[]
+    known=[dict(display_name='Known',instagram_handle='pothosiblyaboutplants')]
+    assert creators.source_suggestions(title,known)==known
+
+
+def test_explicit_source_handle_requires_a_recorded_guest_choice():
+    title='Guest @pothosiblyaboutplants'
+    with pytest.raises(ValueError,match='pothosiblyaboutplants'):
+        creators.validate_source_choices(title,[])
+    for intent in ['invite','none','mention']:
+        creators.validate_source_choices(title,[dict(instagram_handle=' @PothosiblyAboutPlants ',intent=intent)])
+    creators.validate_source_choices('Richie of GrowFolds',[])  # no fabricated identity or rule

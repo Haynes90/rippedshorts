@@ -9,6 +9,36 @@ from audio_master_handoff import connect
 DEFAULTS_PATH = Path(__file__).with_name('creator_defaults.json')
 
 
+
+def normalize_handle(value):
+    """Canonical API username; accept the owner's visible @handle notation."""
+    return str(value or '').strip().lstrip('@').lower()
+
+
+def source_suggestions(title, known):
+    """Surface explicit source-title handles only; never infer identities from names."""
+    result=list(known);seen={normalize_handle(p.get('instagram_handle')) for p in known}
+    for match in re.finditer(r'(?<![\w@])@([a-z0-9_](?:[a-z0-9._]{0,28}[a-z0-9_])?)(?![a-z0-9._])',str(title or ''),re.I):
+        handle=normalize_handle(match.group(1))
+        if '..' in handle or handle in seen:continue
+        seen.add(handle)
+        result.append(dict(display_name='@'+handle,instagram_handle=handle,intent='invite',selected=False,
+            verification_status='source_metadata_unconfirmed',source_title_suggestion=True,
+            recurring_host=False,standing_invite_authorized=False))
+    return result
+
+
+def validate_source_choices(title, entries):
+    """Require an explicit choice, including credit-only, for visible title handles."""
+    if not isinstance(entries,list) or any(not isinstance(e,dict) for e in entries):
+        raise ValueError('Invalid creator selection')
+    chosen={normalize_handle(e.get('instagram_handle')) for e in entries}
+    missing=[p['instagram_handle'] for p in source_suggestions(title,[]) if p['instagram_handle'] not in chosen]
+    if missing:
+        raise ValueError('Review the source guest handle(s): '+', '.join('@'+h for h in missing)+
+            '. Include each person and choose a Collab invitation or explicitly choose Credit only; no invitation is automatic.')
+
+
 def _db():
     db = connect()
     db.executescript('''
@@ -73,14 +103,14 @@ def confirm_batch(request_id, brand, source_video_id, channel_id, entries, revie
     with closing(_db()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         required = db.execute('SELECT d.instagram_handle FROM creator_directory d JOIN creator_brands b USING(creator_id) WHERE b.brand_id=? AND b.standing_invite_authorized=1',(brand,)).fetchall()
-        choices = {str(e.get('instagram_handle') or '').strip().lstrip('@').lower():e.get('intent','none') for e in entries}
+        choices = {normalize_handle(e.get('instagram_handle')):e.get('intent','none') for e in entries}
         if any(choices.get(r[0]) != 'invite' for r in required):
             raise ValueError('Keep the confirmed recurring hosts selected for Instagram collaboration under this brand standing rule')
         previous = db.execute('SELECT approval_json FROM batch_creator_approvals WHERE request_id=?', (request_id,)).fetchone()
         creators, seen = [], set()
         for entry in entries:
             name = str(entry.get('display_name') or '').strip()
-            handle = str(entry.get('instagram_handle') or '').strip().lstrip('@').lower()
+            handle = normalize_handle(entry.get('instagram_handle'))
             intent = entry.get('intent', 'none')
             if not name or len(name) > 120 or not re.fullmatch(r'[a-z0-9_](?:[a-z0-9._]{0,28}[a-z0-9_])?', handle) or '..' in handle or intent not in {'none','mention','invite'}:
                 raise ValueError('Confirm a name, valid Instagram handle and collaboration choice')

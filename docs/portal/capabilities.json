@@ -326,7 +326,9 @@
       "capability": "Collaborators",
       "intended_behavior": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance.",
       "implementation": [
-        "creator_review_ui.py"
+        "creator_review_ui.py",
+        "creator_approval.py",
+        "caption_review_web.py"
       ],
       "upstream": [
         "retained request/media/transcript identity"
@@ -336,7 +338,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance. Use Add Collaborator and the batch confirmation for eligible brands. Explain unsupported brands and freeze submitted choices.",
+      "acceptance_criteria": "Separate batch confirmation, durable creator revision, invitation intent distinct from acceptance. Use Add Collaborator and the batch confirmation for eligible brands. Explain unsupported brands and freeze submitted choices. Accept @handle and persist its canonical username. New manual collaborators default to included native invitation; preserve saved credit-only choices. Explicit source-title handles require a recorded choice, not guessed identity or automatic approval.",
       "tests": [
         "tests/test_creator_media_workflow.py",
         "tests/test_portal_browser.py",
@@ -345,12 +347,12 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Live existing batch collaborators and Add Collaborator visible; no collaborator mutations.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Live existing batch collaborators and Add Collaborator visible; no collaborator mutations. Dec 15 guest/@handle regressions added; exact CI/deployment evidence tracked in the existing PR and ALIGNMENT record.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
       ],
-      "change_impact": "Use Add Collaborator and the batch confirmation for eligible brands. Explain unsupported brands and freeze submitted choices."
+      "change_impact": "Source-level suggestion/confirmation boundary and existing UI only. Existing defaults, approval revisions, immutable submissions, captions, three-collaborator maximum and ScheduleMaster handoff remain protected. No live invitation or delivery modification by technical verification."
     },
     {
       "id": "P13",

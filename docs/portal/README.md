@@ -206,3 +206,21 @@ existing private portfolio reliability register. A successful recovery is not
 proof of first-pass reliability. Do not replay an accepted job or regenerate an
 unchanged verified asset. Do not close physical-device or destination receipt
 acceptance until observed on the device or authorized delivery, respectively.
+
+
+## Guest collaborator review
+
+The existing source-level creator confirmation accepts `@handle` and stores the
+canonical lowercase username without a leading `@`. Manual Add Collaborator rows
+start included with native invitation intent; existing saved credit/mention choices
+are preserved. Explicit source-title handles are unconfirmed, unselected suggestions
+in new review sessions. Confirmation must account for those handles, including an
+explicit credit-only choice when no invitation is desired. Names without handles
+are never resolved by guessing; the episode-specific notice asks the owner to add
+and confirm them. No paid identity/provider request or caption rewrite is involved.
+
+Existing confirmations, immutable accepted batches, three-invitation limit, technical
+session isolation, approval revision and ScheduleMaster transport remain unchanged.
+Historical deliveries are not retroactively edited or replayed by this correction.
+Regression: tests/test_creator_media_workflow.py and the existing Chromium/WebKit
+portal gate's manual @handle and explicit-source-guest cases.
