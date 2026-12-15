@@ -79,7 +79,7 @@
         "tests/test_autoclip_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Read-only live gallery progress: 25 playable, zero owner decisions.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",
@@ -111,7 +111,7 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: 25/25 HTTP 206 MP4 ranges; affected clip loaded, played and restarted in Chrome. Physical iPhone pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",
@@ -170,7 +170,7 @@
         "tests/test_autoclip_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Reject reasons and enabled Save Feedback & Next verified without submitting; isolated CI passed.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -228,7 +228,7 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Live single-card initial positioning and Previous/Next verified; unsaved draft changes restored.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -258,7 +258,7 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Live reasons include poor audio, missing audio, playback, framing, captions and editorial defects. No production feedback submitted.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -345,7 +345,7 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Live existing batch collaborators and Add Collaborator visible; no collaborator mutations.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -506,7 +506,7 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Live desktop single-card layout verified; existing Chromium/WebKit CI passed. Physical mobile device pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -595,10 +595,11 @@
         "tests/test_autoclip_boundary_reuse.py",
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
-        "tests/test_portal_studio.py"
+        "tests/test_portal_studio.py",
+        "tests/test_preview_vertical_slice.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: 20/20 vertical editor projections identity-matched and source available; source preview visibly changed. Local real revised-export regression passed using isolated provider.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -632,10 +633,11 @@
         "tests/test_autoclip_vertical.py",
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
-        "tests/test_portal_studio.py"
+        "tests/test_portal_studio.py",
+        "tests/test_preview_vertical_slice.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: 20/20 vertical editor projections returned measured caption cues; live caption toggle, color and position changed. Local real revised-export regression passed using isolated provider.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -676,7 +678,7 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Dec 14 owner review correction. See the existing acceptance record for exact release and device evidence.",
+      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: CI passed; live owner-selected thumbnail delivery not independently verified.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"

@@ -49,13 +49,13 @@ Private captures use the actual owner-facing page with every non-GET request blo
 | 3 | Video, audio, reload and resume | existing preview player, GET `/review/{token}/clip/{asset}/media` | Retained verified media, authorized request identity and byte ranges; no rendering |
 | 4 | Transcript and sentence context | rendered details; comparison GET | Retained final excerpt and supported boundaries; no new transcription |
 | 5 | Playback/framing confirmations | `clipRequirements`, `clipDecision` | Required for exact render approval; viewing alone is not approval |
-| 6–8 | Approve, reject, adjustment | `clipDecision`, POST `/review/{token}/clip/{asset}` | Version/revision guard, visible rejection reason or adjustment feedback; durable acknowledgment |
-| 9 | Previous/Next, Approve & Next | `navigateReview`, `approveAndNext` | Existing navigation; approve/save confirmation before moving |
+| 6–8 | Approve; Reject → Reason → Save Feedback & Next | `clipDecision`, `rejectAndNext`, POST `/review/{token}/clip/{asset}` | Version/revision guard, reasoned rejection and durable acknowledgment |
+| 9 | Previous/Next, swipe, Approve then Save & Next | `navigateReview`, existing approval and copy save handlers | One active clip; approval reveals publishing fields, and confirmed copy save advances |
 | 10 | Complete caption/title/description, hashtags, favorite, feedback, hold; Keep/Regenerate/Save | `saveAsset`, `regenAsset`, POST `/review/{token}/asset/{index}` | Exact owner text, editor revision, persisted drafts; regeneration cannot overwrite edits |
 | 11 | Finish & Schedule / Check scheduling status | `finishReview`, POST `/review/{token}/finish` | Verified approved unheld media, complete copy, creator approval; reconcile uncertain existing receipt without repeating intake |
 | 12 | Actionable errors and acknowledgment | `globalStatus`, per-card status | 404/502/timeout preserve input; accepted queue receipt does not claim publication |
 
-Leave unused appears for preview-first cards and remains distinct from rejection. Edit/compare alternatives opens the existing boundary/framing review. Problem reporting uses the existing reason/adjustment feedback controls; no separate reporting service exists. Incomplete candidate diagnostics remain in the existing authenticated backend/status projection, outside the simplified owner gallery. Explicit pre-render candidate-selection workflows retain their existing controls; they cannot approve finished media. Telegram remains intake/notification/navigation only.
+Leave unused appears for preview-first cards and remains distinct from rejection. Edit/compare alternatives opens the existing boundary/framing review. Clip defects use the single rejection/feedback path; Report a Problem records website feedback separately without editorial learning. Incomplete candidate diagnostics remain in the existing authenticated backend/status projection, outside the simplified owner gallery. Explicit pre-render candidate-selection workflows retain their existing controls; they cannot approve finished media. Telegram remains intake/notification/navigation only.
 
 Private annotated screenshots are retained in the Tech Wizardry workspace at `railway-workflow/repository-docs/rippedshorts/PORTAL_REFERENCE_ILLUSTRATED.md`. They are intentionally not uploaded to GitHub.
 
@@ -176,3 +176,33 @@ media, freeze and review state matrix. Never use owner records for fixture write
 The timing repair affects vertical review delivery only. The original Drive
 object, revision and destination receipts must remain byte-for-byte authoritative.
 Rollback uses the prior application revision without replaying any job.
+
+
+## Post-deployment qualification and effectiveness
+
+PR 144 exact reviewed head `75cf4a9b228f9571ba6a6ef379088be4b21987ef`:
+all six required GitHub Actions jobs succeeded. Independent read-only acceptance
+on the fresh, editable mixed-format gallery confirmed 25/25 valid MP4 range
+responses, 20/20 vertical editor projections with matching revision identity,
+measured caption cues and an available source, and 0 owner decisions or scheduling
+requests. In the single replacement Chrome tab (prior session unavailable), the
+initial active card, navigation, reasoned rejection controls, actual source
+framing modes and manual crop, caption toggle/position/color/text correction,
+thumbnail frame/style draft, verified media playback and restart
+were exercised without saving any owner decisions or edits. Physical iPhone and
+full production edit/approval/handoff qualification remain separate.
+
+The real FFmpeg mixed-format test now also exercises a revised Short through the
+existing worker and isolated media receipt provider: full decode, changed decoded-video hash and revision,
+prior approval invalidation, preserved transcript/bounds/metadata/siblings, no
+additional semantic assessment, no duplicate render/upload, and no scheduling.
+This is synthetic source media and a provider double, not live provider delivery.
+
+For continued qualification, reuse the retained intake, source, transcript,
+selection/boundary, render, gallery and handoff evidence. Record first-pass versus
+recovered outcomes and each failure's affected route, verified cause, targeted
+correction, regression and next eligible source effectiveness result in the
+existing private portfolio reliability register. A successful recovery is not
+proof of first-pass reliability. Do not replay an accepted job or regenerate an
+unchanged verified asset. Do not close physical-device or destination receipt
+acceptance until observed on the device or authorized delivery, respectively.
