@@ -254,10 +254,10 @@ def _payload_for_session(token: str) -> dict[str, Any]:
                 'review_status':review.get('status','pending'),'error':review.get('render_error'),
                 'diagnostics':review.get('render_diagnostics'), 'learning_influence':clip.get('learning_influence'),
                 'framing_plan':clip.get('framing_plan')})
-    from creator_approval import suggestions, approved_batch
+    from creator_approval import suggestions, approved_batch, source_suggestions
     creator_brand = str(state.get("show_id") or "").upper()
     creator_required = creator_brand in {"TCB", "TDOG"}
-    creator_suggestions = suggestions(creator_brand, str(state.get("youtube_channel_id") or "")) if creator_required else []
+    creator_suggestions = source_suggestions(title, suggestions(creator_brand, str(state.get("youtube_channel_id") or ""))) if creator_required else []
     creator_approval = approved_batch(request_id) if creator_required else None
     completed = sum(
         item["copy_status"] in {"approved", "edited"} or item["user_edited"]
@@ -1330,8 +1330,9 @@ async def confirm_review_creators(token: str, request: Request):
     if (state.get("schedule_master") or {}).get("shorts_status") in {"sending", "accepted"}:
         raise HTTPException(status_code=409, detail="This batch is already submitted; its approval is preserved")
     body = await request.json()
-    from creator_approval import confirm_batch
+    from creator_approval import confirm_batch, validate_source_choices
     try:
+        validate_source_choices(state.get('vid_title'), body.get('entries'))
         approved = confirm_batch(str(session["request_id"]), str(state.get("show_id") or ""),
             str((state.get("parsed") or {}).get("video_id") or ""),
             str(state.get("youtube_channel_id") or ""), body.get("entries"),
