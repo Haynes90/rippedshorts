@@ -305,4 +305,3 @@ def test_provider_timeout_pauses_and_resumes_saved_sibling_without_repeating_wor
     assert recovery.preview_lane('request','short',p['source'])==['held','verified']
     assert seen==[0,1] and not discover.called
     assert p['read']()==state and not p['read']().get('schedule_master')
-

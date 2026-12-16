@@ -625,4 +625,3 @@ gallery projection name `framing`; render_complete_clip authoritatively returns
 do not remove it or change the producer contract. Both browser gates, index,
 media-dependency and render gates passed. Exact revised-head full CI is required;
 no deployment or production render was admitted on the failing revision.
-
