@@ -505,3 +505,38 @@ Linux CI's first full suite passed both storage tests and the real original-engi
 render, worker, retention and exact export regression. Chromium and WebKit full
 portal gates both passed at the first PR head. New source-audio/diagnostic changes
 require exact-head CI before release; no production state changed in this work.
+
+
+### Production release and narrow selector correction
+
+PR147 exact reviewed head47422b051acd36feea49bfd85265c2a2a496c868 passed all six
+checks; full Linux suite1286passed/28skipped/60subtests. Merged/deployed revision
+21b7870b9211f9c3b82baeb4b1c5df1780eb232a, deployment
+1325f69a-f932-432e-ba10-0f803ecc4750. One running worker, normal startup, /data,
+auto-deploy false and exact configuration fingerprint unchanged. Initial public
+route502 during startup reconciled successfully without redeploy. Readback retains
+all94previews (23/20/26/25), exact media receipts/bounds/transcripts/decisions,
+copy drafts, collaborators and scheduling results. Storage2047750144free bytes
+of4838498304; no volume expansion. No approval, scheduling or publication writes.
+
+Owner-URL observation: Shorts34/35 main video and original editor export advance,
+seek and pause/resume in Chromium and WebKit. Chromium decoded audio bytes are
+positive. The Linux WebKit runtime exposes zero audio tracks/decoded-byte counters;
+this is not audible WebKit or physicaliPhone acceptance. Retained encode/audio
+proof and Chromium decode are separate evidence. Technical observation blocks all
+mutations and generated no owner requests. No retained media was regenerated.
+
+Production acceptance found a narrow-layout defect for retained Active/Blurred
+modes that initial Automatic-only coverage missed. The host framing Segmented
+control's animated selection thumb extended its scroll bounds across rows at301px
+embedded width. Wrapping alone did not resolve that decoration. The mobile adapter
+now wraps all four original buttons and uses the original static selected-button
+appearance; only the decorative thumb is omitted for this control below600px.
+No button, handler, upstream component or other editor layout is replaced/hidden.
+Both actual retained-mode regressions failed before correction and pass after.
+They verify360/390/430after desktop resize, all buttons visible and owner state
+unchanged. Source/editor renderer/native16:9/metadata/scheduling are unaffected;
+build JS unchanged, CSS111050bytes. No new render workload is needed for this CSS.
+Final follow-up CI/deployment and the same production selector measurement remain
+required. PhysicaliPhone and owner-authorized destination thumbnail evidence remain
+pending; the engineering-assisted work is not an autonomous production success.

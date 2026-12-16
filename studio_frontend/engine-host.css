@@ -14,6 +14,10 @@ html,body,#engine-root{margin:0;min-height:100%;width:100%;background:var(--ac-b
  .studio-wb-stage-bar{flex-wrap:wrap}
  .studio-wb-transport{height:auto;min-height:40px;flex-wrap:wrap}
  .studio-wb-transport-group{flex-wrap:wrap;min-width:0;max-width:100%}
+ .engine-mode .ac-seg{max-width:100%;flex-wrap:wrap}
+ /* Original static selected-button treatment avoids a cross-row animated thumb. */
+ .engine-mode .ac-seg-thumb{display:none}
+ .engine-mode .ac-seg--measured button[aria-pressed="true"]{background:var(--ac-card);box-shadow:0 1px 2px rgba(26,26,25,.06)}
 }
 
 /* The embedded fieldset has no definite height; avoid circular percentage sizing. */
