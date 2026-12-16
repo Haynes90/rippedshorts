@@ -39,8 +39,8 @@ def request(request_id,asset_id,body):
             return deepcopy(old)
         if snapshot is not None:
             import autoclip_draft
-            current=old['engine_draft'] if old.get('status')=='complete' and old.get('engine_draft') else autoclip_draft.initial(data)
-            current=autoclip_draft.validate(current,data)
+            from autoclip_project import verified_draft
+            current=verified_draft(request_id,state,asset_id,data,workspace,db)
             if autoclip_draft.render_identity(snapshot)==autoclip_draft.render_identity(current):
                 raise ValueError('No video changes to render. Your saved draft and current verified video are preserved; edit publishing metadata in clip review.')
         if snapshot is None and (actual.get('framing') or {}).get('settings')==options:return dict(status='already_current',version=old.get('version',0),id=old.get('id'))

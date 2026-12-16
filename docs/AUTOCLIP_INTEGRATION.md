@@ -647,3 +647,12 @@ prevents the reproduced mechanism; no claim is made that logs captured the exact
 browser event ordering of the intermittent CI incident. Do not hide the failed
 gate or remove the refresh assertion. Re-run affected navigation coverage and the
 required final-head gates after this correction.
+
+Automated review found a new admission edge case: after a held edit, the latest
+requested settings are not the verified media baseline. The retained-state
+captions-off/crop-change/revert-crop regression failed409 before correction.
+Resolve the current original-engine export's exact success/audit pair and media
+receipt; for legacy initial media, project its verified framing settings rather
+than held settings. Preserve failed drafts and prevent unchanged retries. Missing
+completed-export identity requires reconciliation, not a guessed baseline. No
+production attempt was made with the defective new guard.

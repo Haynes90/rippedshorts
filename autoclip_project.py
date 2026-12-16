@@ -68,6 +68,22 @@ def submit(rid,asset,body,token):
     admitted=result.get('id')!=prior.get('id') or (prior.get('status')=='held' and result.get('status')=='pending')
     return dict(admitted=admitted,job_id=result['id'],draft_id='draft',title=draft['title'],revision=draft['revision'],status={'pending':'queued','running':'running','complete':'completed','already_current':'completed'}.get(result['status'],'failed'),percent=0,created_at=result.get('created_at',''))
 
+def verified_draft(rid,state,asset,data,workspace,db):
+    """Compare rendering with the actual completed export, never a held draft."""
+    from render_recovery import _get
+    job=workspace['jobs'][-1]['job_id']
+    if not job.startswith('media-'):
+        audit=_get(db,'vertical-edit:'+job,'vertical_edit')
+        done=_get(db,'vertical-edit:'+job+':success','vertical_success')
+        if (not audit or audit.get('request_id')!=rid or audit.get('asset_id')!=asset
+                or not done or done['clip'].get('media_receipt_id')!=data['media_receipt_id']):
+            raise ValueError('The completed export identity requires reconciliation before another render')
+        return autoclip_draft.validate(audit['edit']['engine_draft'],data)
+    import studio_editor
+    verified=studio_editor.data(rid,state,asset,'internal',verified_media=True)
+    return autoclip_draft.validate(autoclip_draft.initial(verified),verified)
+
+
 def retained_export(rid,state,asset,job_id):
     """Resolve only this asset's current or exact historical immutable receipt."""
     import production_intelligence as evidence
