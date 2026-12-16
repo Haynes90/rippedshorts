@@ -3,6 +3,18 @@ from pathlib import Path
 import hashlib,json,tempfile,uuid
 
 
+def preview_title(state,asset_id,clip):
+    """Prefer saved publishing copy, otherwise the selected clip's own title.
+
+    This prepares unselected artwork before editorial approval. Final selection
+    still requires the existing exact approved-copy/media/receipt contract.
+    """
+    draft=next((d for d in state.get('copy_drafts') or [] if d.get('asset_id')==asset_id),{})
+    title=draft.get('video_title') or clip.get('title')
+    if not isinstance(title,str) or not title.strip():raise ValueError('A transcript-derived Short title is required before preparing its cover')
+    return title
+
+
 def generate(request_id,asset_id):
     import production_intelligence as evidence
     import render_recovery as recovery
@@ -18,10 +30,10 @@ def generate(request_id,asset_id):
     with evidence.database() as db:
         _,state=recovery._state(db,request_id)
     clip=next((c for c in clips(request_id,state) if c['asset_id']==asset_id),None)
-    draft=next((d for d in state.get('copy_drafts') or [] if d.get('asset_id')==asset_id),None)
-    if not clip or clip['format']!='9:16' or not clip['finished'] or not draft or not draft.get('video_title'):return
+    if not clip or clip['format']!='9:16' or not clip['finished']:return
+    title=preview_title(state,asset_id,clip)
     if copy_frozen(state,asset_id):return
-    binding=dict(request_id=request_id,asset_id=asset_id,media_revision=clip['media_revision'],title=draft['video_title'],title_revision=evidence.identity(draft['video_title']),engine=engine.VERSION)
+    binding=dict(request_id=request_id,asset_id=asset_id,media_revision=clip['media_revision'],title=title,title_revision=evidence.identity(title),engine=engine.VERSION)
     options=((state.get('cover_requests') or {}).get(asset_id) or {}).get('cover_options')
     if options is not None:binding['cover_options']=options
     token=evidence.identity(binding);key='vertical-cover:'+token;owner=uuid.uuid4().hex
@@ -32,8 +44,8 @@ def generate(request_id,asset_id):
             if not leases.renew_owned(db,request_id,key,owner,7200):raise ValueError('Cover lease expired')
             _,current=recovery._state(db,request_id)
             current_clip=next(c for c in clips(request_id,current) if c['asset_id']==asset_id)
-            current_draft=next(d for d in current.get('copy_drafts') or [] if d.get('asset_id')==asset_id)
-            if copy_frozen(current,asset_id) or current.get('schedule_requested_at') or ((current.get('cover_requests') or {}).get(asset_id) or {}).get('cover_options')!=binding.get('cover_options') or current_clip['media_revision']!=binding['media_revision'] or evidence.identity(current_draft['video_title'])!=binding['title_revision']:raise ValueError('Cover title/media changed')
+            current_title=preview_title(current,asset_id,current_clip)
+            if copy_frozen(current,asset_id) or current.get('schedule_requested_at') or ((current.get('cover_requests') or {}).get(asset_id) or {}).get('cover_options')!=binding.get('cover_options') or current_clip['media_revision']!=binding['media_revision'] or evidence.identity(current_title)!=binding['title_revision']:raise ValueError('Cover title/media changed')
             return current
         with evidence.database() as db:
             fence(db);receipt=recovery._get(db,key+':success','retained_cover');intent=recovery._get(db,key+':intent','cover_upload_intent')
@@ -92,24 +104,23 @@ def queue(request_id,asset_id,body=None):
     with evidence.database() as db:
         db.execute('BEGIN IMMEDIATE');_,state=recovery._state(db,request_id)
         if copy_frozen(state,asset_id) or state.get('schedule_requested_at'):raise ValueError('Submitted metadata is frozen; the retained current cover remains available')
-        draft=next((d for d in state.get('copy_drafts') or [] if d.get('asset_id')==asset_id and d.get('asset_type')=='9:16_SHORT'),None)
-        if not draft or not draft.get('video_title'):raise ValueError('Save this Short title before generating its cover')
         from finished_clip_review import clips
         actual=next((c for c in clips(request_id,state) if c['asset_id']==asset_id and c['finished']),None)
-        if not actual:raise ValueError('A verified playable Short is required')
+        if not actual or actual['format']!='9:16':raise ValueError('A verified playable Short is required')
+        title=preview_title(state,asset_id,actual)
         options=None
         if body:
             if not isinstance(body,dict) or set(body)-{'options','media_revision','video_title'}:raise ValueError('Unsupported thumbnail request')
-            if body.get('media_revision')!=actual['media_revision'] or body.get('video_title')!=draft['video_title']:raise ValueError('Saved title or media changed; refresh before generating')
+            if body.get('media_revision')!=actual['media_revision'] or body.get('video_title')!=title:raise ValueError('Saved title or media changed; refresh before generating')
             from vertical_engine import cover_options
-            options=cover_options(body.get('options'),draft['video_title'],float(actual['bounds'][1])-float(actual['bounds'][0]))
+            options=cover_options(body.get('options'),title,float(actual['bounds'][1])-float(actual['bounds'][0]))
         pending=(state.get('cover_requests') or {}).get(asset_id) or {}
         if pending.get('status') in {'pending','running'}:
-            if pending.get('cover_options')==options and pending.get('media_revision')==actual['media_revision'] and pending.get('title_revision')==evidence.identity(draft['video_title']):return 'cover_requested'
+            if pending.get('cover_options')==options and pending.get('media_revision')==actual['media_revision'] and pending.get('title_revision')==evidence.identity(title):return 'cover_requested'
             raise ValueError('A thumbnail request is pending; reconcile it before another request')
         cover=(state.get('vertical_covers') or {}).get(asset_id) or {}
-        if cover.get('title_revision')==evidence.identity(draft['video_title']) and cover.get('media_revision')==actual['media_revision'] and cover.get('cover_options')==options:return 'already_available'
-        state.setdefault('cover_requests',{})[asset_id]=dict(status='pending',title_revision=evidence.identity(draft['video_title']),media_revision=actual['media_revision'])
+        if cover.get('title_revision')==evidence.identity(title) and cover.get('media_revision')==actual['media_revision'] and cover.get('cover_options')==options:return 'already_available'
+        state.setdefault('cover_requests',{})[asset_id]=dict(status='pending',title_revision=evidence.identity(title),media_revision=actual['media_revision'])
         if options is not None:state['cover_requests'][asset_id]['cover_options']=options
         db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(state),request_id))
     tg.RENDER_EXECUTOR.submit(generate,request_id,asset_id)

@@ -625,3 +625,25 @@ gallery projection name `framing`; render_complete_clip authoritatively returns
 do not remove it or change the producer contract. Both browser gates, index,
 media-dependency and render gates passed. Exact revised-head full CI is required;
 no deployment or production render was admitted on the failing revision.
+
+Canary prerequisite finding: Short36 has a valid transcript-derived title but no
+approved publishing-copy draft. Cover preparation required that later draft,
+making pre-review thumbnails unavailable. Reuse the existing title-cover worker
+with saved-copy title preference and fallback to the selected clip's own title;
+never fall back to the source-video title. Recheck that same title at worker fences.
+Prepare unselected covers for new original-engine initial previews. Final thumbnail
+selection and distribution still require exact saved-copy/media/receipt matching;
+no approval or publishing copy is created by preparation. Existing current/approved
+media is not regenerated. The retained-media and original-engine paths own this
+correction; native16:9 and ScheduleMaster transport remain unchanged. The canary
+will verify actual generated artwork after revised-head release checks.
+
+The revised full suite passed1290tests; the next WebKit gate exposed a desktop
+navigation/refresh checkpoint mismatch. A deterministic isolated regression proves
+that a late focusin event from a hidden card overwrites activeReviewAsset and its
+localStorage checkpoint. Ignore inactive cards at the shared rememberReview
+boundary. Preserve visible-card navigation, swipe, drafts and playback. This
+prevents the reproduced mechanism; no claim is made that logs captured the exact
+browser event ordering of the intermittent CI incident. Do not hide the failed
+gate or remove the refresh assertion. Re-run affected navigation coverage and the
+required final-head gates after this correction.

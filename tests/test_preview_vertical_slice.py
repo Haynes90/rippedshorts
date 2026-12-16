@@ -131,6 +131,7 @@ def test_word_timing_can_support_sound_without_compulsory_silence(previews):
 def test_actual_ffmpeg_to_retention_authenticated_playback_and_selection(previews,monkeypatch,lane):
     if not shutil.which('ffprobe'):pytest.skip('Real FFprobe/FFmpeg tools installed on CI')
     p=previews;import imageio_ffmpeg
+    initial_covers=Mock();monkeypatch.setattr(__import__('vertical_covers'),'queue',initial_covers)
     ffmpeg=imageio_ffmpeg.get_ffmpeg_exe();monkeypatch.setenv('FFMPEG_BINARY',ffmpeg)
     monkeypatch.setattr(speech,'render_complete_clip',REAL_RENDER)
     monkeypatch.setattr(p['main'],'_assert_source_audio',REAL_SOURCE_AUDIO)
@@ -155,6 +156,8 @@ def test_actual_ffmpeg_to_retention_authenticated_playback_and_selection(preview
     clip=recovery.generate_preview('request',lane,0,source)
     assert clip['boundary_export_evidence']['full_decode']
     if lane=='short':assert clip['framing_plan']['render_engine']=='autoclip-original-45eea05'  # Initial production, not only edits
+    if lane=='short':initial_covers.assert_called_once_with('request',clip['boundary_asset_id'])
+    else:initial_covers.assert_not_called()
     assert not __import__('batch_progress').selected_assets('request',p['read']())
     base='/api/ripped-shorts/review/'+p['token'];asset=clip['boundary_asset_id']
     with TestClient(p['app']) as client:

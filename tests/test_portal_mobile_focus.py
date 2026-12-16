@@ -110,3 +110,18 @@ def test_approval_reveals_existing_copy_before_continuing(portal_server):
         assert after['website_clip_reviews']['existing:short:1']['version']==version
         assert calls==[] and not after.get('schedule_requested_at')
         browser.close()
+
+
+def test_inactive_editor_focus_cannot_overwrite_active_clip_checkpoint(portal_server):
+    from playwright.sync_api import sync_playwright,expect
+    r,url,_=portal_server;two_clips(r);before=read_state(r)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url)
+        page.evaluate('navigateReview(1)')
+        expect(page.locator('.clip-card:visible')).to_have_attribute('data-asset','existing:short:2')
+        # WebKit may deliver a queued focus event from the just-hidden editor.
+        page.locator('.clip-card[hidden]').dispatch_event('focusin')
+        assert page.evaluate('activeReviewAsset')=='existing:short:2'
+        page.reload()
+        expect(page.locator('.clip-card:visible')).to_have_attribute('data-asset','existing:short:2')
+        assert read_state(r)==before;browser.close()

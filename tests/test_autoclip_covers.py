@@ -73,3 +73,23 @@ def test_unknown_cover_upload_is_not_replayed_when_listing_is_empty(cover_fixtur
     assert p['cover_files'].create.call_count==1
     covers.queue('request',asset);covers.generate('request',asset)
     assert p['cover_files'].create.call_count==1 and p['read']()['cover_requests'][asset]['status']=='held'
+
+
+def test_preapproval_cover_worker_retains_unselected_artwork_without_copy(cover_fixture):
+    p=cover_fixture;asset=p['clip']['asset_id'];state=p['read']();state['copy_drafts']=[];p['write'](state);before=deepcopy(state)
+    title=covers.preview_title(state,asset,p['clip'])
+    assert covers.queue('request',asset)=='cover_requested'
+    covers.generate('request',asset)
+    after=p['read']();assert after['cover_requests'][asset]['status']=='complete'
+    assert after['vertical_covers'][asset]['title']==title
+    assert after['copy_drafts']==[] and len(p['uploaded'])==1
+    for key in ('result','website_clip_reviews','creator_approval','schedule_master'):assert after.get(key)==before.get(key)
+    assert not after.get('schedule_requested_at')
+
+
+def test_preview_title_fallback_cannot_admit_native_horizontal_cover(cover_fixture,monkeypatch):
+    import finished_clip_review
+    p=cover_fixture;before=deepcopy(p['read']());asset=p['clip']['asset_id']
+    monkeypatch.setattr(finished_clip_review,'clips',lambda *a:[{**p['clip'],'format':'16:9'}])
+    with pytest.raises(ValueError,match='verified playable Short'):covers.queue('request',asset)
+    assert p['read']()==before and p['executor'].submit.call_count==0
