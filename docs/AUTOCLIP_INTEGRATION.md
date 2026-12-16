@@ -479,3 +479,29 @@ application/telemetry/publisher dependencies). npm audit reports zero findings.
 Exact-head remote CI, controlled deployment and production effectiveness have not
 yet run at this checkpoint. Physical iPhone acceptance remains unavailable; WebKit
 coverage is not a physical-device claim. No scheduling/publication was performed.
+
+
+### Exact-head CI findings and corrections
+
+PR147 first Linux gate:1281 tests passed,28 skipped; two failures exposed the
+portrait source-audio error contract and POSIX-only FFmpeg diagnostics. The host
+portrait entry now applies the existing source-audio preflight before encoding.
+The original AutoClip POSIX limiter prefixes FFmpeg with `nice -n 10`; the host
+diagnostic adapter now recognizes that exact original wrapper rather than assuming
+FFmpeg is argv0.47 affected checks pass locally, including direct/wrapped-command
+fault injection. No silent-media requirement, FFmpeg assertion or fallback was
+weakened. Required final Linux CI remains authoritative.
+
+The first index build reported one parse failure without a responsible path.
+Existing gate diagnostics now replay only indexed tree-sitter entries on failure
+and report bounded path/type/message before preserving the original zero-failure
+assertion. The next exact-head index gate passed; no deterministic parser defect
+was reproduced locally. This is not classified as a corrected parser root cause.
+
+The initial long Windows temp path caused74 failed/error cases. Rechecking only
+those with a shorter isolated path produced71 passes; remaining failures are the
+missing local FFprobe and two already-reproduced Windows storage baseline cases.
+Linux CI's first full suite passed both storage tests and the real original-engine
+render, worker, retention and exact export regression. Chromium and WebKit full
+portal gates both passed at the first PR head. New source-audio/diagnostic changes
+require exact-head CI before release; no production state changed in this work.

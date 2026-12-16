@@ -114,3 +114,15 @@ def test_portrait_source_audio_preflight_precedes_visual_render(tmp_path,monkeyp
     with pytest.raises(RuntimeError,match='no usable audio stream'):
         main.create_clip_file(tmp_path/'silent.mp4',.2,1.,tmp_path/'output.mp4')
     assert calls==[dict(start=.2,duration=1.,aspect='9:16')]
+
+
+@pytest.mark.parametrize('prefix',[[],['/usr/bin/nice','-n','10']])
+def test_original_priority_wrapper_preserves_ffmpeg_diagnostics(tmp_path,monkeypatch,prefix):
+    from autoclip_components.engine_context import CURRENT,Context
+    from types import SimpleNamespace
+    install();cancel=importlib.import_module(PREFIX+'.core.project_cancellation')
+    monkeypatch.setattr(cancel.subprocess,'run',lambda *a,**kw:SimpleNamespace(returncode=7,stderr='isolated codec failure'))
+    context=Context(tmp_path,'configured-ffmpeg','unused',lambda:None);token=CURRENT.set(context)
+    try:cancel.run(prefix+['configured-ffmpeg','-i','retained.mp4'])
+    finally:CURRENT.reset(token)
+    assert context.diagnostics==dict(code=7,stderr='isolated codec failure')

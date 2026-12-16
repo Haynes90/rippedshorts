@@ -179,3 +179,8 @@ Pillow and frontend security pins are isolated and clean. Production remains e84
 approval, provider call, scheduling, publication or autonomous success is counted.
 Physical iPhone and destination thumbnail acceptance remain open. Do not close the
 integration or systemic reliability objective based on these local checks.
+
+
+### Exact-head CI findings and corrections
+
+PR147 retains the existing AutoClip integration acceptance checkpoint. Linux CI reproduced two host error-contract gaps (silent-source preflight and nice-wrapped FFmpeg diagnostic identity), now protected by focused regressions. Full first-head portal gates passed; final exact-head CI/deployment remain pending. The recovered source is not an autonomous fresh-source success. No owner approvals, publishing permissions or schedules changed. See docs/AUTOCLIP_INTEGRATION.md for exact evidence and unresolved device acceptance.
