@@ -5,7 +5,7 @@
     {
       "id": "P01",
       "capability": "Source identity and duplicate prevention",
-      "intended_behavior": "Existing intake → request identity; no source resubmission in this repair.",
+      "intended_behavior": "Existing intake \u2192 request identity; no source resubmission in this repair.",
       "implementation": [
         "source_ingestion.py",
         "telegram_intake.py"
@@ -238,7 +238,7 @@
     {
       "id": "P09",
       "capability": "Rejection flags and website feedback",
-      "intended_behavior": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
+      "intended_behavior": "Technical choices were excluded and adjustment reporting competed with rejection. Reject \u2192 Reason \u2192 Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
       "implementation": [
         "clip_review_ui.py"
       ],
@@ -250,7 +250,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
+      "acceptance_criteria": "Technical choices were excluded and adjustment reporting competed with rejection. Reject \u2192 Reason \u2192 Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
       "tests": [
         "tests/test_mobile_review_portal.py",
         "tests/test_portal_mobile_focus.py",
@@ -263,7 +263,7 @@
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
       ],
-      "change_impact": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only."
+      "change_impact": "Technical choices were excluded and adjustment reporting competed with rejection. Reject \u2192 Reason \u2192 Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only."
     },
     {
       "id": "P10",
@@ -608,20 +608,21 @@
         "tests/test_autoclip_engine_contract.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Direct original-engine host integration locally verified; see Dec16 AUTOCLIP_INTEGRATION checkpoint. Final exact-head CI and production release pending; last_verified_deployment remains historical.",
+      "verification_status": "Direct engine deployed; Short34/35 owner-URL main/export playback observed in Chromium/WebKit, exact owner/media/copy/scheduling preservation verified. See AUTOCLIP_INTEGRATION production checkpoint. Narrow retained-mode selector correction pending follow-up release; physicaliPhone and actual owner editing acceptance remain separate.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
       ],
       "change_impact": "The unchanged verified player hid edits and ignored speaker selection. Draft mode follows retained shot positions, supports single, active, automatic, blurred and manual drag or slider. Re-detect only on an explicit render. Verify interactive changes, restore, pending and revision guards. Original AutoClip coordinated editor and render/cover engine now use existing host ledger/worker/media receipts; Draft identity, source/cover clocks and revision guards are protected. Native16:9 and owner state remain unchanged.",
       "engine_replacement_checkpoint": {
-        "status": "incomplete_not_deployed",
+        "status": "deployed_technical_acceptance_partial",
         "register": "docs/AUTOCLIP_INTEGRATION.md",
         "regression": "tests/test_autoclip_engine_contract.py",
-        "production_baseline_unchanged": true,
-        "caption_style_parity_verified": false,
+        "production_baseline_unchanged": false,
+        "caption_style_parity_verified": true,
         "physical_iPhone_verified": false
-      }
+      },
+      "observed_engine_deployment": "21b7870b9211f9c3b82baeb4b1c5df1780eb232a"
     },
     {
       "id": "P22",
@@ -662,20 +663,21 @@
         "tests/test_autoclip_revision_recovery.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Direct original-engine host integration locally verified; see Dec16 AUTOCLIP_INTEGRATION checkpoint. Final exact-head CI and production release pending; last_verified_deployment remains historical.",
+      "verification_status": "Direct engine deployed; Short34/35 owner-URL main/export playback observed in Chromium/WebKit, exact owner/media/copy/scheduling preservation verified. See AUTOCLIP_INTEGRATION production checkpoint. Narrow retained-mode selector correction pending follow-up release; physicaliPhone and actual owner editing acceptance remain separate.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
       ],
       "change_impact": "Caption corrections were invisible on the verified video. Seek to the changed cue, use the renderer margins and preview toggle, font, size, color, position and words without modifying transcript timing. Original AutoClip coordinated editor and render/cover engine now use existing host ledger/worker/media receipts; Draft identity, source/cover clocks and revision guards are protected. Native16:9 and owner state remain unchanged.",
       "engine_replacement_checkpoint": {
-        "status": "incomplete_not_deployed",
+        "status": "deployed_technical_acceptance_partial",
         "register": "docs/AUTOCLIP_INTEGRATION.md",
         "regression": "tests/test_autoclip_engine_contract.py",
-        "production_baseline_unchanged": true,
-        "caption_style_parity_verified": false,
+        "production_baseline_unchanged": false,
+        "caption_style_parity_verified": true,
         "physical_iPhone_verified": false
-      }
+      },
+      "observed_engine_deployment": "21b7870b9211f9c3b82baeb4b1c5df1780eb232a"
     },
     {
       "id": "P23",
@@ -719,12 +721,13 @@
         "tests/test_autoclip_revision_recovery.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Direct original-engine host integration locally verified; see Dec16 AUTOCLIP_INTEGRATION checkpoint. Final exact-head CI and production release pending; last_verified_deployment remains historical.",
+      "verification_status": "Direct engine deployed; Short34/35 owner-URL main/export playback observed in Chromium/WebKit, exact owner/media/copy/scheduling preservation verified. See AUTOCLIP_INTEGRATION production checkpoint. Narrow retained-mode selector correction pending follow-up release; physicaliPhone and actual owner editing acceptance remain separate.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
       ],
-      "change_impact": "Frame selection had no visual feedback and retained stale editor eligibility. Seek the current verified video, preview artwork and refresh eligibility on reopening. Confirm only the selected materialized thumbnail through copy save. Original AutoClip coordinated editor and render/cover engine now use existing host ledger/worker/media receipts; Draft identity, source/cover clocks and revision guards are protected. Native16:9 and owner state remain unchanged."
+      "change_impact": "Frame selection had no visual feedback and retained stale editor eligibility. Seek the current verified video, preview artwork and refresh eligibility on reopening. Confirm only the selected materialized thumbnail through copy save. Original AutoClip coordinated editor and render/cover engine now use existing host ledger/worker/media receipts; Draft identity, source/cover clocks and revision guards are protected. Native16:9 and owner state remain unchanged.",
+      "observed_engine_deployment": "21b7870b9211f9c3b82baeb4b1c5df1780eb232a"
     }
   ]
 }

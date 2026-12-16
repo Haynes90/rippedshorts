@@ -157,3 +157,24 @@ def test_released_source_never_replaces_playable_verified_export(portal_server,m
         expect(video).to_have_attribute('src',original)
         video.evaluate('(v)=>{v.muted=true;return v.play()}');page.wait_for_timeout(300);assert video.evaluate('(v)=>v.currentTime')>.1
         video.evaluate('(v)=>v.pause()');assert not errors and read_state(r)==before and not calls;browser.close()
+
+
+@pytest.mark.parametrize('mode',['active','blurred'])
+def test_retained_framing_mode_fits_after_mobile_resize(engine_portal,monkeypatch,mode):
+    from playwright.sync_api import sync_playwright,expect
+    import studio_editor
+    r,url,_,executor=engine_portal;before=read_state(r);data=studio_editor.data
+    monkeypatch.setattr(studio_editor,'data',lambda *a,**kw:{**data(*a,**kw),'settings':{**data(*a,**kw)['settings'],'mode':mode}})
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':1365,'height':900})
+        page.goto(url);frame=open_engine(page)
+        frame.locator('body').evaluate('()=>document.fonts.ready')
+        for width in (360,390,430):
+            page.set_viewport_size({'width':width,'height':900})
+            frame.locator('body').evaluate('async()=>{for(let n=0;n<20;n++)await new Promise(requestAnimationFrame)}')
+            geometry=frame.locator('.engine-mode .ac-seg').evaluate('(e)=>({width:e.clientWidth,scroll:e.scrollWidth,document:document.documentElement.scrollWidth,viewport:innerWidth,wrap:getComputedStyle(e).flexWrap,children:[...e.children].map(c=>({tag:c.tagName,cls:c.className,width:c.offsetWidth,left:c.offsetLeft,top:c.offsetTop,transform:getComputedStyle(c).transform,flex:getComputedStyle(c).flex,white:getComputedStyle(c).whiteSpace}))})')
+            assert geometry['scroll']<=geometry['width']+1 and geometry['document']<=geometry['viewport']+1,__import__('json').dumps(geometry)
+            for label in ('Automatic','Single speaker','Active speaker','Blurred full frame'):
+                expect(frame.get_by_role('button',name=label,exact=True)).to_be_visible()
+        assert read_state(r)==before and executor.submit.call_count==0
+        browser.close()
