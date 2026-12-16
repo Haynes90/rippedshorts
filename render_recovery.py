@@ -117,6 +117,7 @@ def ticket(request_id, state, lane, index):
     inputs = {k: prepared.get(k) for k in ('start', 'end', 'duration', 'framing_mode')}
     inputs['transcript'] = prepared.get('transcript')
     if lane=='short' and prepared.get('vertical_settings') is not None:inputs['vertical_settings']=prepared['vertical_settings']
+    if lane=='short' and prepared.get('vertical_draft_revision') is not None:inputs['vertical_draft_revision']=prepared['vertical_draft_revision']
     inputs.update(candidate_id=clip.get('candidate_id') or identity, review_revisions=revisions,
                   source_sha256=(state.get('source_validation') or {}).get('source_sha256'))
     revision = digest(inputs)
@@ -269,6 +270,7 @@ def preview_ticket(request_id, state, identity):
             # Duration is derived, never a second identity for the same bounds.
             # Real exports recalculate it (e.g. 4.1-.9 != literal 3.2).
             if lane=='short' and clip.get('vertical_settings') is not None:inputs['vertical_settings']=clip['vertical_settings']
+            if lane=='short' and clip.get('vertical_draft_revision') is not None:inputs['vertical_draft_revision']=clip['vertical_draft_revision']
             inputs['duration']=float(clip['end'])-float(clip['start'])
             inputs.update(candidate_id=clip.get('candidate_id') or identity,review_revisions=revisions,
                 source_sha256=(state.get('source_validation') or {}).get('source_sha256'))

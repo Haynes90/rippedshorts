@@ -19,16 +19,25 @@ def request(request_id,asset_id,body):
         actual=next((c for c in clips(request_id,state) if c['asset_id']==asset_id),None)
         if not actual or actual['format']!='9:16' or not actual['finished']:raise ValueError('Choose a verified playable Short')
         if actual['media_revision']!=body.get('media_revision'):raise ValueError('Preview changed; refresh before editing')
+        snapshot=body.get('engine_draft')
+        if snapshot is not None:
+            from autoclip_project import view
+            from autoclip_draft import validate
+            data,workspace=view(request_id,state,asset_id,'internal')
+            snapshot=validate(snapshot,data)
+            saved=(state.get('autoclip_drafts') or {}).get(asset_id)
+            if not saved or saved['draft']!=body['engine_draft']:raise ValueError('The saved editor draft changed; reconcile before rendering')
         edits=state.setdefault('vertical_edits',{});old=edits.get(asset_id,{})
-        if old.get('settings')==options and old.get('media_revision')==actual['media_revision'] and old.get('status') in {'pending','running','complete'}:return deepcopy(old)
-        if old.get('settings')==options and old.get('media_revision')==actual['media_revision'] and old.get('status')=='held':
+        same_snapshot=old.get('engine_draft')==snapshot
+        if same_snapshot and old.get('settings')==options and old.get('media_revision')==actual['media_revision'] and old.get('status') in {'pending','running','complete'}:return deepcopy(old)
+        if same_snapshot and old.get('settings')==options and old.get('media_revision')==actual['media_revision'] and old.get('status')=='held':
             from render_recovery import _get,preview_source_binding
             retained=_get(db,'vertical-edit:'+old['id']+':success','vertical_success')
             if not retained or retained.get('source_binding')!=preview_source_binding(state):raise ValueError('This unchanged revision is held. Resolve its reported condition or change the settings before another attempt')
             old.update(status='pending',action='Reconciling verified retained media; no duplicate render or upload')
             db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(state),request_id))
             return deepcopy(old)
-        if (actual.get('framing') or {}).get('settings')==options:return dict(status='already_current',version=old.get('version',0),id=old.get('id'))
+        if snapshot is None and (actual.get('framing') or {}).get('settings')==options:return dict(status='already_current',version=old.get('version',0),id=old.get('id'))
         if old.get('version',0)!=body.get('version',0):raise ValueError('Video settings changed; refresh before saving')
         if old.get('status') in {'pending','running'}:raise ValueError('This clip already has a pending video revision')
         index=next(i for i,c in enumerate(state['result']['segments']) if identify(request_id,'short',c,i)==asset_id)
@@ -38,6 +47,8 @@ def request(request_id,asset_id,body):
             units=retained.get('words') or state.get('topic_source_segments') or []
             engine.caption_pages(engine.caption_cues(units,retained['start'],retained['end']),options['caption_overrides'])
         edit=dict(settings=options,media_revision=actual['media_revision'],version=old.get('version',0)+1,status='pending',index=index)
+        if snapshot is not None:edit['engine_draft']=snapshot
+        edit['created_at']=__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat()
         edit['id']=identity(request_id,asset_id,edit)
         record('vertical_edit','vertical-edit:'+edit['id'],dict(request_id=request_id,asset_id=asset_id,edit=edit,previous_clip=state['result']['segments'][index],verified_clip=next((entry[3] for entry in __import__('render_recovery').preview_items(request_id,state,db=db) if entry[0]==asset_id),state['result']['segments'][index]),previous_review=(state.get('candidate_reviews') or {}).get(str(index))),db=db)
         edits[asset_id]=edit
@@ -95,6 +106,7 @@ def run(request_id,asset_id,edit_id):
                 phase='source_access'
                 source=tg._ensure_render_source(request_id,state)
                 candidate={**original,'vertical_settings':edit['settings']}
+                if edit.get('engine_draft'):candidate['vertical_draft_revision']=evidence.identity(edit['engine_draft'])
                 changed=deepcopy(state);changed['result']['segments'][index]=candidate
                 phase='boundary_validation'
                 from boundary_specification import rebind_vertical_settings,prepare_for_render
@@ -122,6 +134,18 @@ def run(request_id,asset_id,edit_id):
                     intent=recovery._get(db,'vertical-edit:'+edit_id+':render-intent','vertical_render_intent')
                     if not intent:recovery._put(db,'vertical_render_intent','vertical-edit:'+edit_id+':render-intent',dict(asset_id=asset_id,settings=edit['settings']))
                 renderer=main.create_clip_file
+                if edit.get('engine_draft'):
+                    import autoclip_engine
+                    def original_progress(percent):
+                        with evidence.database() as db:
+                            recovery.preview_authority(db,request_id)
+                            _,latest=recovery._state(db,request_id)
+                            if latest['vertical_edits'][asset_id]['id']!=edit_id:raise ValueError('Video revision superseded')
+                            latest['vertical_edits'][asset_id]['percent']=max(0,min(99,int(percent)))
+                            db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(latest),request_id))
+                    def original_renderer(video,start,duration,destination):
+                        return autoclip_engine.render_revision(video,candidate,destination,edit['engine_draft'],checkpoint=lambda: autoclip_engine.check_authority(request_id),progress=original_progress)
+                    renderer=original_renderer
                 if intent:
                     proof=output.with_suffix('.framing.json')
                     if not output.is_file() or not proof.is_file() or json.loads(proof.read_text(encoding='utf-8')).get('settings')!=edit['settings']:

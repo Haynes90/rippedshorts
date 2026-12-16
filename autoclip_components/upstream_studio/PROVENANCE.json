@@ -1,0 +1,1166 @@
+{
+  "repository": "https://github.com/zhouxiaoka/autoclip",
+  "commit": "45eea05a804e602d0da72098438de5039577762a",
+  "status": "integrated_original_editor_renderer_local_acceptance_verified_release_gates_pending",
+  "files": [
+    {
+      "source": "backend/services/studio/cover_design.py",
+      "file": "backend/services/studio/cover_design.py",
+      "sha256": "e16fa1cdcde543f6132e52e81ea383123bc15a85177da2a8fa89ac719b4c3fbd",
+      "reuse": "unchanged pinned source; not wired into production yet"
+    },
+    {
+      "source": "backend/services/studio/models.py",
+      "file": "backend/services/studio/models.py",
+      "sha256": "a16e502743a52e4308ab94aab1fadc1c33031ccd03446ba6da272e3a314165f2",
+      "reuse": "unchanged pinned source; not wired into production yet"
+    },
+    {
+      "source": "backend/services/studio/render_parts/encoder.py",
+      "file": "backend/services/studio/render_parts/encoder.py",
+      "sha256": "bcc691616af6d29e14b522ce6ac99d004f7bb898fc83079d4dd112cd6aab1b7a",
+      "reuse": "unchanged pinned source; not wired into production yet"
+    },
+    {
+      "source": "backend/services/studio/render_parts/packaging_prep.py",
+      "file": "backend/services/studio/render_parts/packaging_prep.py",
+      "sha256": "26fe07f092ffac0d1063499496e397317e8c54221096fcdedf13afe4e2c4ee8f",
+      "reuse": "unchanged pinned source; not wired into production yet"
+    },
+    {
+      "source": "backend/services/studio/render_parts/preflight_and_probe.py",
+      "file": "backend/services/studio/render_parts/preflight_and_probe.py",
+      "sha256": "41a71dde697e54e522578f9f8b790a864398e550608aec4e83dfada989a1a23c",
+      "reuse": "unchanged pinned source; not wired into production yet"
+    },
+    {
+      "source": "backend/services/studio/render.py",
+      "file": "backend/services/studio/render.py",
+      "sha256": "2f263f44a4dc2b82efa1624fba66262da7dd39bb6acc1baa2301be3d2ec3b406",
+      "reuse": "unchanged pinned source; not wired into production yet"
+    },
+    {
+      "source": "frontend/src/assets/editing-style/cinema.poster.webp",
+      "file": "frontend/src/assets/editing-style/cinema.poster.webp",
+      "sha256": "16671b5bded0599184565210fd39b101e742a3b0724e12672e9931e3e3f039ca",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/assets/editing-style/classic.poster.webp",
+      "file": "frontend/src/assets/editing-style/classic.poster.webp",
+      "sha256": "0efeca670bcbbe19e06c97050c4eb39388e2e61ab02c85081be026d2274d117e",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/assets/editing-style/editorial.poster.webp",
+      "file": "frontend/src/assets/editing-style/editorial.poster.webp",
+      "sha256": "10ac66020c36c92c3481b221f3da08afe754e46388a21e1daeb3c62bf07c3273",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/assets/editing-style/news.poster.webp",
+      "file": "frontend/src/assets/editing-style/news.poster.webp",
+      "sha256": "8343d17b042e97ae777c994bffc0c143ae9adca38f2de888b64cd69155142d3f",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/assets/editing-style/street.poster.webp",
+      "file": "frontend/src/assets/editing-style/street.poster.webp",
+      "sha256": "2a487925aa3d4b71d96f29054f33eba365c1ff6dac44038d800fb970853485f1",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/assets/title-presets/arena.webp",
+      "file": "frontend/src/assets/title-presets/arena.webp",
+      "sha256": "fa349cffa893e950d57587df22ac0c7fcb917614f104f538bc175b19ada500db",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/assets/title-presets/comic.webp",
+      "file": "frontend/src/assets/title-presets/comic.webp",
+      "sha256": "40f102f5cb210143915db8e42e89d795c565b730d9319beaa9722797655c1b58",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/assets/title-presets/editorial.webp",
+      "file": "frontend/src/assets/title-presets/editorial.webp",
+      "sha256": "2addc958e72cb71dcf82aef70624f64c6bf4e71f15a9596850f1d143b4af3633",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/assets/title-presets/frosted.webp",
+      "file": "frontend/src/assets/title-presets/frosted.webp",
+      "sha256": "6abc0a50380dae7fc59389da78b74b66363f969e8350e964dadd3ce8fc3b843f",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/assets/title-presets/neon.webp",
+      "file": "frontend/src/assets/title-presets/neon.webp",
+      "sha256": "d12d87309f6eb196e2fb9de84284fc5ab5c8622be453909a4e238927e0057bb2",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/assets/title-presets/pixel.webp",
+      "file": "frontend/src/assets/title-presets/pixel.webp",
+      "sha256": "35dcc575301ca29580753714d5ff23a3f73a67a6976714a1617633e80a98689d",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/context/ThemeContext.tsx",
+      "file": "frontend/src/context/ThemeContext.tsx",
+      "sha256": "252efa7e86332bb5c4d3ab2409982e1dbc90119e73c22e754926b02ca65f43a8",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/bilingualSrt.ts",
+      "file": "frontend/src/features/studio/bilingualSrt.ts",
+      "sha256": "c5f493320b702a75a4fdea9fcb20341d082b1dc287d884a8f33c9f67780b5721",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/captionAppearance.ts",
+      "file": "frontend/src/features/studio/captionAppearance.ts",
+      "sha256": "88f20f3701ef077ef793eb80e5ba84b84b4a5fbc6e058a61818e1653be538066",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/draftExportState.ts",
+      "file": "frontend/src/features/studio/draftExportState.ts",
+      "sha256": "2981fb3e874ac3e452be41eaca51152dfea3f407c43658a2e9c8d6199edfb6d4",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/DraftSettingsPanel.tsx",
+      "file": "frontend/src/features/studio/DraftSettingsPanel.tsx",
+      "sha256": "d18d2519f08ae51b446c514d50b4115f807ed5a198385d651e5f6cd7594a08f2",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editingStyle.ts",
+      "file": "frontend/src/features/studio/editingStyle.ts",
+      "sha256": "76bfc432adc9abc4a6aaf7f3deb95adf1b2247e9e1aa48b0fc388fec325a113b",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editingStyleMedia.ts",
+      "file": "frontend/src/features/studio/editingStyleMedia.ts",
+      "sha256": "90ecd3b6c953557956df09123e3f24f7b7b272b80ea32233c7d1d22dc896e19f",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/editor-workbench.css",
+      "file": "frontend/src/features/studio/editor/editor-workbench.css",
+      "sha256": "17f89ad6167a4aae167f7a200fb24856524acb01ce1c002b346571a3f49a9add",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/EditorInspector.tsx",
+      "file": "frontend/src/features/studio/editor/EditorInspector.tsx",
+      "sha256": "08b4e2cd989577292d6b54e63d057b3d993e5d522ac8d589bbbca6ccc361decf",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/EditorPanelDivider.tsx",
+      "file": "frontend/src/features/studio/editor/EditorPanelDivider.tsx",
+      "sha256": "b4849bebcb674141d7620fc18d4f1c6e817c481fd538c23ded391a4a0f4d9d48",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/editorReducer.ts",
+      "file": "frontend/src/features/studio/editor/editorReducer.ts",
+      "sha256": "391fbdd0873de7fec4519ac235dccd2ba2f572f61f02637d5a904ee82e4e5b48",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/EditorStage.tsx",
+      "file": "frontend/src/features/studio/editor/EditorStage.tsx",
+      "sha256": "7cea6ea69a6a0e1d1bbf6457c5f2662683234890a5b62aa71991715a6d4754fc",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/EditorTopbar.tsx",
+      "file": "frontend/src/features/studio/editor/EditorTopbar.tsx",
+      "sha256": "c8dc432d8a27860ba9e117a8140c326ebf3b439f888b8898513f618359eed858",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/FullTranscriptEditor.tsx",
+      "file": "frontend/src/features/studio/editor/FullTranscriptEditor.tsx",
+      "sha256": "7c3d073ce3357d799c96bc285e1a1f6361bc37f276ada1d6ec47593487328179",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/saveQueue.ts",
+      "file": "frontend/src/features/studio/editor/saveQueue.ts",
+      "sha256": "5fd108d52ffe6e40bcc6d66f842c199fd206e0cdd306a14b00ec1ca02cc44ed5",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/StudioDraftRedirect.tsx",
+      "file": "frontend/src/features/studio/editor/StudioDraftRedirect.tsx",
+      "sha256": "8b82dd16067598ced33c8354ddc61a71cf5220507c47e4e6ad18245fd0a38087",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/TimelineStrip.tsx",
+      "file": "frontend/src/features/studio/editor/TimelineStrip.tsx",
+      "sha256": "1b9b5a57091aba11a79d86a1872ee41b1017b8780ee02025cb10a02103af6e34",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/useDraftPersistence.ts",
+      "file": "frontend/src/features/studio/editor/useDraftPersistence.ts",
+      "sha256": "009ea4344a96a3431a6a65de9f31414013a441044ead05352baf42966e04debe",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/useEditorExport.ts",
+      "file": "frontend/src/features/studio/editor/useEditorExport.ts",
+      "sha256": "a5c067eb309e914b202aa1a99e09c007bf110af974e935259848dfbeb609af90",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/useEditorFraming.ts",
+      "file": "frontend/src/features/studio/editor/useEditorFraming.ts",
+      "sha256": "d66100d17538c7a7a4f40d07b76df98045dfde72ff15445f502092c3bcb3c710",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/useEditorPlayback.ts",
+      "file": "frontend/src/features/studio/editor/useEditorPlayback.ts",
+      "sha256": "3ae8f56068d70de65c21a3d60c23c65f841ee7968454a94a6dd748cb4ef7a99c",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/useEditorSubtitles.ts",
+      "file": "frontend/src/features/studio/editor/useEditorSubtitles.ts",
+      "sha256": "08bc9b6173557d34a42cf79eb48a207cb218dadfc75d3790ea7d628b113d9b76",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/useSourcePreview.ts",
+      "file": "frontend/src/features/studio/editor/useSourcePreview.ts",
+      "sha256": "9bec27667dea9a36126fed414d41e822141ae30230b9acee2940e45fab0ed388",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/virtualTimeline.ts",
+      "file": "frontend/src/features/studio/editor/virtualTimeline.ts",
+      "sha256": "b8670e4767228a37a402189252ed59c9c55a00552fafcd4725cb3dbfbb37622c",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/ExportCover.tsx",
+      "file": "frontend/src/features/studio/ExportCover.tsx",
+      "sha256": "002cc115196d0874498f5febeef4db6f80c6c40764faf5347a9f8b5882cddc0d",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/overrides.ts",
+      "file": "frontend/src/features/studio/overrides.ts",
+      "sha256": "df0943d264bdc68a4d66defbd818d2ecdcae29ac57ddba690e85944a9bf738b1",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/packagingLabel.ts",
+      "file": "frontend/src/features/studio/packagingLabel.ts",
+      "sha256": "c7c9af661546428c77c32ebd26ccc7769093d9f15551a02ca5aca383784c0ef3",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/PackagingSettings.tsx",
+      "file": "frontend/src/features/studio/PackagingSettings.tsx",
+      "sha256": "3e8df028a8654f5284ead2ba1b9b5649e54126f4b35e8225ec1c30094dda9693",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/pollWorkspace.ts",
+      "file": "frontend/src/features/studio/pollWorkspace.ts",
+      "sha256": "0ae68c32843056a2e31e7bf090a4098c8592fae01a15d7c80e0785d6bdac2ec0",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/studio.css",
+      "file": "frontend/src/features/studio/studio.css",
+      "sha256": "0f6a06d28e9bd16861d4ec6f88e2a5d9c1c63514eb23d69b344d81ed8b59e2f1",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/StudioEditor.tsx",
+      "file": "frontend/src/features/studio/StudioEditor.tsx",
+      "sha256": "c34b624c860435ab12de1b6d9bdd180c279885659a5b6588232f86ed9d6fa7f7",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/subtitleState.ts",
+      "file": "frontend/src/features/studio/subtitleState.ts",
+      "sha256": "0cfe09b786fdef2b13b5a36c74783c42dde280bea257fe92e65bfa0f84bd2868",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/TitleArtwork.tsx",
+      "file": "frontend/src/features/studio/TitleArtwork.tsx",
+      "sha256": "7dd562bf5483275595462625cfb57b05c0d485ff91534019b6c54123eac5fa3c",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/titlePresets.ts",
+      "file": "frontend/src/features/studio/titlePresets.ts",
+      "sha256": "1d20fbc54665b4a85cdd3445b4c27116dd678e3e286128a782158ba46fb4652d",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/types.ts",
+      "file": "frontend/src/features/studio/types.ts",
+      "sha256": "3cdafcce25842f28ea73a22975830b10b031a26f681ced98156af1d9fdfa2149",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/useWorkspace.ts",
+      "file": "frontend/src/features/studio/useWorkspace.ts",
+      "sha256": "63b9126fb68d9c9dc6834fedf0f19572b5214801e61f554b308666460ac9aa99",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/i18n/locales/en.json",
+      "file": "frontend/src/i18n/locales/en.json",
+      "sha256": "96796dc641a61c39c9b47c163428ff94d561d5af7d15038176c9400b3b0bf113",
+      "reuse": "unchanged upstream English translations"
+    },
+    {
+      "source": "frontend/src/publish/coverApi.ts",
+      "file": "frontend/src/publish/coverApi.ts",
+      "sha256": "57661d275bfeb9abcdd8ba9f694ab614dfa9e1f46ea0fabd739026f205605ca7",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/ui/ac.css",
+      "file": "frontend/src/ui/ac.css",
+      "sha256": "43b8f1f37badefad24074e0ff5299054e154b54f5708a61339505c1d3ad2feef",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/ui/Disclosure.tsx",
+      "file": "frontend/src/ui/Disclosure.tsx",
+      "sha256": "8d3b69643439eda13e130a9e14b065f70a9680296c5baa69a9494b386fe49fab",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/ui/index.tsx",
+      "file": "frontend/src/ui/index.tsx",
+      "sha256": "42ce7a19294cf768b691dc10c4cd11498c79c4d2dff70321e1ddad090a909379",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/ui/Skeleton.tsx",
+      "file": "frontend/src/ui/Skeleton.tsx",
+      "sha256": "f8e295980fd95f6f2926bfa6213cc321d9b6f445351fada2de5baf9f1b57a0ba",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/ui/toast.ts",
+      "file": "frontend/src/ui/toast.ts",
+      "sha256": "dd963b2e554cf0d3f1875f9ddd0ecb857f66235e13cb3661183d8417defb2ef1",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/ui/ToastHost.tsx",
+      "file": "frontend/src/ui/ToastHost.tsx",
+      "sha256": "471c1656bda728d053028f132fa2d07e130c2b059d0dca9f75b23916b6e24b80",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/utils/pipInstallError.ts",
+      "file": "frontend/src/utils/pipInstallError.ts",
+      "sha256": "8cffe734eb389be901323277fb3b5c9f634870c7048c1fabc73c1966c770fb92",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/errorText.ts",
+      "file": "frontend/src/features/studio/errorText.ts",
+      "sha256": "bb0f462c1cfc983c421dac904d8f7449311227edd1faaa580849140a2986dfe4",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/styles/workbench-shell.css",
+      "file": "frontend/src/features/studio/editor/styles/workbench-shell.css",
+      "sha256": "7dd6810a4ed1036dcca26948c35bb8e23479dc2d8de8ba67da920088b60c83fe",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/styles/workbench-stage.css",
+      "file": "frontend/src/features/studio/editor/styles/workbench-stage.css",
+      "sha256": "72df0727d568c59df23914e4f48a35006d14fa09a076d92b3b1934c3f6ae96a4",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/styles/workbench-timeline.css",
+      "file": "frontend/src/features/studio/editor/styles/workbench-timeline.css",
+      "sha256": "4143443f23c7b9573f26b9511d0acd7c6081f1a42a341a9f1ba9c565fb067b35",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/styles/workbench-inspector.css",
+      "file": "frontend/src/features/studio/editor/styles/workbench-inspector.css",
+      "sha256": "1ecffd2db31feb4d795a00a03ac8cf4e0b7ee43038d54c2cf8b21619376773cf",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/styles/workbench-nle-export.css",
+      "file": "frontend/src/features/studio/editor/styles/workbench-nle-export.css",
+      "sha256": "a95a6f532f2193bcdeafc076648d2d6bedd69112c69f4ee64434025db0929d94",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "frontend/src/features/studio/editor/styles/workbench-responsive.css",
+      "file": "frontend/src/features/studio/editor/styles/workbench-responsive.css",
+      "sha256": "867a012ccc8300d583098aa94eb23c7b54003d0e2d499c6448bc35cdecf7291a",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/core/failure_codes.py",
+      "file": "backend/core/failure_codes.py",
+      "sha256": "eab17b81c97acea5f2380dd7bbd3be209ee623018cc38c57cd81116847711a70",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/core/event_catalog.py",
+      "file": "backend/core/event_catalog.py",
+      "sha256": "1a6bde52a6d236d70252c4cd0f7d3234e8608f904cbea312f535ecd927c44491",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/core/event_catalog.json",
+      "file": "backend/core/event_catalog.json",
+      "sha256": "98f282984da83dceac8a4316c2d05c2ecc8612b9cf359d4b829115f57ee4aadd",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/core/failure_messages.json",
+      "file": "backend/core/failure_messages.json",
+      "sha256": "a8204d0061c6243039363a41b705549e5271191161f89e3575ca31ae8ff37bc4",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/pipeline/quality.py",
+      "file": "backend/pipeline/quality.py",
+      "sha256": "691e713c2c887430b8a05c30a5e92da48933c27aae385c164a7b75da23b0ef83",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/platform_strategy.py",
+      "file": "backend/services/platform_strategy.py",
+      "sha256": "b167ff899c89141048544a3bf862db5ab96772695b26ccea06a8d4d82f5002ca",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/publish_export.py",
+      "file": "backend/services/publish_export.py",
+      "sha256": "0ae7e47ec95053a17afb3ca6ce71de1a2273ed421d9014ef489a9ae4b523c5a4",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/video_encoder.py",
+      "file": "backend/services/video_encoder.py",
+      "sha256": "7c21ba90da26d868267cc84a689672e7e8d04792928486b4595987d8c889e7f6",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/render_limits.py",
+      "file": "backend/services/render_limits.py",
+      "sha256": "4cc8bf9c0413e9aff7823c5fefb39a7efa4aaa64e8a7039bd184d175953f20ec",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/audio.py",
+      "file": "backend/services/studio/audio.py",
+      "sha256": "28c3720a9b0ed7c4ec08c10f873eaa4f6f3d18c86001f33c7409da34212e1f17",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/languages.py",
+      "file": "backend/services/studio/languages.py",
+      "sha256": "0d30be17e7979b090cb954f843f52ffa0cee04292463d97fe18a4698ce6bcb17",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/caption_appearance.py",
+      "file": "backend/services/studio/caption_appearance.py",
+      "sha256": "cefeff644d6e5dcd6a20238065b85353c3a975deabe595822e4182ccef288948",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/caption_layout.py",
+      "file": "backend/services/studio/caption_layout.py",
+      "sha256": "e64b5420956f66233c934141fb2d3395c69eb0f173ca81c33b7c27be466a0edb",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/caption_text.py",
+      "file": "backend/services/studio/caption_text.py",
+      "sha256": "fd73b8bcfe8cb4745ef156e6bf08fa39706cbfda2e17e99faf576704d9507348",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/cjk_segment.py",
+      "file": "backend/services/studio/cjk_segment.py",
+      "sha256": "5a0d26cae1bdf493c86c2b2ba5128246bdaaf2f1025f3f2803c00ccc34b86198",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/bilingual_srt.py",
+      "file": "backend/services/studio/bilingual_srt.py",
+      "sha256": "5c4f560c2419b2a6208378aa5558185521c14c1156a7d67f5c90af7fdb7df0ae",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/title_art.py",
+      "file": "backend/services/studio/title_art.py",
+      "sha256": "537f91a9fa8a39ed760bac5b42618d1cdf6948203749140391cf47cfafd41b56",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/title_materials.py",
+      "file": "backend/services/studio/title_materials.py",
+      "sha256": "d339b2ee8b81aacf95e1bb5fbb231f8c79f6ce4520858a725e89922c6881f117",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/titles.py",
+      "file": "backend/services/studio/titles.py",
+      "sha256": "94a8f88066c7f8bea15e42c5bf753d2570e8f6b6391cc20bfb76034f28756bb3",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/packaging_render.py",
+      "file": "backend/services/studio/packaging_render.py",
+      "sha256": "037538b0a9abc6a601c6a8845e11e99e3b1e8d257e67e686d757d56b235ace4c",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/studio/framing_parts/geometry.py",
+      "file": "backend/services/studio/framing_parts/geometry.py",
+      "sha256": "90aa48b423852ba66355a3cffe21fb622466176b191933a7765f836b75aeee7c",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/assets/fonts/NotoSansSC.ttf",
+      "file": "backend/assets/fonts/NotoSansSC.ttf",
+      "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/assets/fonts/NotoSansSC-Medium.ttf",
+      "file": "backend/assets/fonts/NotoSansSC-Medium.ttf",
+      "sha256": "af289ee1eb13c9514d8dfa44667553c84563b7bc7fe5c9e1bafd52c16a576fe5",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/assets/fonts/NotoSansSC-OFL.txt",
+      "file": "backend/assets/fonts/NotoSansSC-OFL.txt",
+      "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/assets/fonts/Anton-Regular.ttf",
+      "file": "backend/assets/fonts/Anton-Regular.ttf",
+      "sha256": "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/assets/fonts/Anton-OFL.txt",
+      "file": "backend/assets/fonts/Anton-OFL.txt",
+      "sha256": "ee67e6ee22790b7929f1a3769ca2801d565c64b5a9096942c1adf5596de9c9e4",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/assets/fonts/BarlowCondensed-Black.ttf",
+      "file": "backend/assets/fonts/BarlowCondensed-Black.ttf",
+      "sha256": "e74b750df582c608f35db467b711b2b60d2217618e85e60b72b42dfd00446cab",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/assets/fonts/BarlowCondensed-BlackItalic.ttf",
+      "file": "backend/assets/fonts/BarlowCondensed-BlackItalic.ttf",
+      "sha256": "e1ed5d7e50c6a4498454d40509ce2362384a2c7870df3418fdbd010f81dffad3",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/assets/fonts/BarlowCondensed-OFL.txt",
+      "file": "backend/assets/fonts/BarlowCondensed-OFL.txt",
+      "sha256": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/assets/fonts/PressStart2P-Regular.ttf",
+      "file": "backend/assets/fonts/PressStart2P-Regular.ttf",
+      "sha256": "034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/assets/fonts/PressStart2P-OFL.txt",
+      "file": "backend/assets/fonts/PressStart2P-OFL.txt",
+      "sha256": "705960c3281a5765ecc0b59bd4ed7ca59eed165748076bc2fc3e8fdbfeb944b0",
+      "reuse": "unchanged upstream source"
+    },
+    {
+      "source": "backend/services/output_branding.py",
+      "file": "backend/services/output_branding.py",
+      "sha256": "951b6bb7cae28edd86ed2e7994a1666848a08073a718ca5425df8f25cc2ad363",
+      "reuse": "unchanged upstream local atomic file replacement; branding disabled"
+    },
+    {
+      "file": "backend/services/studio/framing_parts/pipeline.py",
+      "source": "backend/services/studio/framing_parts/pipeline.py",
+      "sha256": "f4e9f8a10c1bd7d363b3da1cf6ed9c5ff48b89fcec096d56d9278657605a0dbb",
+      "reuse": "unchanged pinned source"
+    },
+    {
+      "file": "backend/services/studio/framing_parts/detection.py",
+      "source": "backend/services/studio/framing_parts/detection.py",
+      "sha256": "3d1cab3a7bd7fb43eae1d17901a7c91683d39249dfba0ddf3f997a37095b76cc",
+      "reuse": "unchanged pinned source"
+    },
+    {
+      "file": "backend/services/studio/framing_parts/speaker_tracking.py",
+      "source": "backend/services/studio/framing_parts/speaker_tracking.py",
+      "sha256": "955b8f4ce0411c191315c3b799452e253f4a066b30e23665d56496557b3fb0ae",
+      "reuse": "unchanged pinned source"
+    },
+    {
+      "file": "backend/services/cover_brief_parts/planning.py",
+      "source": "backend/services/cover_brief_parts/planning.py",
+      "sha256": "4018dc8787cfff2b3f9e4ad562db9a04af0478df9b5f34d1eaf062b1d381e845",
+      "reuse": "unchanged pinned source"
+    },
+    {
+      "file": "backend/services/cover_brief_parts/typesetting.py",
+      "source": "backend/services/cover_brief_parts/typesetting.py",
+      "sha256": "06d639cfe2140ceb12d69a7579d2c863f3173dd73f46f7410f7bbd74a751fb1a",
+      "reuse": "unchanged pinned source"
+    },
+    {
+      "source": "backend/assets/fonts/preview/NotoSerifSC-OFL.txt",
+      "file": "backend/assets/fonts/preview/NotoSerifSC-OFL.txt",
+      "sha256": "5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6",
+      "reuse": "Unchanged original font license"
+    }
+  ],
+  "required_frontend_packages": {
+    "antd": "5.27.4",
+    "axios": "1.21.1",
+    "i18next": "26.4.2",
+    "react-i18next": "17.0.14",
+    "react-router-dom": "6.30.6",
+    "zustand": "4.5.7"
+  },
+  "integration_boundary": "Original engine plus host API/storage/worker/auth adapters; no upstream publishing, telemetry, installers, model-provider or independent store authority.",
+  "application_boundaries": {
+    "i18n/index": [
+      "getLocale",
+      "t"
+    ],
+    "features/studio/api": [
+      "SourcePreview",
+      "errorText",
+      "exportCoverSlot",
+      "exportPoster",
+      "studioApi"
+    ],
+    "features/studio/StudioPublishPreview": [
+      "default"
+    ],
+    "features/studio/outputVariantPublish": [
+      "outputAnalytics"
+    ],
+    "analytics/flags": [
+      "flagAssigned",
+      "useFlag"
+    ],
+    "features/studio/editor/NleExportPanel": [
+      "default"
+    ],
+    "features/studio/templateCatalogClient": [
+      "TemplateCatalogItem",
+      "installRemoteTemplate",
+      "resolveLocalizedCopy",
+      "resolveTemplateAssetUrl",
+      "useTemplateCatalog"
+    ],
+    "features/studio/TemplateCloneModal": [
+      "default"
+    ],
+    "features/studio/outputShare": [
+      "copyText"
+    ],
+    "analytics/workflow": [
+      "AttemptReceipt"
+    ],
+    "analytics/studio": [
+      "observeStudioDownload",
+      "studioDownloadRequested",
+      "trackAutoChoiceOverridden"
+    ],
+    "features/studio/nativeDownload": [
+      "isDesktopDownload",
+      "saveLocalFile",
+      "saveStudioExport"
+    ],
+    "features/studio/quitGuard": [
+      "setQuitGuardSource"
+    ],
+    "utils/apiConfig": [
+      "apiConfigManager"
+    ],
+    "features/studio/keepAwake": [
+      "getKeepAwakeController"
+    ],
+    "services/api": [
+      "default"
+    ]
+  },
+  "required_backend_package": {
+    "Pillow": "13.0.0"
+  },
+  "dependency_gate": "Authorized exact frontend packages and security overrides installed in isolation; Pillow==13.0.0 installed and pinned; fonttools==4.69.1 build-only, not in production requirements",
+  "application_boundary_notes": [
+    "No PostHog/Tauri/independent publisher in build metafile",
+    "Fixed validated in-memory route; asset-specific scope and latest export identity required from authoritative host projection",
+    "Original topbar reused through adapter that removes clean-source export bypass",
+    "Original source files remain unchanged; host modules are outside the source-hash list"
+  ],
+  "security_overrides": {
+    "react-router-dom": {
+      "version": "7.18.7",
+      "reason": "GHSA-x8j4-g9rr-8j87 and related router advisories; existing client router API retained"
+    },
+    "esbuild": {
+      "version": "0.25.0",
+      "reason": "GHSA-67mh-4wv8-2f99; existing build API retained"
+    }
+  },
+  "derived_assets": [
+    {
+      "file": "backend/assets/fonts/NotoSerifSC-Black.ttf",
+      "pin": "45eea05a804e602d0da72098438de5039577762a",
+      "sources": [
+        {
+          "source": "backend/assets/fonts/preview/aad0017c2c7d.woff2",
+          "sha256": "c6af45d65c4ceda47f0ca26bc728f4d79330ba7f60cdbbfca74527ece4f08955"
+        },
+        {
+          "source": "backend/assets/fonts/preview/c29cb1e66c35.woff2",
+          "sha256": "caa704ee0e8f3f2472b021fd9e0f65123b86283c5c4516fd1c91795f7e7858a1"
+        },
+        {
+          "source": "backend/assets/fonts/preview/d5c13a5e5fa4.woff2",
+          "sha256": "2ffa70a46e336c67c0786a75e16bd24588bdfde3f6313fbd61cf68f404dc545d"
+        },
+        {
+          "source": "backend/assets/fonts/preview/5fd400ea2317.woff2",
+          "sha256": "6b9718fd336319d0d4c33da1974e993bbac5e7c82d006987a2c823db12a5eca3"
+        },
+        {
+          "source": "backend/assets/fonts/preview/2c544101c983.woff2",
+          "sha256": "8a67e2d275ab88e63b7c6e8be88525d05dd5074c333d786197ecea7c92bc1c32"
+        },
+        {
+          "source": "backend/assets/fonts/preview/92427009dc86.woff2",
+          "sha256": "54fec51b2de743f745c358cd2f56f47a78c6a67412e12dda2c1010ba3aefb5d2"
+        },
+        {
+          "source": "backend/assets/fonts/preview/8bcbd466088b.woff2",
+          "sha256": "06b09ae8245efa1b9711954f773588e2f075680e6f47c1dd70d28b2896a8f5e9"
+        },
+        {
+          "source": "backend/assets/fonts/preview/a0abc941dc23.woff2",
+          "sha256": "1d92e8c56b8e713d4e57d10d3cd243f8d3adbf71208b711ef486115e17737b8d"
+        },
+        {
+          "source": "backend/assets/fonts/preview/241168658d71.woff2",
+          "sha256": "117a4e06080a68b6315e3141417bf8986c2cd081c9e4bd6211864fc613a1de81"
+        },
+        {
+          "source": "backend/assets/fonts/preview/863fec6fa7c7.woff2",
+          "sha256": "0e51852153ce2b2e627fbbbe40b33da54424eae9db47cdc2f80d624965a624cc"
+        },
+        {
+          "source": "backend/assets/fonts/preview/9ee5583af221.woff2",
+          "sha256": "78a04461f3c6016b546a7bb3c0360608ba033bebc4010da000b838479cdd2a92"
+        },
+        {
+          "source": "backend/assets/fonts/preview/e01f4f4de1f5.woff2",
+          "sha256": "55e09934fb64c6be5fdf5cf43cdb403cf3996a73b73c4ce1534aea8ecee4892a"
+        },
+        {
+          "source": "backend/assets/fonts/preview/2c732f022b2e.woff2",
+          "sha256": "c2b2150dc1b961fef488abff9ef059e5241598714326a70bf7d62c85bec8ad70"
+        },
+        {
+          "source": "backend/assets/fonts/preview/56918c522472.woff2",
+          "sha256": "80a49e89b5abb5d4cb5839fcb65bfdd05bf646324af1776c0b64ad5ce04d7fe2"
+        },
+        {
+          "source": "backend/assets/fonts/preview/f1d1b0220361.woff2",
+          "sha256": "78e373ae3ea71c7e3196a8323f0443b0c72c64b5aa7b59bb6c58f9ce143664ba"
+        },
+        {
+          "source": "backend/assets/fonts/preview/5ea1053879b1.woff2",
+          "sha256": "aa5fdbaaf265e847faad8b359eeb423f46452e17154649b64637cba888203562"
+        },
+        {
+          "source": "backend/assets/fonts/preview/49f3f49c0b8a.woff2",
+          "sha256": "a3c13ee3cb61d606fc2fe4afecfabd155c10a82d2acf0f20a9a6d0694e4c1ec8"
+        },
+        {
+          "source": "backend/assets/fonts/preview/f264c5f5224d.woff2",
+          "sha256": "2c9de71a46fade200d5e95e9cb364cc2be3ad84eea320fb44339a3412ccbcc3f"
+        },
+        {
+          "source": "backend/assets/fonts/preview/30accc376cf1.woff2",
+          "sha256": "dd7c66b57ed00cebf3fc1248e41034af8511076392115a7196de88ccdf7fa6c8"
+        },
+        {
+          "source": "backend/assets/fonts/preview/727d2ea45e79.woff2",
+          "sha256": "aa8ac9b8e2cb0ce723b903ec1616b0a06bda6540e877b5b572b7e617c2bc322b"
+        },
+        {
+          "source": "backend/assets/fonts/preview/4f4d1df2f60e.woff2",
+          "sha256": "2eaa24f3b58f11bf75e34eb5b92c3748a3a286e341d4919f38b8817adfd87511"
+        },
+        {
+          "source": "backend/assets/fonts/preview/c819a0c65adb.woff2",
+          "sha256": "938cf2c126f1fbb4c4affe91c1caf6e3cd501df309385b6504e3f6cd6d4b83c2"
+        },
+        {
+          "source": "backend/assets/fonts/preview/fc76bf0923a4.woff2",
+          "sha256": "4f453879a914c16635180411b77e5299949831e4ba8f02fb889948ac1bbcdbb8"
+        },
+        {
+          "source": "backend/assets/fonts/preview/71fce4919cae.woff2",
+          "sha256": "375b308e762e7cb7e0c020a201cd5fda709eb3767180dc1abc440f8d40f063ef"
+        },
+        {
+          "source": "backend/assets/fonts/preview/77a0d095977a.woff2",
+          "sha256": "16ccc71ce243016df57c9c9dbb3d8b232d11a4f18bcc7dbb4592d33beb50a1cf"
+        },
+        {
+          "source": "backend/assets/fonts/preview/c21039eb7841.woff2",
+          "sha256": "83469b7564615bbe19e406756155a5716aab9c9fe79964b60b1116a4159196da"
+        },
+        {
+          "source": "backend/assets/fonts/preview/3d83417e9582.woff2",
+          "sha256": "dcaa67d131732f85d234b3fb6df64be07399c03b79435c9c5deab865592e5bb1"
+        },
+        {
+          "source": "backend/assets/fonts/preview/5abc0c3ff80d.woff2",
+          "sha256": "24870b9384d9632d13738c121ddd6d45b0ee8d5d95abd6bf4bde89bdee237431"
+        },
+        {
+          "source": "backend/assets/fonts/preview/eea62fed30a2.woff2",
+          "sha256": "13ce11c1ea3ce7f5780ce0e122e7c188b6a4be8a5a7689b7faf333dba1e45acf"
+        },
+        {
+          "source": "backend/assets/fonts/preview/67cc0bb83cca.woff2",
+          "sha256": "87016a5bbca5ae06e6035f0ab62c0b7c4da7631ebff6c2c8e702f5a208d4e362"
+        },
+        {
+          "source": "backend/assets/fonts/preview/eb39661fd985.woff2",
+          "sha256": "3fc59194303d68a3e9484c3cbe363d80ee8f70251f376a10afcf31f093aa52e3"
+        },
+        {
+          "source": "backend/assets/fonts/preview/bee69dc6a5f3.woff2",
+          "sha256": "7b20417289016ad3d18caae7cd1f7192c30b348a315a5cfa313d69aee048d43e"
+        },
+        {
+          "source": "backend/assets/fonts/preview/d19ee0fb95f2.woff2",
+          "sha256": "a4756a5512d512febf1bd8fa2aec6f8fb2a7da6c2035582744200ded6b8144d5"
+        },
+        {
+          "source": "backend/assets/fonts/preview/ca4d4249fb73.woff2",
+          "sha256": "a5312d189ebf7491c9b8ea2ed353b443c0ee6fd6f552cd97f1f404ec5da8f7c6"
+        },
+        {
+          "source": "backend/assets/fonts/preview/b37e94ab21cd.woff2",
+          "sha256": "bdfd9dc1461716ebeca3fb565ff96cd5b27665cc3941baecd50f36f7daf01e1c"
+        },
+        {
+          "source": "backend/assets/fonts/preview/5dae9367df57.woff2",
+          "sha256": "53a6264abcb5d8965b380d92d6c4b7880a4119251d27b68215432164db578687"
+        },
+        {
+          "source": "backend/assets/fonts/preview/753df73b1998.woff2",
+          "sha256": "2f87ca1bee3845c31d6ffd4b3e89c7f6029bf56e01bc2f9b8df54c060a08c7f8"
+        },
+        {
+          "source": "backend/assets/fonts/preview/43a7fe8ce329.woff2",
+          "sha256": "eb9455f7d3a22868502da5e5e9325f1cdda960d164edbcb3d9ecaf8a104ba079"
+        },
+        {
+          "source": "backend/assets/fonts/preview/d1b688ef9af2.woff2",
+          "sha256": "75ea074e31e43a067514e10566850a0d415107d347401a4c53611428d4bd630e"
+        },
+        {
+          "source": "backend/assets/fonts/preview/7d1ce00b46ab.woff2",
+          "sha256": "3441d6c8e7ac21f314631c314aa8e5717b5104f4bc723e04a359834db47dced9"
+        },
+        {
+          "source": "backend/assets/fonts/preview/60b3e0c155f7.woff2",
+          "sha256": "a7d7d02722b46771314f6cc0032eeccad76836b879cc65cd93d2ae4518cccfb1"
+        },
+        {
+          "source": "backend/assets/fonts/preview/689d7a2ad3e6.woff2",
+          "sha256": "35d93c79f03163021664f905af336cd00c336bb6b3d456f42ccbac256876ccf6"
+        },
+        {
+          "source": "backend/assets/fonts/preview/566907494efd.woff2",
+          "sha256": "71aadcd90c531595c458f7e465c718503cf50363ee55a0b6cb8f7ae95214447d"
+        },
+        {
+          "source": "backend/assets/fonts/preview/e72ca0f40a14.woff2",
+          "sha256": "cde3b312fbad0f6d84f0bbc1c49169704af5e938af088488d3bfca205da979bc"
+        },
+        {
+          "source": "backend/assets/fonts/preview/32f47985f085.woff2",
+          "sha256": "9981ddca2fd6773f709bde8bcc9526fe88e9d8fad918eff88c244c3cc4f35ba9"
+        },
+        {
+          "source": "backend/assets/fonts/preview/b2ba1317d13c.woff2",
+          "sha256": "58221a0b465c0f9c3c019cc1c9da77eec5c50b8033fcd4265963ca8280924b48"
+        },
+        {
+          "source": "backend/assets/fonts/preview/5d1307122391.woff2",
+          "sha256": "128ecbaf36efe236f435e8a7ae0ab08a20cea9f36258d6c1e212d3de96978d48"
+        },
+        {
+          "source": "backend/assets/fonts/preview/449dd78cbde5.woff2",
+          "sha256": "c3551a6bf1f2cf0dd5c765198b66d11716976955c681567e3f6bbe2012da3245"
+        },
+        {
+          "source": "backend/assets/fonts/preview/b5d6135245be.woff2",
+          "sha256": "f1b2220aab4cdf120ee2547e95f4599e883023ac5a2d8f07789fe6a30abd5642"
+        },
+        {
+          "source": "backend/assets/fonts/preview/46278a483b27.woff2",
+          "sha256": "589007d7ef17ce0906a3653c6eb47ec3ff622e546da1b61fc9b995e5fe8b4062"
+        },
+        {
+          "source": "backend/assets/fonts/preview/3081db3267a7.woff2",
+          "sha256": "f5d2d9d860db3ba5f0a77fe90b1155c25a5e18280fb637d3f93b6fb6240df7fd"
+        },
+        {
+          "source": "backend/assets/fonts/preview/16e8ad403dc2.woff2",
+          "sha256": "48835a9fb5fc66a61c963df7460bd52ae06ed4f64e019e29b8773ee854890959"
+        },
+        {
+          "source": "backend/assets/fonts/preview/c82f65c16ac6.woff2",
+          "sha256": "a8625f704ec047300d3e3820bf02312cbf5e1a50cad5a1b376a9003cd2ff9647"
+        },
+        {
+          "source": "backend/assets/fonts/preview/f53bb648fec6.woff2",
+          "sha256": "cd64bb308421ecb1180a0902a91b0767aa57e7c4a496221d075ee941e5125ff3"
+        },
+        {
+          "source": "backend/assets/fonts/preview/012075299c29.woff2",
+          "sha256": "31ce51a6d9e136e1b805d5cb48a24c63b348f23d6dd7b0e5f83ba0405052d0d7"
+        },
+        {
+          "source": "backend/assets/fonts/preview/96b2de472e5f.woff2",
+          "sha256": "b142a83dcbcf2fccac89e1bc3e7691f4cc0d5c62dcae5e5082f49c5aa96e1c40"
+        },
+        {
+          "source": "backend/assets/fonts/preview/5a5948b6b4ff.woff2",
+          "sha256": "2943315a6595c8d5a3a0a6b750363dd272a70e194c46f076218e3807450649c4"
+        },
+        {
+          "source": "backend/assets/fonts/preview/127f57f4b0e7.woff2",
+          "sha256": "2dbcb891a450e4859e66bb543dfdc24d88b07fec1c5c450ad5bd7ffe6618ab07"
+        },
+        {
+          "source": "backend/assets/fonts/preview/45b8369249fc.woff2",
+          "sha256": "dd64a6ddfe2b46a75670f0f1d3cb4f79a3d691628e6228432ac8c9875b500170"
+        },
+        {
+          "source": "backend/assets/fonts/preview/f8e84dc63b13.woff2",
+          "sha256": "0c9cb7be7a6e8c9e7777c0d981c2e6077a914229bb75a124514f753aba5ca1ad"
+        },
+        {
+          "source": "backend/assets/fonts/preview/8a4e7ea1cc14.woff2",
+          "sha256": "4a15c242cac9f39ae12780cb9e334f4bdbe4f84f6e19b3d664218020c4299f65"
+        },
+        {
+          "source": "backend/assets/fonts/preview/e74bb125d236.woff2",
+          "sha256": "8a8359430e470d04b8214337690ec1cbc2636b5fe939c42eb1e05d15f7dcbe70"
+        },
+        {
+          "source": "backend/assets/fonts/preview/49a8c977a401.woff2",
+          "sha256": "d1a249f461450b6a9c256d6b083a64d19428f49bee515aa4a5cbe53c43562c2e"
+        },
+        {
+          "source": "backend/assets/fonts/preview/1ba567e22a2c.woff2",
+          "sha256": "7fdb63f617c781afab604cf28f9162d24ff09eb6cae4d4f1abb352c72092da18"
+        },
+        {
+          "source": "backend/assets/fonts/preview/e438bf359f3d.woff2",
+          "sha256": "bcbdf1af7d25a8bfd26a58fec03db4adbadbf75911458a10711cc4a8885c2a7c"
+        },
+        {
+          "source": "backend/assets/fonts/preview/f59e20b4e9a0.woff2",
+          "sha256": "1425cc6e77306681e2cc25708d228b59f2c9059b51e0bf46ed7efc5ab52a4b37"
+        },
+        {
+          "source": "backend/assets/fonts/preview/f7f3976c9715.woff2",
+          "sha256": "4dfecdd5cf6cbf2fbb17538b4d87db85b5a146699e21688cd2d2c122686bd62a"
+        },
+        {
+          "source": "backend/assets/fonts/preview/a00a805fa34c.woff2",
+          "sha256": "ba8936365405cb16e8cf57e7258716baf4bd093014649dbad77fc974020196ad"
+        },
+        {
+          "source": "backend/assets/fonts/preview/c6662e149002.woff2",
+          "sha256": "0515c54ca24145c88bb558d03a7ddc2424d3a347cc9082179b02c5e7c9de0831"
+        },
+        {
+          "source": "backend/assets/fonts/preview/32c2039522dc.woff2",
+          "sha256": "250e62dc0373377a87d36a2e8c6601108af3109015e779eda4ec4e4ed14afe7c"
+        },
+        {
+          "source": "backend/assets/fonts/preview/31c5b3459f48.woff2",
+          "sha256": "7cf8ea30085b1f94ae4b87933e44fd8580571776ec4feabec955e79baf6ab3ff"
+        },
+        {
+          "source": "backend/assets/fonts/preview/7876d3b58686.woff2",
+          "sha256": "09a449688261c0941b91b594077334adfb0e6568322d2af9d435ec4a31bb80dc"
+        },
+        {
+          "source": "backend/assets/fonts/preview/efeb007237d2.woff2",
+          "sha256": "04eec5ea984ba3b187473f6bbd4dbbabdccb2acea00fef628a412d5143230fec"
+        },
+        {
+          "source": "backend/assets/fonts/preview/27d7588bc8c1.woff2",
+          "sha256": "7eaddf5225a301dd36e727fa9f590f174b09fdf3e7a2e169c3dfa3f473df8c78"
+        },
+        {
+          "source": "backend/assets/fonts/preview/69299941c45c.woff2",
+          "sha256": "c5fe90a01024b64a1d626a730256193b7ee600487fb192cc3df6a580d1b050b6"
+        },
+        {
+          "source": "backend/assets/fonts/preview/bae5c5eca2de.woff2",
+          "sha256": "29d0ee4b1c036ba7491beebd071f2bc20ebd2db4d6b907386a6f7c0f1d3a0522"
+        },
+        {
+          "source": "backend/assets/fonts/preview/82830ffd9927.woff2",
+          "sha256": "f233d753e63c88d8bc24b83a2ce9bbdf5a53dd657ca405f18b3ee3da32453f72"
+        },
+        {
+          "source": "backend/assets/fonts/preview/537bfe36873c.woff2",
+          "sha256": "e2674451a31c912f1b8e5e95f847de621f4748ede2c87de2c0fae3970607cfa5"
+        },
+        {
+          "source": "backend/assets/fonts/preview/6a5ed9add84b.woff2",
+          "sha256": "c1d9a93d166d550d35b76618d76cf15473c7e8ac275371542e3f0c55108388bd"
+        },
+        {
+          "source": "backend/assets/fonts/preview/4aa0fb425337.woff2",
+          "sha256": "3607506c05a929fa7f4ac9403aa721b481a7ec669c250ebba6b4012a2fa9fa25"
+        },
+        {
+          "source": "backend/assets/fonts/preview/93fa917b520f.woff2",
+          "sha256": "db744328adba825eae1063be3fdac0d916654b8db4297d509942f30daa3e5812"
+        },
+        {
+          "source": "backend/assets/fonts/preview/abfab571e98b.woff2",
+          "sha256": "1426f88f4faef71abb1047c7206c79d20b3bb3c2a439bcd50425ba93474a370c"
+        },
+        {
+          "source": "backend/assets/fonts/preview/8e52d47a5f52.woff2",
+          "sha256": "1b47adb289e9c51beb3444e6d09b7e936d77e39d662cefff355b432c75a770d5"
+        },
+        {
+          "source": "backend/assets/fonts/preview/90e886b718f1.woff2",
+          "sha256": "03e94b02f7c3a89c00d7e9a7a204b612088c797d937a9896a7a1c823ccbc9d9f"
+        },
+        {
+          "source": "backend/assets/fonts/preview/9533078b178f.woff2",
+          "sha256": "6e6fea332ae38facc198f4cc7aef298a82a198ba81fb8a8d86eda812c9808bf1"
+        },
+        {
+          "source": "backend/assets/fonts/preview/ae22935901ed.woff2",
+          "sha256": "aacf5f77b64203f0f54f8e1fdc61c8a88059af4a24a6e673981aaed06fb95a95"
+        },
+        {
+          "source": "backend/assets/fonts/preview/088992ee8323.woff2",
+          "sha256": "b7c94949b28744a1f5c2541ddf2fd4a64f97c4d265b396a5c8ed1c3a3abd7fab"
+        },
+        {
+          "source": "backend/assets/fonts/preview/6f0acc16bc49.woff2",
+          "sha256": "aa5b8755a6bdee5b094feddf0fb4aa20c4c4dda99a03f8efd77f8bf6620729d4"
+        },
+        {
+          "source": "backend/assets/fonts/preview/b05b1947edd0.woff2",
+          "sha256": "dc8633e295d3e0d81ecda5101452fa813b0c4f9af8596681085ca23eb9883e57"
+        },
+        {
+          "source": "backend/assets/fonts/preview/24d7200f4f25.woff2",
+          "sha256": "13c374013e0a57de9340c106099f9ed9a0c32766d84da239421e5c72cc3d415d"
+        },
+        {
+          "source": "backend/assets/fonts/preview/d1226cdf1014.woff2",
+          "sha256": "e23bc4a8c420bde949598746df12562bbcf8ea83f9307d14c5fb0d1952682d4f"
+        },
+        {
+          "source": "backend/assets/fonts/preview/d526db96781a.woff2",
+          "sha256": "866f3bd60440251209e4f8b9c4eb6f4dcd7a829c7ca844c46edabd669cce64e9"
+        },
+        {
+          "source": "backend/assets/fonts/preview/7c595b2f6290.woff2",
+          "sha256": "30af11acb53e7e0016f79524d9ce2c51b65bf74e301b4325360e62d3583ad8ec"
+        },
+        {
+          "source": "backend/assets/fonts/preview/74a16c3d213b.woff2",
+          "sha256": "a6b13f054d345f218668caeee7748ba2f027b1615ba9579504e69cdd2c327fa6"
+        },
+        {
+          "source": "backend/assets/fonts/preview/87babe9250ff.woff2",
+          "sha256": "79d97503b7153c2ff500a53b978b9e7df7674a9da507a63433d0f051e86268f3"
+        },
+        {
+          "source": "backend/assets/fonts/preview/fad4e6c9f55c.woff2",
+          "sha256": "9c03713647a18d5e4ebc04a11f67029170833687f3cfb51ab8d68bd13d8d65ec"
+        },
+        {
+          "source": "backend/assets/fonts/preview/6cdf38c41743.woff2",
+          "sha256": "078306ba1f3e9ccc6a1f8c1fc3688e672f9cfc50593cdd6cf48023cdb69d03f2"
+        },
+        {
+          "source": "backend/assets/fonts/preview/0617ccf36d77.woff2",
+          "sha256": "b62ddcf2ce83cad04c10a0d4356823a8d2dd3b3dbf02d2e81664248e522c4391"
+        },
+        {
+          "source": "backend/assets/fonts/preview/95852339da6c.woff2",
+          "sha256": "e8092512c9c58bbceb908e872e4888bfe96ab5ee94bb1f1cb8ebf0c0f50989f1"
+        },
+        {
+          "source": "backend/assets/fonts/preview/d57d1b4ba186.woff2",
+          "sha256": "f0fc095b2cb96b0537213e9aa85eb1b7e78019c5e202bfe8bcbc30ce746dbd4e"
+        },
+        {
+          "source": "backend/assets/fonts/preview/cbcaf5520bbe.woff2",
+          "sha256": "184a00d875a950bab4f4dae43ef300404223d02c5790a010e2d9b56d17b10051"
+        }
+      ],
+      "sha256": "a7aa503906d21b5f335fff2d4208d6ce366df5d4c57a21babd92b9cc1f1dd9e5",
+      "bytes": 6343008,
+      "tool": "fonttools==4.69.1",
+      "brotli": "1.2.1",
+      "seconds": 19.859,
+      "family": "Noto Serif SC ExtraLight",
+      "glyph_count": 13666,
+      "operation": "WOFF2 decompression and original same-family/same-weight subset merge; no outlines redesigned",
+      "head": {
+        "created": 3880242839,
+        "modified": 3880242839
+      }
+    }
+  ]
+}

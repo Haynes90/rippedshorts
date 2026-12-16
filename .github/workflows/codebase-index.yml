@@ -45,6 +45,17 @@ jobs:
 
           build = index("index", "--rebuild")
           print("Index build:", build, flush=True)
+          if build["parse_failed"]:
+              # Report the responsible indexed source without relaxing the gate.
+              import sqlite3
+              from codebase_index.parsers.treesitter import parse_file
+              with sqlite3.connect(".claude/cache/codebase-index/index.sqlite") as db:
+                  paths = db.execute("SELECT path,lang FROM files WHERE parser='treesitter'").fetchall()
+              for path, language in paths:
+                  try:
+                      parse_file(language, Path(path).read_text(encoding="utf-8"))
+                  except Exception as exc:
+                      print("INDEX_PARSE_FAILURE", path, type(exc).__name__, str(exc)[:300], flush=True)
           assert build["parse_failed"] == 0, build
           findings = index("doctor")["findings"]
           assert all(item["ok"] for item in findings if item["severity"] == "high"), findings

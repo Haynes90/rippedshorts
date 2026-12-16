@@ -238,31 +238,32 @@ def test_rendered_collaborators_and_scheduling_hold_survive_reload(portal_server
 
 def test_vertical_settings_restore_and_ambiguous_save_without_owner_decisions(portal_server,monkeypatch):
     from playwright.sync_api import sync_playwright,expect
-    r,url,_=portal_server
-    import vertical_edits
-    worker=Mock();monkeypatch.setattr(vertical_edits,'run',worker);before=read_state(r)
+    import re,autoclip_project,vertical_edits
+    r,url,_=portal_server;worker=Mock();monkeypatch.setattr(vertical_edits,'run',worker);before=read_state(r)
+    monkeypatch.setattr(autoclip_project,'retained_export',lambda *_:dict(drive_file_id='isolated_media'))
     with sync_playwright() as pw:
         browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':844})
-        page.goto(url);page.locator('[data-video-editor]>summary').first.click()
-        page.get_by_role('button',name='Burned-in captions',exact=True).click()
-        expect(page.get_by_label('Caption color',exact=True)).to_have_value('classic_white')
-        page.get_by_label('Enable burned-in captions').uncheck()
-        page.get_by_role('button',name='Framing',exact=True).click();page.get_by_label('Framing mode').select_option('blurred')
-        page.reload();page.locator('[data-video-editor]>summary').first.click()
-        expect(page.get_by_label('Framing mode')).to_have_value('blurred')
-        page.get_by_role('button',name='Burned-in captions',exact=True).click();expect(page.get_by_label('Enable burned-in captions')).not_to_be_checked()
-        assert not read_state(r).get('vertical_edits')
-        posts=[]
+        def open_editor():
+            page.locator('[data-video-editor]>summary').first.click();frame=page.frame_locator('[data-engine-frame]');expect(frame.locator('.studio-wb')).to_be_visible();return frame
+        page.goto(url);frame=open_editor();frame.get_by_role('button',name='Subtitles',exact=True).click()
+        expect(frame.get_by_role('button',name=re.compile('Caption style'))).to_contain_text('Default')
+        frame.get_by_role('switch',name='Show captions',exact=True).click()
+        frame.get_by_role('button',name='Frame',exact=True).click();frame.get_by_role('button',name='Blurred full frame',exact=True).click()
+        expect(frame.get_by_role('button',name='Saved',exact=True)).to_be_visible(timeout=10000)
+        page.reload();frame=open_editor();expect(frame.get_by_role('button',name='Blurred full frame',exact=True)).to_have_attribute('aria-pressed','true')
+        frame.get_by_role('button',name='Subtitles',exact=True).click();expect(frame.get_by_role('switch',name='Show captions',exact=True)).to_have_attribute('aria-checked','false')
+        assert not read_state(r).get('vertical_edits');posts=[]
         def ambiguous(route):
-            response=route.fetch();posts.append({'status':response.status,'body':response.text()});route.fulfill(status=502,content_type='text/plain',body='isolated interrupted response')
-        page.route('**/video-settings',ambiguous)
-        page.get_by_role('button',name='Generate Revised Preview',exact=True).click()
-        expect(page.locator('[data-video-status]').first).to_contain_text('reconciled')
-        after=read_state(r)
-        assert len(posts)==1 and after['website_clip_reviews']==before['website_clip_reviews']
-        assert len(after['vertical_edits'])==1 and not after.get('schedule_requested_at')
-        browser.close()
-
+            response=route.fetch();posts.append({'status':response.status,'body':response.json()});route.fulfill(status=502,content_type='text/plain',body='isolated interrupted response')
+        page.route('**/engine/studio/asset/export',ambiguous)
+        with page.expect_response(lambda response:response.url.endswith('/studio/asset/export') and response.request.method=='POST') as interrupted:
+            frame.get_by_role('button',name='Export MP4',exact=True).click()
+        assert interrupted.value.status==502
+        expect(frame.get_by_role('button',name=re.compile('Exporting'))).to_be_visible(timeout=10000)
+        after=read_state(r);assert len(posts)==1 and posts[0]['status']==200
+        assert after['vertical_edits']['existing:short:1']['id']==posts[0]['body']['job_id']
+        assert after['website_clip_reviews']==before['website_clip_reviews'] and len(after['vertical_edits'])==1 and not after.get('schedule_requested_at')
+        expect(frame.get_by_role('alert')).to_have_count(0);browser.close()
 
 
 def test_title_cover_selection_refresh_and_interrupted_save(selectable,portal_server):

@@ -155,3 +155,32 @@ contracts. This PR requires separate deployment authorization. The current batch
 must not be resubmitted to deploy or test it. A new normal TDOG request can use the
 existing processing/review path; unrestricted publishing readiness is not claimed
 while global pause and the specific YouTube channel-read safeguard remain in effect.
+
+
+## 2026-12-15 direct AutoClip engine checkpoint — not production acceptance
+
+See the active checkpoint in AUTOCLIP_INTEGRATION.md. Seventeen deterministic
+engine/provenance tests, strict TypeScript, isolated original-editor lifecycle and
+one real retained-footage encode plus local cover were verified. Production is
+unchanged. Caption-style parity, durable host/worker/API integration, Pillow backend
+dependency authorization and controlled release remain open. No autonomous success
+or owner approval is counted. Existing media/decisions and native16:9 remain intact.
+
+
+## 2026-12-16 original AutoClip engine integration — implementation, not production acceptance
+
+See AUTOCLIP_INTEGRATION.md's active checkpoint for exact controls, checks, resource
+measurements and unresolved release gates. Original editor/renderer/cover components
+now use existing host authorization, Draft ledger, worker and media receipts. Draft
+identity collision, editor-close state corruption, mobile embedding overflow and
+stale/source/cover gateway defects were reproduced and corrected locally. Approved
+Pillow and frontend security pins are isolated and clean. Production remains e840e4de;
+94 protected previews and publishing configuration remain unchanged. No new owner
+approval, provider call, scheduling, publication or autonomous success is counted.
+Physical iPhone and destination thumbnail acceptance remain open. Do not close the
+integration or systemic reliability objective based on these local checks.
+
+
+### Exact-head CI findings and corrections
+
+PR147 retains the existing AutoClip integration acceptance checkpoint. Linux CI reproduced two host error-contract gaps (silent-source preflight and nice-wrapped FFmpeg diagnostic identity), now protected by focused regressions. Full first-head portal gates passed; final exact-head CI/deployment remain pending. The recovered source is not an autonomous fresh-source success. No owner approvals, publishing permissions or schedules changed. See docs/AUTOCLIP_INTEGRATION.md for exact evidence and unresolved device acceptance.

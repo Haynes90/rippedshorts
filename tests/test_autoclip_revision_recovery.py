@@ -57,3 +57,16 @@ def test_worker_interruption_resumes_only_explicit_pending_edit(previews,monkeyp
     executor.reset_mock();assert edits.resume_pending('request',state)==0;executor.submit.assert_not_called()
     # Finalized batches are never resumed even after the lease disappears.
     state['schedule_requested_at']='finalized';assert edits.resume_pending('request',state)==0
+
+
+def test_distinct_original_editor_drafts_have_distinct_render_receipt_identity(previews):
+    p=previews;state=p['read']();asset=recovery.asset_id('request','short',state['result']['segments'][0],0)
+    before=recovery.preview_ticket('request',state,asset)
+    state['result']['segments'][0]['vertical_draft_revision']='a'*64
+    first=recovery.preview_ticket('request',state,asset)
+    state['result']['segments'][0]['vertical_draft_revision']='b'*64
+    second=recovery.preview_ticket('request',state,asset)
+    assert len({before['revision'],first['revision'],second['revision']})==3
+    assert before['candidate_id']==first['candidate_id']==second['candidate_id']
+    state['result']['segments'][0].pop('vertical_draft_revision')
+    assert recovery.preview_ticket('request',state,asset)==before

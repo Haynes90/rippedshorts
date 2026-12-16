@@ -57,6 +57,8 @@ function rememberClip(p,pending=clipStored(p.card).pending){
 }
 function clipRequirements(p,choice){
  if(state.review_read_only)return 'This review is read-only.';
+ const pending=(state.clips||[]).find(item=>item.asset_id===p.card.dataset.asset)?.vertical_edit;
+ if(pending&&['pending','running'].includes(pending.status))return 'A revised preview is processing. Your previous video and decisions are preserved.';
  if(p.card.dataset.mediaChanged==='1')return 'This preview changed. Refresh and review its current media before saving.';
  if(p.card.dataset.frozen==='1')return 'This clip is already submitted. Its approval is frozen.';
  if(choice==='approve'){
@@ -105,7 +107,14 @@ function refreshClipReview(d){
  state=d;updateProgress(d);
  for(const item of d.clips||[]){
   const p=clipParts(item.asset_id);if(!p.card||clipSaves.has(item.asset_id)||clipStored(p.card).pending)continue;
-  if(item.media_revision!==p.card.dataset.mediaRevision){p.card.dataset.mediaChanged='1';updateClipControls(p);continue;}
+  if(item.media_revision!==p.card.dataset.mediaRevision){
+    // Retain unrelated copy inputs and historical decisions; require fresh media checks.
+    rememberClip(p);p.video?.pause();p.card.dataset.mediaRevision=item.media_revision;
+    p.card.dataset.mediaChanged='0';p.card.clipPending=null;
+    if(p.playback)p.playback.checked=false;if(p.framing)p.framing.checked=false;
+    if(p.video){p.video.src='/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(item.asset_id)+'/media?rev='+encodeURIComponent(item.media_revision);p.video.load();}
+    p.status.textContent='New verified revision ready. Review its video and audio before approving.';
+   }
   p.card.dataset.frozen=item.frozen?'1':'0';
   p.card.dataset.version=item.decision.version||0;
   if(p.card.dataset.saveError!=='1')p.status.textContent=item.decision_verified===false&&item.decision.choice?

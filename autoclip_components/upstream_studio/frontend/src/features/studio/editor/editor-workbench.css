@@ -1,0 +1,7 @@
+/* AutoClip Studio Workbench — Domain Stylesheet Entrypoint (preserves exact cascade order) */
+@import './styles/workbench-shell.css';
+@import './styles/workbench-stage.css';
+@import './styles/workbench-timeline.css';
+@import './styles/workbench-inspector.css';
+@import './styles/workbench-nle-export.css';
+@import './styles/workbench-responsive.css';

@@ -6,6 +6,7 @@ yt-dlp-ejs
 bgutil-ytdlp-pot-provider==1.3.1
 numpy
 opencv-python-headless==4.11.0.86
+Pillow==13.0.0
 google-api-python-client
 google-auth
 api.video

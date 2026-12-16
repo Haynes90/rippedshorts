@@ -1,0 +1,20 @@
+@font-face{font-family:RippedAutoClipSans;src:url('/api/ripped-shorts/studio/font-sans.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:RippedAutoClipSerif;src:url('/api/ripped-shorts/studio/font-serif.ttf') format('truetype');font-weight:100 900;font-display:swap}
+/* The original coordinated editor owns this same-origin embedded document only. */
+html,body,#engine-root{margin:0;min-height:100%;width:100%;background:var(--ac-bg,#f5f5f5)}
+.engine-authorization{border:0;padding:0;margin:0;min-width:0}
+.engine-return{margin:8px 12px;padding:9px 14px}
+
+*,::before,::after{box-sizing:border-box}
+
+/* The existing review card makes the embedded viewport narrower than the phone. */
+@media(max-width:600px){
+ .studio-wb-topbar{height:auto;min-height:52px;flex-wrap:wrap;padding:8px;gap:6px}
+ .studio-wb-topbar-left,.studio-wb-topbar-right{width:100%;justify-content:space-between;flex-wrap:wrap}
+ .studio-wb-stage-bar{flex-wrap:wrap}
+ .studio-wb-transport{height:auto;min-height:40px;flex-wrap:wrap}
+ .studio-wb-transport-group{flex-wrap:wrap;min-width:0;max-width:100%}
+}
+
+/* The embedded fieldset has no definite height; avoid circular percentage sizing. */
+.studio-wb-video-wrap--portrait,.studio-wb-video-wrap--original.is-original-portrait{width:min(100%,calc(min(60vh,560px)*9/16));height:auto;max-height:none;aspect-ratio:9/16}
