@@ -39,7 +39,7 @@ def test_studio_actual_edits_drafts_combined_request_and_return(engine_portal,wi
         browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900});errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url)
         frame=open_engine(page);video=frame.locator('video')
-        video.evaluate('(v)=>{v.muted=true;return v.play()}');page.wait_for_timeout(300);assert video.evaluate('(v)=>v.currentTime')>.1;video.evaluate('(v)=>v.pause()')
+        video.evaluate('''async(v)=>{v.muted=true;await Promise.race([v.play(),new Promise((_,reject)=>setTimeout(()=>reject(Error(JSON.stringify({src:v.currentSrc,ready:v.readyState,network:v.networkState,error:v.error?.message}))),10000))])}''');page.wait_for_timeout(300);assert video.evaluate('(v)=>v.currentTime')>.1;video.evaluate('(v)=>v.pause()')
         frame.get_by_role('button',name='Source playback',exact=True).click()
         frame.get_by_role('button',name='Single speaker',exact=True).click()
         stage=frame.locator('.studio-wb-video-wrap.is-croppable');stage.scroll_into_view_if_needed();box=stage.bounding_box();assert box and box['width']>50 and box['height']>50
@@ -69,6 +69,7 @@ def test_studio_actual_edits_drafts_combined_request_and_return(engine_portal,wi
         frame.get_by_role('button',name='Return to clip',exact=True).click()
         expect(page.locator('.clip-card:visible>video')).to_be_visible()
         page.reload();frame=open_engine(page)
+        frame.get_by_role('button',name='Export preview',exact=True).click()
         expect(frame.locator('video')).to_have_attribute('src',re.compile('/exports/media-'))
         assert read_state(r)['autoclip_drafts']['existing:short:1']['draft']==saved
         for key in ('result','website_clip_reviews','copy_drafts'):assert read_state(r)[key]==before[key]
@@ -82,8 +83,10 @@ def test_studio_frozen_explanation_and_horizontal_isolation(engine_portal):
     r,url,calls,executor=engine_portal;s=read_state(r);s['schedule_requested_at']='fixture';save_state(r,s);before=read_state(r)
     with sync_playwright() as pw:
         browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url)
-        frame=open_engine(page);expect(frame.locator('body')).to_contain_text('This media is frozen')
+        frame=open_engine(page);expect(frame.locator('body')).to_contain_text('This submitted clip is protected from changes.')
         expect(frame.get_by_role('button',name='Export MP4',exact=True)).to_be_disabled()
+        frame.get_by_role('button',name='Return to clip',exact=True).click()
+        expect(page.locator('body')).not_to_have_attribute('data-editor-active','1')
         assert read_state(r)==before and not calls and executor.submit.call_count==0
         browser.close()
 
@@ -155,7 +158,7 @@ def test_released_source_never_replaces_playable_verified_export(portal_server,m
         frame=open_engine(page);video=frame.locator('video');original=video.get_attribute('src')
         frame.get_by_role('button',name='Source playback',exact=True).click()
         expect(video).to_have_attribute('src',original)
-        video.evaluate('(v)=>{v.muted=true;return v.play()}');page.wait_for_timeout(300);assert video.evaluate('(v)=>v.currentTime')>.1
+        video.evaluate('''async(v)=>{v.muted=true;await Promise.race([v.play(),new Promise((_,reject)=>setTimeout(()=>reject(Error(JSON.stringify({src:v.currentSrc,ready:v.readyState,network:v.networkState,error:v.error?.message}))),10000))])}''');page.wait_for_timeout(300);assert video.evaluate('(v)=>v.currentTime')>.1
         video.evaluate('(v)=>v.pause()');assert not errors and read_state(r)==before and not calls;browser.close()
 
 
@@ -176,5 +179,28 @@ def test_retained_framing_mode_fits_after_mobile_resize(engine_portal,monkeypatc
             assert geometry['scroll']<=geometry['width']+1 and geometry['document']<=geometry['viewport']+1,__import__('json').dumps(geometry)
             for label in ('Automatic','Single speaker','Active speaker','Blurred full frame'):
                 expect(frame.get_by_role('button',name=label,exact=True)).to_be_visible()
+        assert read_state(r)==before and executor.submit.call_count==0
+        browser.close()
+
+
+@pytest.mark.parametrize('width',[360,390,430,1365])
+def test_dedicated_branded_editing_workspace_preserves_gallery(engine_portal,width):
+    from playwright.sync_api import sync_playwright,expect
+    r,url,_,executor=engine_portal;before=read_state(r)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900})
+        page.goto(url);frame=open_engine(page)
+        expect(page.locator('body')).to_have_attribute('data-editor-active','1')
+        expect(page.locator('.finish')).to_be_hidden()
+        box=page.locator('[data-engine-frame]').bounding_box();assert box and box['width']>=width-2 and box['height']>=760
+        expect(frame.get_by_text('Ripped Shorts',exact=True)).to_be_visible()
+        expect(frame.locator('body')).not_to_contain_text('upstream')
+        expect(frame.locator('body')).not_to_contain_text('Speech boundaries stay validated')
+        expect(frame.locator('video')).to_have_attribute('src',re.compile(r'/source(?:\?|$)'))
+        origin=frame.locator('body').evaluate('()=>performance.timeOrigin')
+        frame.get_by_role('button',name='Return to clip',exact=True).click()
+        expect(page.locator('body')).not_to_have_attribute('data-editor-active','1')
+        expect(page.locator('.clip-card:visible')).to_have_attribute('data-asset','existing:short:1')
+        frame=open_engine(page);assert frame.locator('body').evaluate('()=>performance.timeOrigin')==origin
         assert read_state(r)==before and executor.submit.call_count==0
         browser.close()

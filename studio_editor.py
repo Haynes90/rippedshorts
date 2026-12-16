@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 
-def data(request_id,state,asset,token,*,readonly=False):
+def data(request_id,state,asset,token,*,readonly=False,verified_media=False):
     from finished_clip_review import clips
     from render_recovery import preview_items,asset_id
     import vertical_engine as engine
@@ -14,7 +14,8 @@ def data(request_id,state,asset,token,*,readonly=False):
     index=next(i for i,c in enumerate(state['result']['segments']) if asset_id(request_id,'short',c,i)==asset)
     original=next((entry[3] for entry in preview_items(request_id,state) if entry[0]==asset),state['result']['segments'][index])
     edit=(state.get('vertical_edits') or {}).get(asset) or {}
-    settings=engine.settings(edit.get('settings') or original.get('vertical_settings'))
+    options=((clip.get('framing') or {}).get('settings') or original.get('vertical_settings')) if verified_media else (edit.get('settings') or original.get('vertical_settings'))
+    settings=engine.settings(options)
     start,end=map(float,clip['bounds']);units=original.get('words') or state.get('topic_source_segments') or []
     cues=engine.caption_pages(engine.caption_cues(units,start,end),settings.get('caption_overrides')) if units else []
     draft=next((d for d in state.get('copy_drafts') or [] if d.get('asset_id')==asset),{})

@@ -12,7 +12,9 @@ export const studioApi={
  export:async(pid:string,draftId:string,revision:number,snapshot:Draft,_variant?:string,options?:{cleanSource?:boolean})=>{try{return await request<RenderJob>(project(pid)+'/export','POST',{draft_id:draftId,revision,snapshot,clean_source:!!options?.cleanSource})}catch(error){const status=(error as {response?:{status?:number}})?.response?.status;if(status&&status>=400&&status<500&&status!==408)throw error;const observed=await request<Workspace>(project(pid)).catch(()=>null);const job=observed?.jobs.find(j=>!j.job_id.startsWith('media-')&&j.draft_id===draftId&&j.revision===revision);if(job)return job;throw error}},
  video:(pid:string,jobId:string,download=false)=>engineBase()+project(pid)+'/exports/'+id(jobId)+'/video'+(download?'?download=1':''),
  source:(pid:string)=>engineBase()+project(pid)+'/source',
- compatibleSource:(pid:string,version:string)=>engineBase()+project(pid)+'/source?v='+id(version),
+ // Both modes serve the same identity-validated retained source. A synthetic
+ // version query reloads a playing video without creating different media.
+ compatibleSource:(pid:string,_version:string)=>engineBase()+project(pid)+'/source',
  previewStatus:(pid:string,signal?:AbortSignal)=>request<SourcePreview>(project(pid)+'/source-preview','GET',undefined,signal),
  preparePreview:(pid:string,_automatic:boolean,signal?:AbortSignal)=>request<SourcePreview>(project(pid)+'/source-preview','GET',undefined,signal),
  subtitles:(pid:string,_draftId:string|undefined,_width:number,_height:number,_style:Draft['subtitle_style'],signal?:AbortSignal,_limit?:number|null)=>request<{cues:SubtitleCue[];line_limit:number}>(project(pid)+'/subtitles','GET',undefined,signal),

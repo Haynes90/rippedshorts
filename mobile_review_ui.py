@@ -50,7 +50,7 @@ async function resumeReviewPreview(asset){
  catch(_){p.card.dataset.playerMessage='The saved position is not seekable yet. Play from the beginning or try Resume after loading.';updateClipControls(p);}
 }
 function reviewCard(asset){return document.getElementById('clip-'+asset.replaceAll(':','-'));}
-function rememberReview(card){activeReviewAsset=card.dataset.asset;try{localStorage.setItem('ripped-last:'+TOKEN,activeReviewAsset);}catch(_){} }
+function rememberReview(card){if(card.hidden)return;activeReviewAsset=card.dataset.asset;try{localStorage.setItem('ripped-last:'+TOKEN,activeReviewAsset);}catch(_){} }
 function navigateReview(delta){
  const cards=[...document.querySelectorAll('.clip-card')],index=cards.findIndex(c=>c.dataset.asset===activeReviewAsset);
  const card=cards[Math.max(0,Math.min(cards.length-1,(index<0?0:index)+delta))];

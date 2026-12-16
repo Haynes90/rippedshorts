@@ -109,3 +109,46 @@ def test_embedded_config_escapes_script_termination(studio,monkeypatch):
     monkeypatch.setattr(autoclip_project,'config',lambda *a,**kw:{'title':attack})
     html=r['client'].get(r['engine']).text
     assert attack not in html and '\\u003c/script>' in html
+
+
+
+def test_saved_metadata_does_not_admit_initial_video_render(studio):
+    r=studio;url=r['engine'];before=read_state(r)
+    draft=r['client'].get(url+'/studio/asset').json()['drafts'][0]
+    draft['title']='Independent publishing label'
+    saved=r['client'].put(url+'/studio/asset/draft',json=draft).json()
+    response=r['client'].post(url+'/studio/asset/export',json=dict(draft_id='draft',revision=saved['revision'],snapshot=saved))
+    assert response.status_code==409 and 'No video changes' in response.text
+    assert r['executor'].submit.call_count==0
+    after=read_state(r)
+    assert after['result']==before['result'] and after.get('website_clip_reviews')==before.get('website_clip_reviews')
+    assert after['autoclip_drafts']['existing:short:1']['draft']['title']==draft['title']
+
+
+def test_visual_identity_ignores_only_nonvisual_metadata(studio):
+    import autoclip_draft
+    r=studio;draft=r['client'].get(r['engine']+'/studio/asset').json()['drafts'][0]
+    original=autoclip_draft.render_identity(draft)
+    changed=copy.deepcopy(draft);changed.update(title='Metadata',revision=99,updated_at='later')
+    assert autoclip_draft.render_identity(changed)==original
+    changed['caption_appearance']['size_preset']='large'
+    assert autoclip_draft.render_identity(changed)!=original
+    changed=copy.deepcopy(draft);changed['packaging']['cues'][0]['text']='Caption correction'
+    assert autoclip_draft.render_identity(changed)!=original
+    changed=copy.deepcopy(draft);changed['scenes'][0]['crop_x']=.75
+    assert autoclip_draft.render_identity(changed)!=original
+
+
+def test_changed_held_draft_compares_with_verified_media_not_failed_settings(studio):
+    r=studio;url=r['engine'];before=read_state(r)
+    draft=r['client'].get(url+'/studio/asset').json()['drafts'][0]
+    draft['subtitles']=False;draft['packaging']['captions_enabled']=False;draft['scenes'][0]['crop_x']=.75
+    failed=r['client'].put(url+'/studio/asset/draft',json=draft).json()
+    first=r['client'].post(url+'/studio/asset/export',json=dict(draft_id='draft',revision=failed['revision'],snapshot=failed));assert first.status_code==200
+    state=read_state(r);state['vertical_edits']['existing:short:1'].update(status='held',error_type='IsolatedRenderFailure');save_state(r,state)
+    revised=copy.deepcopy(failed);revised['scenes'][0]['crop_x']=.5
+    saved=r['client'].put(url+'/studio/asset/draft',json=revised).json()
+    response=r['client'].post(url+'/studio/asset/export',json=dict(draft_id='draft',revision=saved['revision'],snapshot=saved))
+    assert response.status_code==200,response.text
+    assert response.json()['job_id']!=first.json()['job_id'] and r['executor'].submit.call_count==2
+    assert read_state(r)['result']==before['result'] and read_state(r).get('website_clip_reviews')==before.get('website_clip_reviews')

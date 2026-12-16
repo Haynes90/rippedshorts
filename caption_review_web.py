@@ -1072,7 +1072,7 @@ def finished_clip_media(token: str, asset_id: str):
         if not receipt or receipt['remote']['clip_id']!=match.group(1):
             raise HTTPException(status_code=409,detail='Exact preview retention receipt unavailable')
         artifact.update(size=receipt['expected']['bytes'],sha256=receipt['expected']['output_sha256'])
-        if item.get('format')=='9:16' and len((item.get('framing') or {}).get('points') or [])>1:
+        if item.get('format')=='9:16':
             artifact['vertical_playback']=True
     return _preview_response(artifact)
 

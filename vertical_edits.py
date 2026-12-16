@@ -37,6 +37,12 @@ def request(request_id,asset_id,body):
             old.update(status='pending',action='Reconciling verified retained media; no duplicate render or upload')
             db.execute('UPDATE telegram_requests SET state_json=? WHERE request_id=?',(json.dumps(state),request_id))
             return deepcopy(old)
+        if snapshot is not None:
+            import autoclip_draft
+            from autoclip_project import verified_draft
+            current=verified_draft(request_id,state,asset_id,data,workspace,db)
+            if autoclip_draft.render_identity(snapshot)==autoclip_draft.render_identity(current):
+                raise ValueError('No video changes to render. Your saved draft and current verified video are preserved; edit publishing metadata in clip review.')
         if snapshot is None and (actual.get('framing') or {}).get('settings')==options:return dict(status='already_current',version=old.get('version',0),id=old.get('id'))
         if old.get('version',0)!=body.get('version',0):raise ValueError('Video settings changed; refresh before saving')
         if old.get('status') in {'pending','running'}:raise ValueError('This clip already has a pending video revision')

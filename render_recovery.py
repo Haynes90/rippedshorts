@@ -535,6 +535,9 @@ def generate_preview(request_id,lane,index,source):
             __import__('telegram_intake')._release_retained_preview_export(request_id,item,rendered,output)
         except Exception:
             __import__('logging').getLogger(__name__).warning('Retained preview export cleanup deferred asset=%s',identity)
+        if lane=='short' and (rendered.get('framing_plan') or {}).get('render_engine')=='autoclip-original-45eea05':
+            try:__import__('vertical_covers').queue(request_id,identity)
+            except Exception:__import__('logging').getLogger(__name__).exception('Verified preview preserved; title cover preparation pending asset=%s',identity)
         return rendered
     except (PreviewStopped,PreviewConflict):
         raise
