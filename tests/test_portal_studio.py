@@ -119,7 +119,8 @@ def test_reject_reason_feedback_next_is_durable_without_scheduling(portal_server
 
 
 from test_title_cover_selection import selectable
-def test_thumbnail_visual_frames_title_recipe_and_exact_confirmation(engine_portal,selectable,monkeypatch,tone_media):
+@pytest.mark.parametrize('width',[360,390,430,1365])
+def test_thumbnail_visual_frames_title_recipe_and_exact_confirmation(engine_portal,selectable,monkeypatch,tone_media,width):
     import vertical_covers,subprocess,imageio_ffmpeg
     from fastapi.responses import Response
     from playwright.sync_api import sync_playwright,expect
@@ -130,11 +131,14 @@ def test_thumbnail_visual_frames_title_recipe_and_exact_confirmation(engine_port
     jpeg=subprocess.check_output([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-i',str(tone_media),'-frames:v','1','-f','image2pipe','-vcodec','mjpeg','-'])
     monkeypatch.setattr(r['web'],'retained_title_cover',lambda *_:Response(jpeg,media_type='image/jpeg'))
     with sync_playwright() as pw:
-        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url);frame=open_engine(page)
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900});page.goto(url);frame=open_engine(page)
         frame.get_by_role('button',name='Cover',exact=True).click()
         expect(frame.locator('.studio-cover-frame-card img').first).to_be_visible()
         expect(frame.locator('.studio-cover-frame-card img').first).to_have_js_property('complete',True)
         expect(frame.locator('.studio-cover-frame-card img').first).not_to_have_js_property('naturalWidth',0)
+        assert frame.locator('body').evaluate('()=>document.documentElement.scrollWidth<=innerWidth+1')
+        assert frame.locator('.studio-cover-frame-grid').evaluate('e=>getComputedStyle(e).display')=='grid'
+        assert frame.locator('.studio-cover-frame-card').first.evaluate('e=>e.getBoundingClientRect().width')<200
         frame.locator('.studio-cover-frame-card').nth(2).click();assert frame.locator('.studio-cover-frame-card').nth(2).get_attribute('aria-checked')=='true'
         frame.locator('.studio-cover-form input').fill('Independent artwork words')
         frame.locator('.studio-cover-chips [role=radio]').last.click()

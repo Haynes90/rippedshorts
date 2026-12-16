@@ -27,6 +27,17 @@ calls=[];sandbox.fetch=async(url,options)=>{calls.push(options.method);if(option
 assert.equal((await api.export('scope','draft',2,draft)).job_id,'actual-admitted-job');assert.deepEqual(calls,['POST','GET']);
 calls=[];sandbox.fetch=async(url,options)=>{calls.push(options.method);if(options.method==='PUT')throw Error('Lost save acknowledgement');return{ok:true,json:async()=>({drafts:[draft],jobs:[],ripped_save_receipt:'save-correlation'})};};
 assert.equal((await api.save('scope',draft)).revision,2);assert.deepEqual(calls,['PUT','GET']);
+// Source preparation uses the same API/status authority even after a lost ack.
+sandbox.window.RippedEngineConfig.sourceAvailable=false;calls=[];
+sandbox.fetch=async(url,options)=>{calls.push(options.method);return {ok:true,json:async()=>({status:options.method==='POST'?'running':'completed',version:'retained'})};};
+assert.equal((await api.preparePreview('scope',false)).status,'running');
+assert.equal(sandbox.window.RippedEngineConfig.sourceAvailable,false);
+assert.equal((await api.previewStatus('scope')).status,'completed');
+assert.equal(sandbox.window.RippedEngineConfig.sourceAvailable,true);assert.deepEqual(calls,['POST','GET']);
+sandbox.window.RippedEngineConfig.sourceAvailable=false;calls=[];
+sandbox.fetch=async(url,options)=>{calls.push(options.method);if(options.method==='POST')throw Error('Lost preparation response');return {ok:true,json:async()=>({status:'completed',version:'retained'})};};
+await assert.rejects(()=>api.preparePreview('scope',false),/Lost preparation/);
+await api.previewStatus('scope');assert.equal(sandbox.window.RippedEngineConfig.sourceAvailable,true);assert.deepEqual(calls,['POST','GET']);
 console.log('Exact admitted export, known rejection and lost save acknowledgement contracts passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 """,encoding='utf-8')

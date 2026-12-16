@@ -122,9 +122,25 @@ def clips(request_id, state, comparisons=()):
     return result
 
 
+def review_basis(value):
+    """Audit disclosure, never an authentication or approval shortcut."""
+    import re
+    if value is None:return None  # Existing direct owner attestation remains unchanged.
+    keys={'version','actor_role','authorization_ref','method','audio_basis','evidence_refs','statement'}
+    if not isinstance(value,dict) or set(value)!=keys:raise ValueError('Invalid review provenance fields')
+    if type(value['version']) is not int or value['version']!=1 or value['actor_role']!='owner_authorized_delegate' or value['method']!='evidence_assisted_editorial' or value['audio_basis']!='decoded_source_correlated':raise ValueError('Unsupported delegated review basis')
+    identifier=lambda v:isinstance(v,str) and re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}',v) is not None
+    refs=value['evidence_refs']
+    if not identifier(value['authorization_ref']) or not isinstance(refs,list) or not 1<=len(refs)<=16 or any(not identifier(v) for v in refs) or len(set(refs))!=len(refs):raise ValueError('Bounded authorization and evidence references are required')
+    if not isinstance(value['statement'],str) or not value['statement'].strip() or len(value['statement'])>1000:raise ValueError('Record the delegated editorial eligibility conclusion')
+    return {**value,'statement':value['statement'].strip()}
+
+
 def save(request_id, asset_id, body, *, authorization=None):
     if authorization and authorization.get('source')=='technical_validation':
         raise ValueError('Technical validation cannot submit owner decisions')
+    basis=review_basis(body.get('review_basis'))
+    if basis and (authorization or {}).get('source')!='owner_website':raise ValueError('Delegated review requires the existing owner review session')
     choice = body.get('choice')
     reason = body.get('reason') or ''
     feedback = str(body.get('feedback') or '')[:2000]
@@ -163,7 +179,7 @@ def save(request_id, asset_id, body, *, authorization=None):
                 raise ValueError('The finished render does not match the editorial/framing approval')
         if (current and owner_decision_verified(current) and current.get('choice')==choice and current.get('media_revision')==item['media_revision']
                 and current.get('reason','')==(reason if choice=='reject' else '')
-                and current.get('feedback','')==feedback and current.get('changed_fields',[])==fields
+                and current.get('feedback','')==feedback and current.get('changed_fields',[])==fields and current.get('review_basis')==basis
                 and (state.get('preview_first_version')!=1 or current.get('framing_reviewed')==(body.get('framing_verified') is True and choice=='approve'))):
             return dict(status='saved',decision=current,unchanged=True,scheduling_started=False,
                 rendering_started=False,copy_review_ready=False,collaborator_invitation_authorized=False)
@@ -175,6 +191,9 @@ def save(request_id, asset_id, body, *, authorization=None):
             decision.update(flagged=True,feedback_area=TECHNICAL.get(reason,'boundaries' if reason in
                 {'missing_context','incomplete_thought','unnecessary_length'} else 'other' if reason=='other' else 'selection'))
         decision['provenance']=dict(authorization or {'source':'internal_unverified'})
+        if basis:
+            decision['review_basis']=basis
+            decision['provenance']['review_context']=dict(request_id=request_id,asset_id=asset_id,media_revision=item['media_revision'],**basis)
         decision['verification_status']='owner_attested' if (authorization or {}).get('source')=='owner_website' and (authorization or {}).get('session_sha256') else 'unverified'
         if state.get('preview_first_version')==1:
             decision['framing_reviewed']=body.get('framing_verified') is True and choice=='approve'
@@ -185,7 +204,8 @@ def save(request_id, asset_id, body, *, authorization=None):
         if choice == 'approve' and owner_decision_verified(decision):
             state.setdefault('website_playback_checks', {})[asset_id] = dict(
                 verified=True, media_url=item['media_url'], media_revision=item['media_revision'],
-                verified_by=str(row['user_id']), verified_at=decision['decided_at'])
+                verified_by=str(row['user_id']), verified_at=decision['decided_at'],
+                **({'review_basis':basis,'provenance':decision['provenance']} if basis else {}))
         copy_added=False
         if state.get('preview_first_version')==1 and owner_decision_verified(decision):
             from render_recovery import LANES, asset_id as identity

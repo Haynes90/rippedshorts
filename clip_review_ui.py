@@ -41,7 +41,16 @@ function clipParts(asset){
  if(!card)return {card:null};
  return {card,status:document.getElementById('clip-status-'+key),video:card.querySelector('video'),
   playback:document.getElementById('clip-playback-'+key),framing:document.getElementById('clip-framing-'+key),
+  basis:card.querySelector('[data-review-basis]'),authorization:card.querySelector('[data-review-authorization]'),evidence:card.querySelector('[data-review-evidence]'),conclusion:card.querySelector('[data-review-conclusion]'),
   reason:document.getElementById('clip-reason-'+key),feedback:document.getElementById('clip-feedback-'+key),edit:document.getElementById('clip-edit-'+key)};
+}
+function delegatedReview(p){
+ if(p.basis?.value!=='owner_authorized_delegate')return undefined;
+ return {version:1,actor_role:'owner_authorized_delegate',authorization_ref:p.authorization.value.trim(),method:'evidence_assisted_editorial',audio_basis:'decoded_source_correlated',evidence_refs:p.evidence.value.split(/[\s,]+/).filter(Boolean),statement:p.conclusion.value.trim()};
+}
+function reviewAttestation(p){
+ const label=p.card.querySelector('[data-playback-attestation]');
+ if(label){label.dataset.directText ||= label.textContent;label.textContent=p.basis?.value==='owner_authorized_delegate'?'I reviewed the video, transcript and verified audio evidence and find this clip editorially eligible under the owner’s authorization':label.dataset.directText;}
 }
 function clipDraftKey(card){return 'ripped-clip:'+TOKEN+':'+card.dataset.asset+':'+card.dataset.mediaRevision;}
 function clipStored(card){
@@ -52,7 +61,7 @@ function clipStored(card){
 function rememberClip(p,pending=clipStored(p.card).pending){
  p.card.clipPending=pending; // Reconciliation still works when browser storage is unavailable.
  try{localStorage.setItem(clipDraftKey(p.card),JSON.stringify({reason:p.reason.value,feedback:p.feedback.value,
-  edit:p.edit.value,playback:p.playback.checked,framing:p.framing?.checked===true,pending,
+  edit:p.edit.value,playback:p.playback.checked,framing:p.framing?.checked===true,reviewBasis:delegatedReview(p),pending,
   attempt:p.card.clipAttempt||null,error:p.card.clipSaveError||''}));}catch(_){}
 }
 function clipRequirements(p,choice){
@@ -63,7 +72,8 @@ function clipRequirements(p,choice){
  if(p.card.dataset.frozen==='1')return 'This clip is already submitted. Its approval is frozen.';
  if(choice==='approve'){
   if(!p.video||p.video.error||p.video.readyState<2)return 'Wait for this verified video to load before approving.';
-  if(!p.playback.checked)return 'Confirm that you watched this finished video and heard its audio.';
+  if(!p.playback.checked)return p.basis?.value==='owner_authorized_delegate'?'Confirm your evidence-assisted editorial review.':'Confirm that you watched this finished video and heard its audio.';
+  if(p.basis?.value==='owner_authorized_delegate'&&(!p.authorization.value.trim()||!p.evidence.value.trim()||!p.conclusion.value.trim()))return 'Record the owner authorization, evidence references and editorial conclusion.';
   if(p.framing&&!p.framing.checked)return 'Confirm the framing of this exact preview.';
  }
  if(choice==='reject'&&!p.reason.value)return 'Choose a reason above before rejecting this clip.';
@@ -95,7 +105,8 @@ function updateClipControls(p){
 function sameClipDecision(saved,intent,unchanged=false){
  return saved&&saved.version===intent.version+(unchanged?0:1)&&saved.media_revision===intent.media_revision&&
   saved.choice===intent.choice&&saved.reason===(intent.choice==='reject'?intent.reason:'')&&
-  saved.feedback===intent.feedback&&JSON.stringify(saved.changed_fields||[])===JSON.stringify(intent.changed_fields);
+  saved.feedback===intent.feedback&&JSON.stringify(saved.changed_fields||[])===JSON.stringify(intent.changed_fields)&&
+  JSON.stringify(saved.review_basis||null)===JSON.stringify(intent.review_basis||null);
 }
 async function readClipReview(){
  const r=await fetch('/api/ripped-shorts/review/'+TOKEN,{cache:'no-store'});
@@ -146,7 +157,7 @@ async function performClipDecision(asset,choice){
   const missing=clipRequirements(p,choice);if(missing){knownRejection=true;throw new Error(missing);}
   intent={choice,version:Number(p.card.dataset.version),media_revision:p.card.dataset.mediaRevision,
    reason:choice==='reject'?p.reason.value:'',feedback:Array.from(p.feedback.value).slice(0,2000).join(''),
-   changed_fields:choice==='request_adjustment'?[p.edit.value]:[],playback_verified:p.playback.checked,framing_verified:p.framing?.checked===true};
+   changed_fields:choice==='request_adjustment'?[p.edit.value]:[],review_basis:delegatedReview(p),playback_verified:p.playback.checked,framing_verified:p.framing?.checked===true};
   rememberClip(p,intent);p.status.textContent='Saving review…';
   const response=await fetch('/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(asset),
    {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(intent)});
@@ -182,15 +193,16 @@ function initializeClipReviews(){
   if(videoEditor)videoEditor.addEventListener('toggle',()=>openStudio(videoEditor));
 
   if('feedback' in draft){p.feedback.value=draft.feedback;p.reason.value=draft.reason;p.edit.value=draft.edit;p.playback.checked=draft.playback;if(p.framing)p.framing.checked=draft.framing;}
+  const basis=draft.reviewBasis;if(basis&&p.basis){p.basis.value=basis.actor_role;p.authorization.value=basis.authorization_ref;p.evidence.value=basis.evidence_refs.join(', ');p.conclusion.value=basis.statement;}
   p.card.clipAttempt=draft.attempt;p.card.clipSaveError=draft.error||'';
   if(draft.error){p.card.dataset.saveError='1';p.status.setAttribute('role','alert');p.status.textContent=draft.error+' Your inputs are retained; no review action will be resubmitted automatically.';}
   card.querySelector('[data-review-problem]')?.addEventListener?.('toggle',()=>updateClipControls(p));
-  card.addEventListener('input',()=>{rememberClip(p);updateClipControls(p);});
-  card.addEventListener('change',()=>{rememberClip(p);updateClipControls(p);});
+  card.addEventListener('input',()=>{rememberClip(p);reviewAttestation(p);updateClipControls(p);});
+  card.addEventListener('change',()=>{rememberClip(p);reviewAttestation(p);updateClipControls(p);});
   if(p.video)['loadeddata','canplay','seeked','playing','pause','ended','waiting','stalled','error','emptied'].forEach(event=>p.video.addEventListener(event,()=>{
    p.card.dataset.playerState=event;if(event==='playing'||event==='error')p.card.dataset.playerMessage='';updateClipControls(p);
   }));
-  updateClipControls(p);
+  reviewAttestation(p);updateClipControls(p);
   if(draft.pending)p.status.textContent='Previous save needs verification. Your inputs are retained; choose an action to check saved state before another submission.';
  });
 }
@@ -393,7 +405,8 @@ def finished_cards(items, token, *, statuses=()):
 <h2>{html.escape(str(item['title']))}</h2>
 <p><span class="pill">{item['format']}</span> · Clip {item['number']} · {duration_text}</p>
 {video}{player_status}{video_controls}<details><summary>Complete excerpt transcript{' — awaiting final render' if not item['finished'] else ''}</summary><p style="white-space:pre-wrap">{html.escape(item['transcript'])}</p></details><details><summary>Selection context</summary>{framing_note}<p><strong>Why this clip?</strong> {html.escape(str(why))}</p></details>
-<label><input type="checkbox" id="clip-playback-{key}" style="width:auto"> I watched this finished clip and heard its audio</label>
+<label><input type="checkbox" id="clip-playback-{key}" style="width:auto"> <span data-playback-attestation>I watched this finished clip and heard its audio</span></label>
+<details><summary>Delegated review provenance</summary><label>Review method<select data-review-basis><option value="owner_direct_review">Direct owner review</option><option value="owner_authorized_delegate">Owner-authorized delegated review</option></select></label><label>Authorization reference<input data-review-authorization maxlength="128"></label><label>Evidence references<input data-review-evidence maxlength="2064"></label><label>Editorial eligibility conclusion<textarea data-review-conclusion maxlength="1000"></textarea></label></details>
 {framing}
 <details data-review-problem><summary role="button">Reject</summary><label for="clip-reason-{key}">Reason</label><select id="clip-reason-{key}"><option value="">Choose a reason</option>{options}</select>
 <label for="clip-feedback-{key}">Optional feedback</label><textarea maxlength="2000" id="clip-feedback-{key}">{html.escape(str(decision.get('feedback') or ''))}</textarea>

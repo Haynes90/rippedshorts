@@ -33,6 +33,9 @@ class _Finder(importlib.abc.MetaPathFinder):
  def find_spec(self,fullname,path=None,target=None):
   if fullname!=PREFIX and not fullname.startswith(PREFIX+'.'):return None
   rel=fullname[len(PREFIX):].lstrip('.').replace('.','/')
+  if rel=='services/studio/original_audio':
+   key='backend/services/studio/audio.py'
+   return importlib.util.spec_from_loader(fullname,_Loader(ROOT/key,self.files[key]))
   if rel=='services/studio/original_caption_appearance':
    key='backend/services/studio/caption_appearance.py'
    return importlib.util.spec_from_loader(fullname,_Loader(ROOT/key,self.files[key]))

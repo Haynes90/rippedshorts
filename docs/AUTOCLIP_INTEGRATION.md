@@ -656,3 +656,184 @@ receipt; for legacy initial media, project its verified framing settings rather
 than held settings. Preserve failed drafts and prevent unchanged retries. Missing
 completed-export identity requires reconciliation, not a guessed baseline. No
 production attempt was made with the defective new guard.
+
+### PR149 production result and material audio-contract decision
+
+PR149 final head dc92efa51db5732aa8ca868f28a2bcd12077f689 passed all six gates:
+1294tests/35skips/60subtests plus Chromium/WebKit, real render, media and index.
+Merged/deployed12e7fd9dff5b5d9004bc8672e83210119bfe1952, deployment
+a5ae4520-da88-42fc-ad97-a57839ca714b. One worker, normal startup, /data, automatic
+deployment false, same configuration fingerprint and all94previews/owner fields
+preserved. Registered native index checkout was fast-forwarded and refreshed.
+
+Actual owner URL observation: Shorts34/35 main and original-editor exports advance,
+seek and pause/resume in Chromium and WebKit at360/390/430/1365 with no overflow.
+Chromium decodes audio; this Windows WebKit exposes no audio counters. Static34
+now serves High4.1/faststart/206 instead of High6.2, through existing lossless remux;
+retained source checksum/revision is unchanged. PhysicaliPhone remains unverified.
+
+One authorized unsubmitted Short36 canary saved a caption/framing draft and one
+explicit background render; navigation/refresh did not cancel it. The revision
+held at render_export/BoundaryReviewRequired after56.96seconds. Previous media,
+all25source previews, metadata and owner decisions remain intact; saved draft is
+retained. A separate mutation-blocked browser check actually played the prior
+video and decoded its audio after the failure. No retry, approval, scheduling or
+publication followed. Minimum sampled free space2023903232bytes/4838498304;
+this is a sampled minimum, not a continuous peak measurement. No new acquisition,
+transcription, selection or paid model request was initiated.
+
+Production retained only the exception class, not BoundaryReviewRequired details;
+the exact historic reason is unavailable. A7.5second local audio-only replay of
+the retained exact source/cut and original AutoClip audio filters establishes a
+specific compatibility mechanism: original loudness normalization yields start
+correlation0.97543 against the required0.985; plain resampling passes0.99725start
+and0.99997end. No threshold was changed. This is a controlled local reproduction,
+not recovered production exception evidence. Upstream audio also rounds74.161772s
+to74.166667s at30fps; the plain comparison passes, so rounding is not established
+as the canary failure cause. Do not invent historical diagnostics or retry unchanged.
+
+AutoClip's original loudness processing and Ripped's raw-source waveform contract
+need an explicit integration decision: preserve normalization with an independently
+validated normalized-source comparison, or intentionally bypass normalization for
+source-dynamics preservation. Both must retain strict timing/speech checks and
+the existing correlation requirement. Material departures require owner approval;
+neither audio behavior nor verification requirements were changed in production.
+
+Independent confirmed correction prepared in draft: capture sanitized, bounded
+render failure details and traceback identifiers in the existing fenced ledger;
+expose only identity-joined machine codes/numeric measurements through the existing
+two-secret operator interface. Missing historical details remain explicitly absent.
+17affected diagnostic/recovery/status tests and the added size-bound test pass.
+No new service, queue, provider or unrestricted response archive. This diagnostics
+patch is not deployed; full exact-head gates remain required before any release.
+
+Overall engine acceptance remains FAILED/INCOMPLETE. Actual revised playback,
+production thumbnail completion, on-demand interactive source restoration after
+cleanup, physicaliPhone and fresh-source autonomous acceptance remain open. No90%
+reliability claim; the current work is engineering-assisted. Use the existing
+private WORKFLOW_* receipts and shared ALIGNMENT checkpoint; do not repeat completed
+renders, diagnostic capture or a portfolio audit.
+
+## Coordinated completion — Option1 audio contract and owner workflow
+
+Baseline: deployed PR149 merge12e7fd9dff5b5d9004bc8672e83210119bfe1952;
+PR150 prior reviewed head4ae34027f548a59cb403d651f056ebf94720aae1. This
+checkpoint records implementation and independent local evidence, not a new
+production acceptance claim. Controlled release and Short36 acceptance remain gates.
+
+### Confirmed causes and shared corrections
+
+Original loudnorm preserves normalized PCM but its timestamp discontinuity caused
+the encoder duration limit to drop1,835 samples (38.229ms at48kHz). Upstream
+scene_duration also rounded an approved74.161772s passage to74.166667s. The
+audio compatibility adapter consumes exact canonical cuts and adds only
+`asetpts=N/SR/TB` after original loudnorm. Independent PCM SHA256 is identical
+before/after this clock correction; no fabricated silence, speech trimming,
+time stretching, threshold reduction or replacement normalizer.
+
+`autoclip-normalized-source-v1` binds pinned engine, source SHA256, exact bounds,
+48kHz and canonical sample clock. The independent verifier derives the normalized
+reference from the canonical source, never export-provided filters or measurements.
+Original0.985 correlation and quiet-window protections remain; all aligned2s
+windows now verify this profile, including the middle of a passage. Raw/legacy
+and native16:9 paths retain their existing verifier. Temporary PCM allocation
+uses the existing disk safety floor and is removed after verification.
+
+Corrected-contract recovery creates a new audited edit, preserves the old hold,
+and never changes an old held render intent back to pending. Automatic recovery
+requires exact linked request/asset/edit diagnostics, unchanged saved export intent,
+a recognized audio class and a bounded contract upgrade. Unknown historical
+evidence needs explicit authorized admission; same-contract unchanged failures
+stay held. Existing finalization, version, lease and receipt guards still apply.
+
+The original ExportCover component was missing original quick-output-cover.css.
+Six unconstrained480px images caused512px document width at390px mobile and
+placed actions below6,000px. The exact pinned stylesheet (Git blob
+0aee6aa1ae5b347a9863a8d33cd4d84467c23331) is now directly imported and covered
+by the existing four-width thumbnail interaction test. No replacement cover UI.
+
+Original source-preview preparation now calls the existing authenticated retained
+Drive/cache recovery. GET never acquires source footage. An explicit source
+request uses existing leases, a30-minute active-edit dependency and storage floor;
+no YouTube fallback. Containment, size/hash, source binding and fence checks occur
+before installation and completion. Only current source-path/timestamp fields are
+merged, preserving concurrent owner drafts/copy/decisions. Cleanup resumes after
+active use expires; durable footage remains available for the review period.
+The previous verified export remains available during preparation/failure.
+
+Delegated editorial review is disclosed through bounded versioned review_basis
+within the existing owner-review endpoint. It records authorization/evidence
+references, editorial conclusion and decoded-source-correlated audio basis; it
+does not claim personal hearing. Server binds request, asset, media revision and
+session. It grants no privilege and cannot turn a technical token into an owner
+session. Direct owner attestation is the unchanged default. Lost acknowledgements
+compare the exact basis; existing disputed-feedback and approval safeguards remain.
+
+### Impact, preservation, independent evidence and rollback
+
+Earliest responsible boundaries: AutoClip audio timing adapter; Ripped independent
+export contract; original Cover stylesheet inclusion; retained-source persistence;
+existing review provenance. Consumers: initial9:16 and revised9:16 workers,
+gallery/source delivery, owner decisions and existing metadata/ScheduleMaster
+selection. Native16:9, canonical transcript, collaborator routing, published or
+frozen records and provider idempotency are protected. No ScheduleMaster or
+AudioMaster application change, new queue/service, publishing flag or volume change.
+
+Independent verifier retained PCM identity, exact sample-count controls, unchanged
+0.985 checks and shift/reverse/truncation/middle-mute/quiet-signal rejection.
+Independent runs:7 contract-recovery plus9 eligibility controls;12 delegated
+review and9 source-safety cases. Root controls:19 audio-profile tests,35 recovery/
+watchdog checks, four-width Cover interaction plus retained-export test (5passed),
+and deterministic source HTTP/status fault injection. Full exact-head repository
+and Chromium/WebKit CI remain release gates; Windows-specific existing path
+assertions are recorded separately, not weakened. Reuse unaffected prior renders.
+
+Rollback is the previous exact deployed commit with normal single-worker startup,
+same5GB volume/configuration and no destructive migration. Old decisions/media and
+held edit audit remain intact; new-profile media may not be substituted without
+independent verification and subsequent authorized editorial review.
+
+### Current production and requirements still open
+
+Operator read-only acceptance covers25 clips (20Shorts,5native highlights),
+zero owner decisions or scheduling at capture, unchanged metadata/collaborators,
+actual Chromium progression/seek/pause and decoded audio at three positions.
+This is not physical iPhone testing or a claim of personal audible listening.
+Saved creator invitation choices remain unchanged. Brand copy preparation reuses
+actual accessible owner project examples and configured editable writing guides;
+canonical transcripts and editorial frameworks were not modified.
+
+Short52's plant-name caption is uncertain: no guessed correction or approval.
+One bounded cache-first transcription requires the separate explicit destination
+permission requested after automatic approval rejection. Other eligible work can
+continue independently. Physical iPhone, actual recovered36 revision, completed
+visual-cover selection, authorized ScheduleMaster receipts and genuinely fresh
+source effectiveness remain separate outstanding production gates.
+
+Original rounded-font alias has no bundled upstream font; the existing sans
+fallback is a documented parity limitation, not full rounded-font verification.
+On-screen titles, multiscene editorial cuts, external image providers, translation,
+independent publishing and unrelated native apps remain excluded/deferred under
+existing architectural boundaries; do not claim unqualified complete upstream parity.
+Global Portfolio Standardv1.7 independent verification/checkpoint enforcement was
+installed and independently checked (13isolated controls plus actual idempotency).
+No autonomous production success or90% reliability target is inferred here.
+
+### Retained caption evidence and full-gate corrections
+
+Full Linux CI reproduced portal label/count and ordinary-watchdog integration
+regressions; corrected without relaxing assertions.88affected checks passed.
+A subsequent full gate exposed an old DOM fixture missing HTMLElement.dataset;
+the fixture now represents the actual DOM contract. All approval/version/lost-save
+assertions remain intact;27affected editor/persistence/evidence checks passed.
+Actual Chromium and WebKit gates passed before this fixture-only correction.
+
+Short35 shows a confirmed spelling mismatch and caption words absent from the
+final excerpt at both edges. Existing saved revision4 already fixes Epic Gardening
+and must be preserved. The precise raw timing cause remains unconfirmed: old API
+returned only constructed cues. A bounded private GET `studio/asset/subtitle-evidence`
+now exposes only this playable asset's retained candidate/source edge units and
+word timing with exact media/source identities, explicit truncation/invalid fields,
+private no-store headers and128KiB ceiling. It performs no write, model call,
+download or render; avoids a diagnostic worker interruption. Do not reconstruct
+missing timing or infer the specific root cause before retrieving this evidence.

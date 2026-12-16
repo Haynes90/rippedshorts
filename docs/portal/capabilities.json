@@ -45,16 +45,23 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Only a genuine owner session may create decisions; technical sessions remain read-only.",
+      "acceptance_criteria": "Only a genuine owner session may create decisions; technical sessions remain read-only. Explicit authorized delegated editorial review discloses its evidence-assisted method, without claiming personal hearing; server binds the current request/asset/media/session. Audit references grant no authorization or technical proof. Direct owner default, technical-session denial and disputed-feedback exclusion remain protected.",
       "tests": [
-        "tests/test_integrity_closeout.py"
+        "tests/test_integrity_closeout.py",
+        "tests/test_finished_clip_review.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
-      ]
+      ],
+      "coordinated_completion_checkpoint": {
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "status": "independently_verified_locally_release_and_production_pending",
+        "independent_verifier": "separate_from_implementer",
+        "physical_iPhone_verified": false
+      }
     },
     {
       "id": "P03",
@@ -110,17 +117,27 @@
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
         "tests/test_portal_studio.py",
-        "tests/test_autoclip_delivery_contract.py"
+        "tests/test_autoclip_delivery_contract.py",
+        "tests/test_autoclip_audio_contract.py",
+        "tests/test_autoclip_revision_recovery.py",
+        "tests/test_processing_source_lifecycle.py",
+        "tests/test_autoclip_frontend_contract.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Baseline b5a687 preserved; workflow completion corrections locally verified, exact-head CI and current production acceptance pending. See AUTOCLIP_INTEGRATION latest checkpoint. Physical iPhone remains unverified.",
+      "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",
         "Stateful source tail-seek false mismatch reproduced locally; same approved interval origin fixes it without reducing correlation threshold. Production affected-asset recovery remains separate."
       ],
       "change_impact": "Legacy multi-shot concat signalled High 6.2 with 2000000 ticks/s. Verify retention before stream copying only this timing fault for playback. Set future multi-shot cadence explicitly. Compare decoded sound, frames and ranges. Physical iPhone acceptance is outstanding.",
-      "observed_engine_deployment": "b5a687636b2ec407d6da1be465f5d2c47dada9ad"
+      "observed_engine_deployment": "12e7fd9dff5b5d9004bc8672e83210119bfe1952",
+      "coordinated_completion_checkpoint": {
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "status": "independently_verified_locally_release_and_production_pending",
+        "independent_verifier": "separate_from_implementer",
+        "physical_iPhone_verified": false
+      }
     },
     {
       "id": "P05",
@@ -165,7 +182,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Required playback/framing/rejection reason, versioned durable acknowledgment, no inferred consent. Duplicate approval buttons diverged. Approve opens publishing details, Save & Next saves before moving. A changed revision requires fresh review. Unavailable, frozen and technical sessions cannot approve.",
+      "acceptance_criteria": "Required playback/framing/rejection reason, versioned durable acknowledgment, no inferred consent. Duplicate approval buttons diverged. Approve opens publishing details, Save & Next saves before moving. A changed revision requires fresh review. Unavailable, frozen and technical sessions cannot approve. Explicit authorized delegated editorial review discloses its evidence-assisted method, without claiming personal hearing; server binds the current request/asset/media/session. Audit references grant no authorization or technical proof. Direct owner default, technical-session denial and disputed-feedback exclusion remain protected.",
       "tests": [
         "tests/test_finished_clip_review.py",
         "tests/test_portal_mobile_focus.py",
@@ -509,16 +526,26 @@
         "tests/test_portal_browser.py",
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
-        "tests/test_portal_studio.py"
+        "tests/test_portal_studio.py",
+        "tests/test_autoclip_audio_contract.py",
+        "tests/test_autoclip_revision_recovery.py",
+        "tests/test_processing_source_lifecycle.py",
+        "tests/test_autoclip_frontend_contract.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Baseline b5a687 preserved; workflow completion corrections locally verified, exact-head CI and current production acceptance pending. See AUTOCLIP_INTEGRATION latest checkpoint. Physical iPhone remains unverified.",
+      "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
       ],
       "change_impact": "Use a single finished card for every brand, untitled imports, both aspect ratios and all review states. Show a transcript-based title, number, duration, aspect, player, navigation, Edit Video, expandable transcript and selection context. Preserve native comparisons without vertical processing.",
-      "observed_engine_deployment": "b5a687636b2ec407d6da1be465f5d2c47dada9ad"
+      "observed_engine_deployment": "12e7fd9dff5b5d9004bc8672e83210119bfe1952",
+      "coordinated_completion_checkpoint": {
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "status": "independently_verified_locally_release_and_production_pending",
+        "independent_verifier": "separate_from_implementer",
+        "physical_iPhone_verified": false
+      }
     },
     {
       "id": "P19",
@@ -610,10 +637,13 @@
         "tests/test_preview_vertical_slice.py",
         "tests/test_autoclip_project.py",
         "tests/test_autoclip_engine_contract.py",
-        "tests/test_autoclip_delivery_contract.py"
+        "tests/test_autoclip_delivery_contract.py",
+        "tests/test_autoclip_audio_contract.py",
+        "tests/test_processing_source_lifecycle.py",
+        "tests/test_autoclip_frontend_contract.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Baseline b5a687 preserved; workflow completion corrections locally verified, exact-head CI and current production acceptance pending. See AUTOCLIP_INTEGRATION latest checkpoint. Physical iPhone remains unverified.",
+      "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -627,7 +657,13 @@
         "caption_style_parity_verified": true,
         "physical_iPhone_verified": false
       },
-      "observed_engine_deployment": "b5a687636b2ec407d6da1be465f5d2c47dada9ad"
+      "observed_engine_deployment": "12e7fd9dff5b5d9004bc8672e83210119bfe1952",
+      "coordinated_completion_checkpoint": {
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "status": "independently_verified_locally_release_and_production_pending",
+        "independent_verifier": "separate_from_implementer",
+        "physical_iPhone_verified": false
+      }
     },
     {
       "id": "P22",
@@ -664,10 +700,13 @@
         "tests/test_preview_vertical_slice.py",
         "tests/test_autoclip_project.py",
         "tests/test_autoclip_engine_contract.py",
-        "tests/test_autoclip_revision_recovery.py"
+        "tests/test_autoclip_revision_recovery.py",
+        "tests/test_autoclip_audio_contract.py",
+        "tests/test_processing_source_lifecycle.py",
+        "tests/test_autoclip_frontend_contract.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Baseline b5a687 preserved; workflow completion corrections locally verified, exact-head CI and current production acceptance pending. See AUTOCLIP_INTEGRATION latest checkpoint. Physical iPhone remains unverified.",
+      "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -681,7 +720,13 @@
         "caption_style_parity_verified": true,
         "physical_iPhone_verified": false
       },
-      "observed_engine_deployment": "b5a687636b2ec407d6da1be465f5d2c47dada9ad"
+      "observed_engine_deployment": "12e7fd9dff5b5d9004bc8672e83210119bfe1952",
+      "coordinated_completion_checkpoint": {
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "status": "independently_verified_locally_release_and_production_pending",
+        "independent_verifier": "separate_from_implementer",
+        "physical_iPhone_verified": false
+      }
     },
     {
       "id": "P23",
@@ -721,16 +766,25 @@
         "tests/test_portal_studio.py",
         "tests/test_autoclip_project.py",
         "tests/test_autoclip_engine_contract.py",
-        "tests/test_autoclip_revision_recovery.py"
+        "tests/test_autoclip_revision_recovery.py",
+        "tests/test_autoclip_audio_contract.py",
+        "tests/test_processing_source_lifecycle.py",
+        "tests/test_autoclip_frontend_contract.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Baseline b5a687 preserved; workflow completion corrections locally verified, exact-head CI and current production acceptance pending. See AUTOCLIP_INTEGRATION latest checkpoint. Physical iPhone remains unverified.",
+      "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
       ],
       "change_impact": "Frame selection had no visual feedback and retained stale editor eligibility. Seek the current verified video, preview artwork and refresh eligibility on reopening. Confirm only the selected materialized thumbnail through copy save. Original AutoClip coordinated editor and render/cover engine now use existing host ledger/worker/media receipts; Draft identity, source/cover clocks and revision guards are protected. Native16:9 and owner state remain unchanged.",
-      "observed_engine_deployment": "b5a687636b2ec407d6da1be465f5d2c47dada9ad"
+      "observed_engine_deployment": "12e7fd9dff5b5d9004bc8672e83210119bfe1952",
+      "coordinated_completion_checkpoint": {
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "status": "independently_verified_locally_release_and_production_pending",
+        "independent_verifier": "separate_from_implementer",
+        "physical_iPhone_verified": false
+      }
     }
   ]
 }

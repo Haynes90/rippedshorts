@@ -77,6 +77,26 @@ def _construction_diagnostics(db, request_id, asset, clip, state):
     return out
 
 
+def _render_edit_failures(db,request_id,state):
+    """Bounded identity-joined projection; historical missing evidence stays missing."""
+    from render_recovery import _get
+    out=[]
+    for asset,edit in list((state.get('vertical_edits') or {}).items())[:100]:
+        if edit.get('status')!='held':continue
+        key=edit.get('failure_evidence_id');record=_get(db,key,'vertical_failure') if key else None
+        valid=bool(record and record.get('request_id')==request_id and record.get('asset_id')==asset and record.get('edit_id')==edit.get('id'))
+        entry=dict(asset_id=asset,edit_id=edit.get('id'),stage=edit.get('failure_stage'),error_type=edit.get('error_type'),evidence_available=valid)
+        if valid:
+            raw=record.get('diagnostics') or {};diagnostics=_candidate_diagnostics(raw)
+            if raw.get('edge') in {'start','end'}:diagnostics['edge']=raw['edge']
+            for field in ('correlation','expected_samples','actual_samples','sample_rate','position'):
+                value=raw.get(field)
+                if type(value) in (int,float) and math.isfinite(value):diagnostics[field]=value
+            entry.update(evidence_id=key,diagnostics=diagnostics,frames=record.get('frames',[])[:8])
+        out.append(entry)
+    return out
+
+
 def operational_snapshot(db, request_id, state):
     """Bounded projection for the doubly authenticated operator GET only.
 
@@ -111,6 +131,7 @@ def operational_snapshot(db, request_id, state):
                     all((clip.get('completion_check') or {}).get(k) is True for k in PROOF))))
             if review.get('status')=='preview_held':
                 constructions[asset]=_construction_diagnostics(db,request_id,asset,clip,state)
+        out['render_edits']=_render_edit_failures(db,request_id,state)
         out['candidate_total']=len(items);out['candidates_truncated']=len(items)>1000
         out['candidates']=[{k:s[k] for k in ('asset_id','format','number','finished','disposition','label')}
                            for s in preview_status_items(items[:1000])]

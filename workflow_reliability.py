@@ -278,6 +278,17 @@ def latest_incomplete(spreadsheet_id: str, chat_id: str = "", user_id: str = "")
     return records[-1] if records else None
 
 
+def storage_admission(path,required_bytes=0):
+    if type(required_bytes) is not int or required_bytes<0:raise ValueError('Invalid storage requirement')
+    usage=shutil.disk_usage(path)
+    floor=max(128*1024*1024,int(os.getenv('HARD_LOCAL_FREE_BYTES',str(256*1024*1024))))
+    percent=max(1.,float(os.getenv('READINESS_MIN_FREE_PERCENT','5')))
+    after=usage.free-required_bytes
+    return dict(free_bytes=int(usage.free),total_bytes=int(usage.total),percent_free=round(usage.free/usage.total*100 if usage.total else 0,2),
+                min_free_bytes=floor,min_free_percent=percent,required_bytes=required_bytes,
+                admitted=after>=floor and bool(usage.total) and after/usage.total*100>=percent)
+
+
 def readiness_snapshot(db_path: Path, public_url: str, token_set: bool,
                        group_id_set: bool, scheduler_url: str) -> dict[str, Any]:
     data_dir = Path(os.getenv("DATA_DIR", str(db_path.parent))).resolve()
@@ -298,26 +309,9 @@ def readiness_snapshot(db_path: Path, public_url: str, token_set: bool,
         logger.exception("READINESS_DATABASE_FAILED")
 
     try:
-        usage = shutil.disk_usage(data_dir)
-        percent_free = (usage.free / usage.total * 100.0) if usage.total else 0.0
-        min_free_bytes = max(
-            128 * 1024 * 1024,
-            int(os.getenv("HARD_LOCAL_FREE_BYTES", str(256 * 1024 * 1024))),
-        )
-        min_free_percent = max(
-            1.0,
-            float(os.getenv("READINESS_MIN_FREE_PERCENT", "5")),
-        )
-        storage = {
-            "free_bytes": int(usage.free),
-            "total_bytes": int(usage.total),
-            "percent_free": round(percent_free, 2),
-            "min_free_bytes": min_free_bytes,
-            "min_free_percent": min_free_percent,
-        }
-        storage_space_ok = (
-            usage.free >= min_free_bytes and percent_free >= min_free_percent
-        )
+        measured=storage_admission(data_dir)
+        storage={k:v for k,v in measured.items() if k not in {'required_bytes','admitted'}}
+        storage_space_ok=measured['admitted']
     except Exception:
         logger.exception("READINESS_STORAGE_FAILED")
 

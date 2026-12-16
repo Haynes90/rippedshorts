@@ -3,7 +3,7 @@ import json,math,re,subprocess,hashlib
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
 from fastapi import APIRouter,Request,HTTPException,BackgroundTasks
-from fastapi.responses import HTMLResponse,Response,FileResponse
+from fastapi.responses import HTMLResponse,Response,FileResponse,JSONResponse
 import autoclip_project as project
 router=APIRouter()
 PREFIX='/api/ripped-shorts/review/{token}/clip/{asset_id}/engine'
@@ -33,9 +33,12 @@ def read(token:str,asset_id:str,operation:str,request:Request):
     if cover_match and cover_match[1] not in {job['job_id'] for job in workspace['jobs'] if job['status']=='completed' and job['job_id']==workspace['jobs'][-1]['job_id']}:
         raise HTTPException(409,'Thumbnail media revision changed; select the current completed export')
     if operation=='studio/asset':return workspace
+    if operation=='studio/asset/subtitle-evidence':
+        try:return JSONResponse(__import__('studio_editor').caption_evidence(rid,state,asset_id),headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
+        except ValueError as exc:raise HTTPException(409,str(exc))
     if operation=='studio/asset/subtitles':return dict(cues=[dict(start=data['start']+c['start'],end=data['start']+c['end'],text=c['text'],source_page_id=c['id']) for c in data['cues']],line_limit=24)
     if operation=='studio/framing/status':return dict(status='installed',progress=100,message='Existing configured framing runtime',size_mb=0)
-    if operation=='studio/asset/source-preview':return dict(status='completed' if data['source_url'] else 'failed',version='retained' if data['source_url'] else None,error='' if data['source_url'] else 'Full source has been safely released. The verified export remains playable; explicit rendering uses existing source recovery.')
+    if operation=='studio/asset/source-preview':return __import__('studio_source').status(rid,asset_id,data)
     if operation=='studio/asset/source':
         if not data['source_url']:raise HTTPException(409,'Retained full source unavailable; no download started')
         revision=parse_qs(urlparse(data['source_url']).query)['revision'][0]
@@ -73,6 +76,9 @@ async def write(token:str,asset_id:str,operation:str,request:Request,background_
     cover_match=re.fullmatch(r'publish/covers/asset/clips/studio-([A-Za-z0-9_-]+)',operation)
     if cover_match and cover_match[1]!=workspace['jobs'][-1]['job_id']:raise HTTPException(409,'Thumbnail media revision changed; select the current completed export')
     try:
+        if operation=='studio/asset/source-preview' and request.method=='POST':
+            from starlette.concurrency import run_in_threadpool
+            return await run_in_threadpool(__import__('studio_source').prepare,rid,asset_id,state)
         if operation=='studio/asset/draft' and request.method=='PUT':
             key=body.get('request_key') if isinstance(body,dict) else None
             if key is not None and (not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,96}',key)):raise ValueError('Invalid save correlation identity')

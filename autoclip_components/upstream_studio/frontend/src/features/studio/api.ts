@@ -15,8 +15,8 @@ export const studioApi={
  // Both modes serve the same identity-validated retained source. A synthetic
  // version query reloads a playing video without creating different media.
  compatibleSource:(pid:string,_version:string)=>engineBase()+project(pid)+'/source',
- previewStatus:(pid:string,signal?:AbortSignal)=>request<SourcePreview>(project(pid)+'/source-preview','GET',undefined,signal),
- preparePreview:(pid:string,_automatic:boolean,signal?:AbortSignal)=>request<SourcePreview>(project(pid)+'/source-preview','GET',undefined,signal),
+ previewStatus:async(pid:string,signal?:AbortSignal)=>{const result=await request<SourcePreview>(project(pid)+'/source-preview','GET',undefined,signal);if(result.status==='completed')window.RippedEngineConfig.sourceAvailable=true;return result},
+ preparePreview:async(pid:string,_automatic:boolean,signal?:AbortSignal)=>{const result=await request<SourcePreview>(project(pid)+'/source-preview','POST',{},signal);if(result.status==='completed')window.RippedEngineConfig.sourceAvailable=true;return result},
  subtitles:(pid:string,_draftId:string|undefined,_width:number,_height:number,_style:Draft['subtitle_style'],signal?:AbortSignal,_limit?:number|null)=>request<{cues:SubtitleCue[];line_limit:number}>(project(pid)+'/subtitles','GET',undefined,signal),
  framingStatus:()=>request<FramingStatus>('/studio/framing/status'),
  framingInstall:async():Promise<never>=>{throw Error('Native installation is disabled; use the configured existing framing runtime')},

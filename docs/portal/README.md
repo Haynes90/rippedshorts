@@ -151,8 +151,10 @@ Visual caption corrections do not modify source transcripts or speech timing.
 Framing/caption changes create one explicit versioned preview request through the
 existing worker; they cannot inherit approval. Thumbnail frame/artwork choices use
 the existing cover ledger and explicit copy save. Frozen and technical sessions
-remain read-only. Source preview is available only while verified local source
-exists; editor opening never downloads media or extends retention. Native16:9
+remain read-only. Opening the editor does not acquire source footage. Explicit
+Source preparation may restore identity-verified retained Drive footage using the
+existing storage floor and bounded30-minute active-use lease. Normal cleanup is
+independent of pending editorial review and resumes after active use. Native16:9
 keeps its existing editing/production path. The authenticated backend retains
 all held-candidate diagnostics. No additional scheduling/publishing mechanism exists.
 
@@ -238,3 +240,14 @@ use the same narrowly gated legacy playback compatibility path. Preserve immutab
 retained media and owner approval identities. See P04/P18/P21–23 and the existing
 browser gate. PhysicaliPhone, fresh-source and destination-delivery evidence remain
 separate; neither successful byte ranges nor a healthy deployment closes them.
+
+## Coordinated completion safeguards
+
+See the single current AUTOCLIP_INTEGRATION.md checkpoint for source-bound
+normalized audio verification, audited corrected-contract recovery, original Cover
+styles and retained-source preparation after cleanup. Existing owner-review
+authorization now supports explicit delegated editorial provenance, without
+converting technical evidence into approval. Direct owner review remains default;
+technical tokens cannot write. Exact revision and lost-response reconciliation
+include the review basis. Native16:9 and downstream scheduling contracts remain
+protected. Production acceptance and physical iPhone evidence remain separate.

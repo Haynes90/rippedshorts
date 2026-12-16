@@ -57,7 +57,7 @@ let counter=[],posts=0,mode='ok',release,gets=0,reloads=0;
 const storage=new Map(),localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
 const location={reload:()=>reloads++};
 const ids=new Map(),cards=[],saved={};
-function element(value=''){return {value,checked:false,textContent:'',handlers:{},closest(){return null;},setAttribute(k,v){this[k]=v;}};}
+function element(value=''){return {value,checked:false,textContent:'',dataset:{},handlers:{},closest(){return null;},setAttribute(k,v){this[k]=v;}};}
 for(const asset of ['request:short:1','request:short:4']){
  const key=asset.replaceAll(':','-'),video={readyState:4,error:null,handlers:{},addEventListener(n,f){this.handlers[n]=f;}};
  const controls={};for(const action of ['approve','reject','request_adjustment','unused'])controls[action]={dataset:{clipAction:action},disabled:false,hasAttribute:()=>false};

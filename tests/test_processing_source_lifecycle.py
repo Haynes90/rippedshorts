@@ -217,3 +217,69 @@ def test_finalization_cannot_release_pending_media_or_live_worker(processed):
         db.execute('INSERT INTO durable_job_leases(job_id,action,owner,lease_until,state,updated_at) VALUES(?,?,?,?,?,?)',
             ('request','preview-discovery:short','worker',(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),'RUNNING','now'))
         assert not recovery.source_processing_status(db,'request',state,'both')['eligible']
+
+
+@pytest.mark.parametrize('failure',[None,'identity','binding','missing','storage','outside_retained'])
+def test_interactive_source_restore_reuses_retention_and_preserves_concurrent_owner_work(processed,monkeypatch,failure):
+    import studio_source,workflow_reliability,audio_master_handoff
+    p=processed;tg=p['tg'];path=p['managed_source'];original=path.read_bytes();state=p['read']()
+    state['parsed']={**state.get('parsed',{}),'video_id':'source'}
+    state['source_validation'].update(status='verified',request_id='request',source_id='source',size=len(original),source_sha256=hashlib.sha256(original).hexdigest())
+    p['write'](state);path.unlink()
+    with evidence.database() as db:
+        for lane in recovery.LANES:
+            key='preview-discovery-checkpoint:request:'+lane
+            checkpoint=recovery._get(db,key,'preview_discovery_checkpoint');checkpoint['binding']=recovery.preview_source_binding(state)
+            db.execute('UPDATE intelligence_records SET payload=?,digest=? WHERE record_id=?',(evidence.encoded(checkpoint),evidence.identity(checkpoint),key))
+    monkeypatch.setattr(audio_master_handoff,'DATA_DIR',p['tmp'])
+    monkeypatch.setattr(workflow_reliability,'storage_admission',lambda *a:{'admitted':failure!='storage'})
+    monkeypatch.setattr(tg,'_has_usable_audio',lambda *_:True)
+    download=Mock(side_effect=AssertionError('Interactive editing cannot reacquire the source'))
+    monkeypatch.setattr(tg,'download_youtube_resilient',download)
+    def restore(*_):
+        latest=p['read']();latest['copy_drafts']=[{'asset_id':'request:short:12','video_title':'Concurrent owner title'}]
+        latest['autoclip_drafts']={'request:short:12':{'draft':{'revision':9}}}
+        if failure=='binding':latest['source_validation']['source_sha256']='f'*64
+        p['write'](latest)
+        if failure=='missing':return {}
+        if failure=='outside_retained':
+            outside=p['tmp'].parent/'retained-original.mp4';outside.write_bytes(original);return {'video_path':str(outside)}
+        path.write_bytes(b'changed source' if failure=='identity' else original)
+        return {'video_path':str(path)}
+    retained=Mock(side_effect=restore);monkeypatch.setattr(tg,'reuse_from_drive',retained)
+    before=p['read']()
+    if failure:
+        with pytest.raises(ValueError):studio_source.prepare('request','request:short:12',state)
+    else:
+        assert studio_source.prepare('request','request:short:12',state)['status']=='completed'
+        latest=p['read']();assert latest['copy_drafts'][0]['video_title']=='Concurrent owner title'
+        assert latest['autoclip_drafts']['request:short:12']['draft']['revision']==9
+        assert latest['result']==before['result'] and latest.get('website_clip_reviews')==before.get('website_clip_reviews')
+        assert path.read_bytes()==original and retained.call_count==1
+        # An actual editor source lease protects the cache, without indefinite retention.
+        with evidence.database() as db:
+            assert recovery.source_processing_status(db,'request',latest,'both')['reason']=='active_worker'
+            db.execute("UPDATE durable_job_leases SET lease_until='2000-01-01T00:00:00+00:00' WHERE action LIKE 'studio-source:%'")
+        tg._purge_expired_local_artifacts(paths={path});assert not path.exists()
+    download.assert_not_called()
+    if failure=='storage':retained.assert_not_called()
+    if failure not in ('storage',):assert p['read']()['copy_drafts'][0]['video_title']=='Concurrent owner title'
+
+
+@pytest.mark.parametrize('condition',['outside','invalid_audio','changed_binding'])
+def test_existing_source_preparation_never_deletes_originals_or_accepts_rebinding(processed,monkeypatch,condition):
+    import studio_source,audio_master_handoff,workflow_reliability
+    p=processed;state=p['read']();path=p['managed_source'];raw=path.read_bytes()
+    state['source_validation'].update(status='verified',request_id='request',source_id='source',size=len(raw),source_sha256=hashlib.sha256(raw).hexdigest())
+    if condition=='outside':
+        path=p['tmp'].parent/'user-owned-original.mp4';path.write_bytes(raw);state['video_path']=str(path)
+    p['write'](state);monkeypatch.setattr(audio_master_handoff,'DATA_DIR',p['tmp'])
+    monkeypatch.setattr(workflow_reliability,'storage_admission',lambda *a:{'admitted':True})
+    def usable(*_):
+        if condition=='changed_binding':
+            latest=p['read']();latest['source_validation']['source_sha256']='0'*64;p['write'](latest)
+        return condition!='invalid_audio'
+    monkeypatch.setattr(p['tg'],'_has_usable_audio',usable)
+    restore=Mock(side_effect=AssertionError('Already retained source needs no download'));monkeypatch.setattr(p['tg'],'reuse_from_drive',restore)
+    with pytest.raises(ValueError):studio_source.prepare('request','request:short:12',state)
+    assert path.read_bytes()==raw;restore.assert_not_called()

@@ -633,7 +633,15 @@ def consume(source, candidate, aspect):
     return spec
 
 
-def verify_export(source, output, start, end):
+def verify_export(source,output,start,end,*,audio_contract=None,canonical_source_sha256=None):
+    if audio_contract is None:return _verify_export_audio(source,output,start,end)
+    from autoclip_audio import reference
+    with reference(source,start,end,audio_contract,canonical_source_sha256,Path(output).parent) as (normalized,proof):
+        result=_verify_export_audio(normalized,output,0.,end-start,whole_passage=True)
+        return {**result,'audio_reference':proof,'canonical_source_bounds':[start,end]}
+
+
+def _verify_export_audio(source, output, start, end,*,whole_passage=False):
     """Independent exported-audio/source comparison, not a second ASR spelling vote.
 
     Same exact source passage, no lag search that could conceal a shifted cut.
@@ -664,6 +672,28 @@ def verify_export(source, output, start, end):
         return samples
     measurements = []
     length = min(2., end-start)
+    if whole_passage:
+        count=int((Decimal(str(end-start))*8000).to_integral_value(rounding=ROUND_HALF_EVEN))
+        reference=pcm(source,start,end-start,sample_offset=0,sample_count=count)
+        exported=pcm(output,0.,end-start,sample_offset=0,sample_count=count)
+        if abs(len(reference)-len(exported))>16 or min(len(reference),len(exported))<400:
+            raise BoundaryReviewRequired('EXPORTED_AUDIO_INTERVAL_MISMATCH',expected_samples=len(reference),actual_samples=len(exported),sample_rate=8000)
+        size=min(len(reference),len(exported));window=min(16000,size)
+        starts=sorted(set(range(0,max(1,size-window+1),window))|{max(0,size-window)})
+        minimum=1.;voiced=0
+        for at in starts:
+            x,y=reference[at:at+window],exported[at:at+window];n=len(x)
+            mx,my=sum(x)/n,sum(y)/n;xx=sum((v-mx)**2 for v in x);yy=sum((v-my)**2 for v in y)
+            if xx/n<4:
+                if yy/n>=4 or max(map(abs,y),default=0)>164:
+                    raise BoundaryReviewRequired('EXPORTED_AUDIO_DIFFERS_FROM_SOURCE',position=at/8000,sample_rate=8000)
+                continue
+            if yy/n<4:raise BoundaryReviewRequired('EXPORTED_SPEECH_MISSING',position=at/8000,sample_rate=8000)
+            correlation=sum((a-mx)*(b-my) for a,b in zip(x,y))/math.sqrt(xx*yy)
+            if correlation<.985:raise BoundaryReviewRequired('EXPORTED_AUDIO_DIFFERS_FROM_SOURCE',position=at/8000,correlation=round(correlation,5))
+            minimum=min(minimum,correlation);voiced+=1
+        full=dict(windows=len(starts),voiced_windows=voiced,minimum_correlation=minimum,sample_rate=8000)
+
     for edge, position in [("start",0.), ("end",end-start-length)]:
         offset = int((Decimal(str(position))*8000).to_integral_value(rounding=ROUND_HALF_EVEN))
         window = int((Decimal(str(length))*8000).to_integral_value(rounding=ROUND_HALF_EVEN))
@@ -691,7 +721,7 @@ def verify_export(source, output, start, end):
     volume = re.search(r"max_volume: ([-0-9.]+) dB", decoded.stderr)
     if not volume or float(volume.group(1)) <= -60:
         raise BoundaryReviewRequired("EXPORTED_AUDIO_INAUDIBLE")
-    return dict(source_audio_edges=measurements, full_decode=True, max_volume_db=float(volume.group(1)))
+    return dict(source_audio_edges=measurements, full_decode=True, max_volume_db=float(volume.group(1)),**({'whole_passage_audio':full} if whole_passage else {}))
 
 
 def rebind_vertical_settings(source,original,candidate,state):

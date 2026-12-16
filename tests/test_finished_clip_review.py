@@ -143,3 +143,54 @@ def test_optional_framing_reference_does_not_force_routine_comparison_or_auto_ap
     # An explicit adjustment remains binding and cannot be ignored.
     r['reviews'].decide('existing',revision,'request_adjustment','Keep the demonstration visible',0)
     assert r['reviews'].delivery_blockers('existing',read_state(r))
+
+
+def delegated_basis():
+    return dict(version=1,actor_role='owner_authorized_delegate',authorization_ref='owner-task:uncle-josh',method='evidence_assisted_editorial',audio_basis='decoded_source_correlated',evidence_refs=['playback:verified','editorial:reviewed'],statement='Complete distinct thought, supported boundaries and verified media; no unresolved issue.')
+
+
+def test_delegated_editorial_review_is_truthful_revision_bound_and_durable(review):
+    import finished_clip_review
+    r=review;render_fixture(r);basis=delegated_basis()
+    response=post(r,choice='approve',version=0,playback_verified=True,review_basis=basis);assert response.status_code==200,response.text
+    state=read_state(r);decision=state['website_clip_reviews']['existing:short:1']
+    assert decision['review_basis']==basis and finished_clip_review.owner_decision_verified(decision)
+    context=decision['provenance']['review_context']
+    assert context['request_id']=='existing' and context['asset_id']=='existing:short:1' and context['media_revision']==decision['media_revision']
+    assert state['website_playback_checks']['existing:short:1']['review_basis']==basis
+    assert not state.get('schedule_requested_at') and not state.get('creator_approval')
+    # Ambiguous response reconciliation uses current version and the identical basis.
+    again=post(r,choice='approve',version=1,playback_verified=True,review_basis=basis)
+    assert again.status_code==200 and again.json()['unchanged'] is True
+    changed={**basis,'statement':'A separately reviewed conclusion.'}
+    assert post(r,choice='approve',version=1,playback_verified=True,review_basis=changed).json()['decision']['version']==2
+    assert read_state(r)['website_clip_reviews']['existing:short:1']['prior_versions'][0]['review_basis']==basis
+
+
+@pytest.mark.parametrize('change',[{'version':True},{'version':2},{'actor_role':'technical_validation'},{'audio_basis':'personally_heard'},{'authorization_ref':'https://secret/token'},{'evidence_refs':[]},{'evidence_refs':['same','same']},{'statement':''},{'unexpected':'field'}])
+def test_invalid_delegated_basis_cannot_create_approval(review,change):
+    r=review;render_fixture(r);before=read_state(r)
+    assert post(r,choice='approve',version=0,playback_verified=True,review_basis={**delegated_basis(),**change}).status_code==409
+    assert read_state(r)==before
+
+
+def test_delegated_basis_preserves_technical_stale_frozen_and_media_guards(review,monkeypatch):
+    import caption_review_web as web
+    r=review;render_fixture(r);basis=delegated_basis();body=dict(choice='approve',version=0,playback_verified=True,review_basis=basis)
+    before=read_state(r)
+    assert post(r,**{**body,'media_revision':'stale'}).status_code==409
+    assert post(r,**{**body,'version':99}).status_code==409
+    technical=web.ensure_review_session('existing',purpose='technical_validation')['token']
+    assert r['client'].post('/api/ripped-shorts/review/'+technical+'/clip/existing:short:1',json=body).status_code==403
+    assert r['client'].post('/api/ripped-shorts/review/'+r['token']+'/clip/existing:short:1',headers={'X-Ripped-Review-Purpose':'technical_validation'},json=body).status_code==403
+    assert read_state(r)==before
+    before['schedule_master']={'shorts_status':'accepted','shorts_response':{'asset_group_ids':['existing:short:1']}};save_state(r,before)
+    assert post(r,**body).status_code==409
+
+
+def test_delegated_ui_keeps_direct_owner_default_and_reconciles_provenance(review):
+    r=review;render_fixture(r);page=r['client'].get('/review/'+r['token']).text
+    assert 'Delegated review provenance' in page and 'data-review-basis' in page
+    assert 'decoded_source_correlated' in page and 'review_basis:delegatedReview(p)' in page
+    assert 'saved.review_basis||null' in page and 'reviewBasis:delegatedReview(p)' in page
+    assert 'I watched this finished clip and heard its audio' in page
