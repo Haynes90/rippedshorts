@@ -100,3 +100,11 @@ def test_render_failure_evidence_is_bounded_and_explicitly_truncated():
     details=edits._failure_diagnostics(failure)
     assert details['category']=='EXPORTED_AUDIO_DIFFERS_FROM_SOURCE' and details['truncated'] is True
     assert details['original_bytes']>16384 and 'private_text' not in details
+
+
+def test_normal_processing_has_no_editor_database_dependency(monkeypatch):
+    import production_intelligence as evidence
+    database=Mock(side_effect=AssertionError('No editor ledger is needed'))
+    monkeypatch.setattr(evidence,'database',database)
+    assert edits.resume_pending('normal-intake',{'stage':'processing'})==0
+    database.assert_not_called()

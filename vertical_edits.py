@@ -268,6 +268,7 @@ def resume_pending(request_id,state):
     from render_recovery import _state
     from durable_jobs import _utc_now
     if any(state.get(k) for k in ('schedule_requested_at','schedule_master','copy_review_completed_at')):return 0
+    if not state.get('vertical_edits'):return 0  # Ordinary intake/discovery has no editor work to reconcile.
     resumed=0;recover=[]
     with evidence.database() as db:
         _,latest=_state(db,request_id)

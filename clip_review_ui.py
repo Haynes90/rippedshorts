@@ -50,7 +50,7 @@ function delegatedReview(p){
 }
 function reviewAttestation(p){
  const label=p.card.querySelector('[data-playback-attestation]');
- if(label)label.textContent=p.basis?.value==='owner_authorized_delegate'?'I reviewed the video, transcript and verified audio evidence and find this clip editorially eligible under the owner’s authorization':'I watched this finished clip and heard its audio';
+ if(label){label.dataset.directText ||= label.textContent;label.textContent=p.basis?.value==='owner_authorized_delegate'?'I reviewed the video, transcript and verified audio evidence and find this clip editorially eligible under the owner’s authorization':label.dataset.directText;}
 }
 function clipDraftKey(card){return 'ripped-clip:'+TOKEN+':'+card.dataset.asset+':'+card.dataset.mediaRevision;}
 function clipStored(card){
@@ -81,7 +81,6 @@ function clipRequirements(p,choice){
  return '';
 }
 function updateClipControls(p){
- reviewAttestation(p);
  const busy=state.review_read_only||clipSaves.has(p.card.dataset.asset)||(typeof navigationSaves!=='undefined'&&navigationSaves.has(p.card.dataset.asset));
  p.card.querySelectorAll('input,select,textarea').forEach(e=>{if(!e.closest('.asset,#creatorReview,[data-video-editor]'))e.disabled=busy||p.card.dataset.frozen==='1'||p.card.dataset.mediaChanged==='1';});
  const approved=(state.clips||[]).some(c=>c.asset_id===p.card.dataset.asset&&c.approval_current);
@@ -198,12 +197,12 @@ function initializeClipReviews(){
   p.card.clipAttempt=draft.attempt;p.card.clipSaveError=draft.error||'';
   if(draft.error){p.card.dataset.saveError='1';p.status.setAttribute('role','alert');p.status.textContent=draft.error+' Your inputs are retained; no review action will be resubmitted automatically.';}
   card.querySelector('[data-review-problem]')?.addEventListener?.('toggle',()=>updateClipControls(p));
-  card.addEventListener('input',()=>{rememberClip(p);updateClipControls(p);});
-  card.addEventListener('change',()=>{rememberClip(p);updateClipControls(p);});
+  card.addEventListener('input',()=>{rememberClip(p);reviewAttestation(p);updateClipControls(p);});
+  card.addEventListener('change',()=>{rememberClip(p);reviewAttestation(p);updateClipControls(p);});
   if(p.video)['loadeddata','canplay','seeked','playing','pause','ended','waiting','stalled','error','emptied'].forEach(event=>p.video.addEventListener(event,()=>{
    p.card.dataset.playerState=event;if(event==='playing'||event==='error')p.card.dataset.playerMessage='';updateClipControls(p);
   }));
-  updateClipControls(p);
+  reviewAttestation(p);updateClipControls(p);
   if(draft.pending)p.status.textContent='Previous save needs verification. Your inputs are retained; choose an action to check saved state before another submission.';
  });
 }
