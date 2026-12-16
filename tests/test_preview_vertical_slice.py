@@ -154,7 +154,7 @@ def test_actual_ffmpeg_to_retention_authenticated_playback_and_selection(preview
     monkeypatch.setattr(p['main'],'create_clip_file' if lane=='short' else 'create_topic_segment_file',render)
     clip=recovery.generate_preview('request',lane,0,source)
     assert clip['boundary_export_evidence']['full_decode']
-    if lane=='short':assert clip['framing']['render_engine']=='autoclip-original-45eea05'  # Initial production, not only edits
+    if lane=='short':assert clip['framing_plan']['render_engine']=='autoclip-original-45eea05'  # Initial production, not only edits
     assert not __import__('batch_progress').selected_assets('request',p['read']())
     base='/api/ripped-shorts/review/'+p['token'];asset=clip['boundary_asset_id']
     with TestClient(p['app']) as client:
@@ -305,3 +305,4 @@ def test_provider_timeout_pauses_and_resumes_saved_sibling_without_repeating_wor
     assert recovery.preview_lane('request','short',p['source'])==['held','verified']
     assert seen==[0,1] and not discover.called
     assert p['read']()==state and not p['read']().get('schedule_master')
+

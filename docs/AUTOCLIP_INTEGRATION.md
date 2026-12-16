@@ -616,3 +616,13 @@ is an outstanding workflow gap, not proof of missing retained Drive footage.
 Existing explicit render recovery remains available. Do not retain full source
 indefinitely for editorial review or trigger a new acquisition to hide this gap.
 No owner approval, scheduling or publication was performed in local verification.
+
+
+Release-gate finding: the first PR149 full suite reached1289passes/34skips with
+one failure in the newly added initial-render provenance assertion. It used the
+gallery projection name `framing`; render_complete_clip authoritatively returns
+`framing_plan`. Correct the assertion to inspect that actual persisted render proof;
+do not remove it or change the producer contract. Both browser gates, index,
+media-dependency and render gates passed. Exact revised-head full CI is required;
+no deployment or production render was admitted on the failing revision.
+
