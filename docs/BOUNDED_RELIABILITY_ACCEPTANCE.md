@@ -184,3 +184,16 @@ integration or systemic reliability objective based on these local checks.
 ### Exact-head CI findings and corrections
 
 PR147 retains the existing AutoClip integration acceptance checkpoint. Linux CI reproduced two host error-contract gaps (silent-source preflight and nice-wrapped FFmpeg diagnostic identity), now protected by focused regressions. Full first-head portal gates passed; final exact-head CI/deployment remain pending. The recovered source is not an autonomous fresh-source success. No owner approvals, publishing permissions or schedules changed. See docs/AUTOCLIP_INTEGRATION.md for exact evidence and unresolved device acceptance.
+
+## Coordinated Uncle Josh completion checkpoint
+
+Implementation and independent local acceptance are recorded together in the
+existing AUTOCLIP_INTEGRATION.md register. Original loudnorm/sample-clock mismatch,
+missing original Cover styles and stale source-restore persistence have targeted
+root-cause corrections and independent regression evidence. Delegated review is
+an explicit authorized editorial action with truthful audit provenance, never an
+automatic technical approval. Production remains PR149 until exact-head release
+gates pass. Retained gallery has25playable clips, zero decisions/scheduling at the
+operator baseline; Short52 wording remains uncertain. Do not count engineering-
+assisted recovery as fresh-source autonomous success. Physical iPhone, real revised
+export/cover and downstream receipts remain open until observed.

@@ -422,7 +422,13 @@ def render_complete_clip(video, segment, output, renderer, aspect):
         export_audio = None
         if specification:
             from boundary_specification import verify_export
-            export_audio = verify_export(video, output, start, end)
+            audio_contract=None
+            plan_path=Path(output).with_suffix('.framing.json')
+            if aspect=='9:16' and plan_path.is_file():
+                framing=json.loads(plan_path.read_text(encoding='utf-8'))
+                if framing.get('render_engine')=='autoclip-original-45eea05':audio_contract=(framing.get('render_result') or {}).get('audio_contract')
+            export_audio = verify_export(video,output,start,end,audio_contract=audio_contract,
+                canonical_source_sha256=specification['binding']['source_sha256']) if audio_contract else verify_export(video,output,start,end)
         for tail in (() if specification else (False, True)):
             sample_start = max(0, end-start-18) if tail else 0
             sample_end = end-start if tail else min(18, end-start)

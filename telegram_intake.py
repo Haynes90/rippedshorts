@@ -95,10 +95,15 @@ def now() -> str:
 _SOURCE_RECOVERY_LOCK = threading.RLock()
 
 
-def _ensure_render_source(request_id: str, state: dict[str, Any]) -> Path:
+def _ensure_render_source(request_id: str, state: dict[str, Any], *, retained_only=False, source_lease=None) -> Path:
     """Return a usable local source file, rehydrating durable media after redeploys."""
+    from render_recovery import preview_source_binding
+    source_binding=preview_source_binding(state)
     current_value = str(state.get("video_path") or "").strip()
     current = Path(current_value) if current_value else None
+    if retained_only and current:
+        from audio_master_handoff import DATA_DIR
+        if not current.resolve().is_relative_to(Path(DATA_DIR).resolve()):raise ValueError('Source is not pipeline-managed; no file was changed')
     if current and current.is_file() and current.stat().st_size > 0:
         if _has_usable_audio(current):
             return current
@@ -107,6 +112,7 @@ def _ensure_render_source(request_id: str, state: dict[str, Any]) -> Path:
             request_id,
             current,
         )
+        if retained_only:raise ValueError('Retained source audio is invalid; no file was changed')
         current.unlink(missing_ok=True)
         current = None
 
@@ -133,6 +139,9 @@ def _ensure_render_source(request_id: str, state: dict[str, Any]) -> Path:
             latest_state = json.loads(latest["state_json"])
             latest_value = str(latest_state.get("video_path") or "").strip()
             latest_path = Path(latest_value) if latest_value else None
+            if retained_only and latest_path:
+                from audio_master_handoff import DATA_DIR
+                if not latest_path.resolve().is_relative_to(Path(DATA_DIR).resolve()):raise ValueError('Latest source is not pipeline-managed; no file was changed')
             if latest_path and latest_path.is_file() and latest_path.stat().st_size > 0:
                 if _has_usable_audio(latest_path):
                     state["video_path"] = str(latest_path)
@@ -142,6 +151,7 @@ def _ensure_render_source(request_id: str, state: dict[str, Any]) -> Path:
                     request_id,
                     latest_path,
                 )
+                if retained_only:raise ValueError('Latest retained audio is invalid; no file was changed')
                 latest_path.unlink(missing_ok=True)
 
         logger.warning(
@@ -156,6 +166,7 @@ def _ensure_render_source(request_id: str, state: dict[str, Any]) -> Path:
         if recovered_path:
             path = Path(recovered_path)
         else:
+            if retained_only:raise ValueError('Verified retained footage is unavailable; no source acquisition started')
             youtube_url = (
                 source_url
                 if source_url.startswith("http")
@@ -169,11 +180,15 @@ def _ensure_render_source(request_id: str, state: dict[str, Any]) -> Path:
             )
             path = download_youtube_resilient(video_id, youtube_url, recovery_dir)
 
+        if retained_only:
+            from audio_master_handoff import DATA_DIR
+            if not path.resolve().is_relative_to(Path(DATA_DIR).resolve()):raise ValueError('Recovered source is not pipeline-managed; no file was changed')
         if not path.is_file() or path.stat().st_size <= 0:
             raise RuntimeError(
                 f"Recovered render source is unusable for video_id={video_id}: {path}"
             )
         if not _has_usable_audio(path):
+            if retained_only:raise ValueError('Recovered retained audio is invalid; no file was changed')
             path.unlink(missing_ok=True)
             raise RuntimeError(
                 f"Recovered render source has no audio stream for video_id={video_id}"
@@ -182,9 +197,24 @@ def _ensure_render_source(request_id: str, state: dict[str, Any]) -> Path:
         state["video_path"] = str(path)
         state["source_rehydrated_at"] = now()
         with _LOCK, _telegram_db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT state_json FROM telegram_requests WHERE request_id=?',(request_id,)).fetchone()
+            if not row:raise ValueError('Source request is unavailable')
+            latest_state=json.loads(row['state_json'])
+            if preview_source_binding(latest_state)!=source_binding:raise ValueError('Source binding changed during restoration; reconcile before continuing')
+            if source_lease:
+                from durable_jobs import renew_owned
+                if not renew_owned(db,request_id,source_lease['action'],source_lease['owner'],1800):raise ValueError('Source preparation ownership expired')
+            if retained_only:
+                from boundary_specification import _hash_file
+                proof=latest_state.get('source_validation') or {}
+                if path.stat().st_size!=proof.get('size') or _hash_file(path)!=proof.get('source_sha256'):raise ValueError('Retained footage identity differs; no transcript or media authority changed')
+            # Never replace concurrent captions, decisions, drafts or revision work
+            # with the stale state that initiated a potentially slow restoration.
+            latest_state.update(video_path=str(path),source_rehydrated_at=state['source_rehydrated_at'])
             db.execute(
                 "UPDATE telegram_requests SET state_json=?, updated_at=? WHERE request_id=?",
-                (json.dumps(state), now(), request_id),
+                (json.dumps(latest_state), now(), request_id),
             )
         logger.info(
             "RENDER_SOURCE_REHYDRATED request_id=%s video_id=%s path=%s bytes=%s",

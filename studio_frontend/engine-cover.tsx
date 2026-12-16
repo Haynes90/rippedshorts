@@ -1,3 +1,4 @@
+import '../autoclip_components/upstream_studio/frontend/src/features/studio/styles/quick-output-cover.css'
 import React,{useState} from 'react'
 import OriginalCover from '../autoclip_components/upstream_studio/frontend/src/features/studio/ExportCover'
 import {request} from '../autoclip_components/upstream_studio/frontend/src/services/api'

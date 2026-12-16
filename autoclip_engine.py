@@ -21,6 +21,7 @@ def render(source,draft,output,*,ffmpeg,ffprobe,checkpoint,words=(),progress=lam
    info=renderer._probe(Path(source))
    if any(not isinstance(info.get(k),(int,float)) or not math.isfinite(info[k]) or info[k]<=0 for k in ('width','height','duration')):raise RuntimeError('Media probe failed. Verify the configured FFprobe binary and retained source streams; no render started.')
    scene_bounds=[(s.start,s.end) for s in model.scenes]
+   if len(scene_bounds)!=1:raise ValueError('A Ripped export requires one canonical approved passage')
    if source_region:
     x,y,rw,rh=source_region
     if not all(type(v) is int for v in source_region) or min(x,y)<0 or min(rw,rh)<=0 or x+rw>info['width'] or y+rh>info['height']:raise ValueError('Camera region exceeds verified source dimensions')
@@ -36,7 +37,9 @@ def render(source,draft,output,*,ffmpeg,ffprobe,checkpoint,words=(),progress=lam
    if [(v[0],v[1]) for v in result.get('preview_timeline',[])]!=scene_bounds:raise ValueError('Renderer reinterpreted validated boundaries')
    checkpoint();artifact=Path(scratch)/'output/studio/revision.mp4'
    if not artifact.is_file():raise ValueError('AutoClip export is missing')
-   os.replace(artifact,output);return {**result,'source_size':[int(info.get('width') or 0),int(info.get('height') or 0)]}
+   import autoclip_audio
+   audio_contract=autoclip_audio.contract(source,*scene_bounds[0])
+   os.replace(artifact,output);return {**result,'source_size':[int(info.get('width') or 0),int(info.get('height') or 0)],'audio_contract':audio_contract}
   finally:CURRENT.reset(token)
 
 

@@ -644,6 +644,12 @@
       "file": "backend/assets/fonts/preview/NotoSerifSC-OFL.txt",
       "sha256": "5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6",
       "reuse": "Unchanged original font license"
+    },
+    {
+      "source": "frontend/src/features/studio/styles/quick-output-cover.css",
+      "file": "frontend/src/features/studio/styles/quick-output-cover.css",
+      "sha256": "8a4c750def6f037551afad297bf111b7717fddfe30f4eceea89b49f71ce6d0fa",
+      "reuse": "unchanged pinned source; original ExportCover visual frame grid and responsive cover layout"
     }
   ],
   "required_frontend_packages": {

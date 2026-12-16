@@ -30,3 +30,14 @@ For enchanting-fascination / production, start at `railway-workflow/AGENTS.md` i
 ## Protected website baseline
 
 For portal, approval, copy, collaborator, finalization or handoff changes, consult `docs/portal/README.md` and its `capabilities.json` component/test register. Reuse the existing requirements and regression suites; update affected capability evidence and the change-impact record. Run the existing required checks and dedicated Chromium/WebKit portal workflow. Production acceptance must verify saved outcomes and downstream receipts; technical sessions must not create owner decisions. Preserve documented physical-device and historical-log limitations.
+
+## Independent engine verification and checkpoint recovery
+
+For AutoClip/portal changes, use the existing integration and capability registers
+for direct reuse, adapters, retired paths and independent verifier evidence.
+Resume identity-verified checkpoints; preserve verified media revisions and
+distinguish technical checks from authorized editorial decisions. Native16:9,
+distribution and approval contracts remain protected. Assign one production
+browser owner and a verifier distinct from the implementer. Apply the installed
+Portfolio Engineering Standard §§6–12 and §15; do not infer acceptance from CI,
+imported source, visible controls or deployment alone.

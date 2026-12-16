@@ -57,7 +57,7 @@ def test_technical_and_frozen_sessions_cannot_mutate_engine(studio,monkeypatch):
 
 def test_cleanup_does_not_prevent_export_playback_or_trigger_source_download(studio,monkeypatch):
     r=studio;url=r['engine'];response=r['client'].get(url+'/studio/asset/source-preview')
-    assert response.status_code==200 and response.json()['status']=='failed'
+    assert response.status_code==200 and response.json()['status']=='idle' and response.json()['recommended'] is True
     assert r['client'].get(url+'/studio/asset/source').status_code==409
     assert r['client'].get(url.replace('existing:short:1','existing:highlight:1')+'/studio/asset').status_code==409
     assert r['client'].post(url+'/publish/covers/config',json={}).status_code==404
@@ -152,3 +152,71 @@ def test_changed_held_draft_compares_with_verified_media_not_failed_settings(stu
     assert response.status_code==200,response.text
     assert response.json()['job_id']!=first.json()['job_id'] and r['executor'].submit.call_count==2
     assert read_state(r)['result']==before['result'] and read_state(r).get('website_clip_reviews')==before.get('website_clip_reviews')
+
+
+def test_held_audio_contract_upgrade_has_one_new_audited_admission(studio,monkeypatch):
+    import autoclip_audio,production_intelligence as evidence
+    r=studio;url=r['engine'];before=read_state(r);profile=autoclip_audio.PROFILE
+    draft=r['client'].get(url+'/studio/asset').json()['drafts'][0];draft['caption_appearance']['size_preset']='large'
+    saved=r['client'].put(url+'/studio/asset/draft',json=draft).json();body=dict(draft_id='draft',revision=saved['revision'],snapshot=saved)
+    monkeypatch.setattr(autoclip_audio,'PROFILE','previous-audio-contract')
+    first=r['client'].post(url+'/studio/asset/export',json=body);assert first.status_code==200
+    state=read_state(r);old=state['vertical_edits']['existing:short:1'];old.update(status='held',error_type='BoundaryReviewRequired',failure_stage='render_export',engine_contract='previous-audio-contract');save_state(r,state)
+    monkeypatch.setattr(autoclip_audio,'PROFILE',profile)
+    recovered=r['client'].post(url+'/studio/asset/export',json=body);assert recovered.status_code==200,recovered.text
+    assert recovered.json()['job_id']!=first.json()['job_id']
+    assert r['client'].post(url+'/studio/asset/export',json=body).json()['job_id']==recovered.json()['job_id']
+    assert r['executor'].submit.call_count==2
+    after=read_state(r);new=after['vertical_edits']['existing:short:1'];assert new['recovery_from']==first.json()['job_id'] and new['contract_recovery_count']==1
+    with evidence.database() as db:
+        assert db.execute("SELECT COUNT(*) FROM intelligence_records WHERE kind='vertical_contract_recovery'").fetchone()[0]==1
+        assert db.execute("SELECT COUNT(*) FROM intelligence_records WHERE record_id=?",('vertical-edit:'+first.json()['job_id'],)).fetchone()[0]==1
+    new.update(status='held',error_type='BoundaryReviewRequired',failure_stage='render_export');save_state(r,after)
+    assert r['client'].post(url+'/studio/asset/export',json=body).status_code==409
+    assert read_state(r)['result']==before['result'] and read_state(r).get('website_clip_reviews')==before.get('website_clip_reviews')
+
+
+@pytest.mark.parametrize('condition',['eligible','missing','wrong_identity','changed_draft','finalized','budget'])
+def test_automatic_audio_contract_recovery_requires_bound_evidence_and_saved_intent(studio,monkeypatch,condition):
+    import autoclip_audio,production_intelligence as evidence,vertical_edits
+    r=studio;url=r['engine'];before=read_state(r);profile=autoclip_audio.PROFILE
+    draft=r['client'].get(url+'/studio/asset').json()['drafts'][0];draft['caption_appearance']['size_preset']='large'
+    saved=r['client'].put(url+'/studio/asset/draft',json=draft).json()
+    monkeypatch.setattr(autoclip_audio,'PROFILE','previous-audio-contract')
+    first=r['client'].post(url+'/studio/asset/export',json=dict(draft_id='draft',revision=saved['revision'],snapshot=saved));assert first.status_code==200
+    monkeypatch.setattr(autoclip_audio,'PROFILE',profile)
+    state=read_state(r);old=state['vertical_edits']['existing:short:1']
+    old.update(status='held',error_type='BoundaryReviewRequired',failure_stage='render_export',failure_evidence_id='failure-audio')
+    if condition=='budget':old['contract_recovery_count']=3
+    if condition=='finalized':state['schedule_requested_at']='existing-receipt'
+    if condition=='changed_draft':state['autoclip_drafts']['existing:short:1']['draft']['caption_appearance']['size_preset']='small'
+    save_state(r,state)
+    if condition!='missing':
+        evidence.record('vertical_failure','failure-audio',dict(edit_id=old['id'],request_id='other' if condition=='wrong_identity' else 'existing',asset_id='existing:short:1',diagnostics=dict(category='EXPORTED_AUDIO_DIFFERS_FROM_SOURCE')))
+    r['executor'].reset_mock()
+    count=vertical_edits.resume_pending('existing',state)
+    after=read_state(r)
+    if condition=='eligible':
+        assert count==1 and r['executor'].submit.call_count==1
+        new=after['vertical_edits']['existing:short:1'];assert new['id']!=old['id'] and new['recovery_from']==old['id']
+        assert new['engine_contract']==profile and new['contract_recovery_count']==1
+        # Another watchdog cycle cannot create a second revision identity.
+        vertical_edits.resume_pending('existing',after)
+        assert read_state(r)['vertical_edits']['existing:short:1']['id']==new['id']
+    else:
+        assert count==0 and after==state;r['executor'].submit.assert_not_called()
+    assert after['result']==before['result'] and after.get('website_clip_reviews')==before.get('website_clip_reviews')
+
+
+def test_source_preparation_uses_existing_owner_guard_and_never_get_downloads(studio,monkeypatch):
+    import studio_source
+    r=studio;url=r['engine'];prepare=Mock(return_value=dict(status='completed',version='retained'))
+    monkeypatch.setattr(studio_source,'prepare',prepare)
+    assert r['client'].get(url+'/studio/asset/source-preview').status_code==200;prepare.assert_not_called()
+    assert r['client'].post(url+'/studio/asset/source-preview',json={}).json()['status']=='completed'
+    prepare.assert_called_once()
+    token=r['web'].ensure_review_session('existing',purpose='technical_validation')['token']
+    assert r['client'].post(url.replace(r['token'],token)+'/studio/asset/source-preview',json={}).status_code==403
+    state=read_state(r);state['schedule_requested_at']='retained-receipt';save_state(r,state)
+    assert r['client'].post(url+'/studio/asset/source-preview',json={}).status_code==409
+    assert prepare.call_count==1
