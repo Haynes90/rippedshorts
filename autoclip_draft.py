@@ -38,3 +38,17 @@ def settings(value,data):
     opts.pop('manual_crop',None);opts['mode']='blurred' if value['layout']=='blur' else value.get('ripped_framing_mode','auto')
     cues={c['id']:c for c in data['cues']};opts['caption_overrides']={c['source_page_id']:c['text'] for c in value['packaging']['cues'] if c['text']!=cues[c['source_page_id']]['text']}
     return vertical_engine.settings(opts)
+
+
+def render_identity(value):
+    """Conservative visual snapshot; publishing labels never trigger FFmpeg work.
+
+    Keep every render-affecting field, including unsupported/new fields, unless
+    the existing renderer contract explicitly treats it as nonvisual metadata.
+    """
+    value=copy.deepcopy(value)
+    for key in ('id','title','hook','revision','updated_at','origin'):
+        value.pop(key,None)
+    for scene in value.get('scenes') or []:
+        for key in ('label','evidence'):scene.pop(key,None)
+    return value

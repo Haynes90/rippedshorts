@@ -63,8 +63,8 @@ def test_default_visual_fingerprint_remains_legacy_compatible():
 
 def test_caption_override_changes_only_display_text(tmp_path):
     cues=[(0.,1.,'Measured'),(1.,2.,'speech.')];pages=engine.caption_pages(cues);before=copy.deepcopy(cues)
-    engine.write_captions(tmp_path/'out.ass',cues,{}, {pages[0]['id']:'MEASURED SPEECH.'})
-    assert cues==before and 'MEASURED SPEECH.' in (tmp_path/'out.ass').read_text()
+    displayed=engine.caption_pages(cues,{pages[0]['id']:'MEASURED SPEECH.'})
+    assert cues==before and displayed[0]['text']=='MEASURED SPEECH.'
     assert engine.caption_pages(cues)[0]['id']==pages[0]['id']
 
 

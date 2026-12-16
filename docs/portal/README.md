@@ -224,3 +224,17 @@ session isolation, approval revision and ScheduleMaster transport remain unchang
 Historical deliveries are not retroactively edited or replayed by this correction.
 Regression: tests/test_creator_media_workflow.py and the existing Chromium/WebKit
 portal gate's manual @handle and explicit-source-guest cases.
+
+
+## Authoritative vertical engine and current acceptance
+
+Use the latest docs/AUTOCLIP_INTEGRATION.md checkpoint. Initial9:16 production and
+edited exports both invoke the original pinned AutoClip renderer. The gallery
+opens its original coordinated editor in a full-size branded workspace, retains
+the mounted draft on return and hides the scheduling footer while editing. Frozen
+and technical sessions remain readonly and can return to review. Metadata-only
+drafts do not admit a video render. Static and multi-shot verified vertical exports
+use the same narrowly gated legacy playback compatibility path. Preserve immutable
+retained media and owner approval identities. See P04/P18/P21–23 and the existing
+browser gate. PhysicaliPhone, fresh-source and destination-delivery evidence remain
+separate; neither successful byte ranges nor a healthy deployment closes them.

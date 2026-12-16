@@ -1,17 +1,24 @@
 """Embedded original AutoClip engine in the established owner review shell."""
-SCRIPT=r'''<script>
+SCRIPT=r'''<style>
+body[data-editor-active="1"]{overflow:hidden}
+body[data-editor-active="1"] .finish{display:none!important}
+.clip-card details[data-video-editor][open]{position:fixed!important;inset:0;z-index:1000;display:flex;flex-direction:column;margin:0!important;border:0!important;border-radius:0!important;padding:0!important;background:#07131d;overflow:hidden}
+.clip-card details[data-video-editor][open]>summary{display:none}
+.clip-card details[data-video-editor][open] [data-studio-root]{flex:1;min-height:0;height:100vh;height:100dvh;overflow:hidden}
+.ripped-editor-frame{display:block;width:100%;height:100%;border:0}
+</style><script>
 async function editorData(asset){const response=await fetch('/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(asset)+'/editor',{cache:'no-store'});return reviewJson(response);}
 async function openStudio(editor){
  const card=editor.closest('.clip-card'),asset=card.dataset.asset,host=editor.querySelector('[data-studio-root]');
  let frame=host.querySelector('iframe');
- if(!editor.open){card.dataset.studioOpen='0';frame?.contentWindow?.postMessage({type:'ripped:pause'},location.origin);return;}
- card.dataset.studioOpen='1';card.querySelector(':scope > video')?.pause();
+ if(!editor.open){delete document.body.dataset.editorActive;card.dataset.studioOpen='0';frame?.contentWindow?.postMessage({type:'ripped:pause'},location.origin);return;}
+ document.body.dataset.editorActive='1';card.dataset.studioOpen='1';card.querySelector(':scope > video')?.pause();
  if(frame){frame.contentWindow.postMessage({type:'ripped:resume'},location.origin);return;}
- frame=document.createElement('iframe');frame.title='Edit Video with AutoClip';frame.dataset.engineFrame='1';frame.style.cssText='width:100%;height:1100px;max-height:85vh;border:0';frame.src='/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(asset)+'/engine';host.replaceChildren(frame);
+ frame=document.createElement('iframe');frame.title='Ripped Shorts video editor';frame.dataset.engineFrame='1';frame.className='ripped-editor-frame';frame.src='/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(asset)+'/engine';host.replaceChildren(frame);
  const receive=async event=>{
   if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
   if(event.data?.type==='ripped:editor-close'){
-   frame.contentWindow?.postMessage({type:'ripped:pause'},location.origin);editor.open=false;card.dataset.studioOpen='0';
+   frame.contentWindow?.postMessage({type:'ripped:pause'},location.origin);editor.open=false;delete document.body.dataset.editorActive;card.dataset.studioOpen='0';
    try{await readClipReview()}catch(_){};card.scrollIntoView({block:'start'});
   }
   if(event.data?.type==='ripped:confirm-cover'){

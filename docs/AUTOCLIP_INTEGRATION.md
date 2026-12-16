@@ -540,3 +540,79 @@ build JS unchanged, CSS111050bytes. No new render workload is needed for this CS
 Final follow-up CI/deployment and the same production selector measurement remain
 required. PhysicaliPhone and owner-authorized destination thumbnail evidence remain
 pending; the engineering-assisted work is not an autonomous production success.
+
+
+### Workflow completion: verified b5a687 baseline and scoped correction
+
+This checkpoint supersedes earlier outstanding-release statements above. PR148
+merged/deployed b5a687636b2ec407d6da1be465f5d2c47dada9ad; all94 retained previews
+and their review/copy/scheduling identities were preserved. The current task starts
+there, after reviewing PR139–148, not from the original adapted Studio.
+
+Actual index use: existing freshness helper Fresh=True at b5a687; native Ripped
+find_symbol/find_refs for create_clip_file/render_complete_clip/write_captions;
+impact_of autoclip_project.py; source verification of dynamic renderer callbacks
+and frontend build graph (these have incomplete graph edges). Global/repository
+AGENTS, Standardv1.6, OPERATIONS/APPLICATIONS/ALIGNMENT and this register informed
+the protected boundaries. No new package, browser installation or authentication.
+
+Authoritative engine: both initial Short processing (generate_preview →
+render_complete_clip → main.create_clip_file → vertical_engine.render) and edited
+revisions (vertical_edits.run → autoclip_engine.render_revision) call the original
+pinned services.studio.render.render_draft. The existing real-render regression
+now asserts initial-production provenance explicitly. Original coordinated editor,
+framing scanner/pipeline, caption painter, exports, polling, draft save queue and
+visual cover components remain active. Host adapters retain validated source/cue
+identities, existing SQLite/executor/leases, receipts, owner gates and distribution.
+The selected whole-camera region adapter protects historical source layouts;
+native16:9 remains on create_topic_segment_file. No second vertical renderer.
+
+Confirmed defects and corrections:
+- First Short34 is a static single-point legacy crop with H.264 High6.2 and SPS
+  tick1/time_scale2000000; healthy35/36 have High4.0/time_scale60. Existing lossless
+  compatibility delivery was restricted to multi-point gallery exports and absent
+  from editor exports. Apply it to all receipt-verified vertical delivery, still
+  gated by the existing exact bad-header/SPS checks. Do not alter retained bytes,
+  checksum, asset revision or approval identity. Two receipt-backed tests fail
+  before this change and pass afterward. This is evidence-supported compatibility
+  correction, not physicaliPhone acceptance.
+- The retained-source adapter added a synthetic version query when status became
+  completed despite serving identical media. This reloaded playing footage and
+  left WebKit play() pending. Keep the same identity-validated source URL. Bound
+  browser play promises so failures produce evidence rather than hanging CI.
+- The iframe was constrained inside the review card and shared its scheduling
+  footer. Use a branded full-viewport editing workspace in the existing shell;
+  hide Finish while open, retain the mounted original editor, preserve clip and
+  draft state on return. Readonly/frozen sessions retain working Return navigation
+  while edits/export remain disabled. Source preview is the initial editable mode
+  when local verified source exists; exact completed export remains selectable.
+- Metadata-only saved drafts could admit unnecessary FFmpeg work. Compare the
+  canonical render snapshot inside the existing transactional admission boundary;
+  omit only known nonvisual labels/revision clocks, preserve every visual field.
+  Return actionable no-video-change feedback without relabeling immutable exports.
+- Retired unused vertical_engine.write_captions/_clock. Canonical measured cue
+  projection remains; all vertical painting uses the original pinned painter.
+  Inactive historical frontend provenance is preserved, not mounted as a second
+  editor or silently removed from audit records.
+
+Impact/protection: gallery and editor media → existing preview cache/range delivery;
+editor shell → original component hierarchy; visual identity → vertical_edits
+transaction/idempotency. No changes to editorial selection, transcript authority,
+native16:9, shared models, ScheduleMaster, publishing, owner approval or storage
+allocation. Roll back code to b5a687; no data migration or retained-media rewrite.
+
+Local evidence:44 affected contract/revision/caption tests passed;18 Chromium
+rendered-editor workflows passed including360/390/430/1365, undo/redo, save, exact
+export admission, covers and owner-state protection. WebKit/release gates remain
+required at the exact candidate. Existing real-footage style/framing/cover renders
+from PR147 are reused because the renderer and upstream source bytes are unchanged.
+
+Acceptance still required: exact-head CI; controlled release; current owner URL;
+one retained unsubmitted canary through actual render/retention/playback/cover;
+physicaliPhone; genuinely fresh-source autonomous qualification. Source34–36 local
+footage is verified available. The source-preview preparation adapter still only
+reports local availability: on-demand interactive restoration after source cleanup
+is an outstanding workflow gap, not proof of missing retained Drive footage.
+Existing explicit render recovery remains available. Do not retain full source
+indefinitely for editorial review or trigger a new acquisition to hide this gap.
+No owner approval, scheduling or publication was performed in local verification.

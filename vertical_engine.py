@@ -125,33 +125,8 @@ def caption_pages(cues,overrides=None):
     return [{**p,'text':corrections.get(p['id'],p['text']),'original':p['text']} for p in pages]
 
 
-def _clock(t):
-    n=round(t*100);return f'{n//360000}:{n//6000%60:02}:{n//100%60:02}.{n%100:02}'
-
-
 def caption_margin(style):
     return round(420-resolve_caption_appearance(style).position_offset_frac*1920)
-
-
-def write_captions(path,cues,style,overrides=None):
-    look=resolve_caption_appearance(style)
-    # Common interior caption region; destination-overlay acceptance remains required.
-    header='[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n'
-    header+='[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n'
-    margin=caption_margin(style)
-    font=look.ass_font_override or 'DejaVu Sans'
-    header+=f'Style: Default,{font},{round(52*look.size_scale)},{look.ass_primary},{look.ass_outline_colour},{look.ass_back_colour},1,{look.ass_border_style},3,0,2,120,220,{margin},1\n'
-    header+='[Events]\nFormat: Layer,Start,End,Style,Text\n'
-    groups=caption_pages(cues,overrides)
-    for group in groups:
-        a,b,text=group['start'],group['end'],group['text']
-        from autoclip_components.caption_chunks import _esc
-        from autoclip_components.caption_layout import lines_for
-        lines=lines_for(text,(1080-120-220)/(52*look.size_scale))
-        safe=r'\N'.join(_esc(line) for line in lines)
-        header+=f'Dialogue: 0,{_clock(a)},{_clock(b)},Default,{safe}\n'
-    Path(path).write_text(header,encoding='utf-8')
-    return len(groups)
 
 
 _STREAM_LOCK = threading.Lock()

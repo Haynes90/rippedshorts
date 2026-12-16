@@ -16,6 +16,7 @@ const root=process.argv[2];const esbuild=require(require.resolve('esbuild',{path
 const built=await esbuild.build({entryPoints:[path.join(root,'autoclip_components/upstream_studio/frontend/src/features/studio/api.ts')],bundle:true,write:false,format:'cjs',platform:'node'});
 const sandbox={module:{exports:{}},exports:{},console,URLSearchParams,crypto:{randomUUID:()=> 'save-correlation'},window:{RippedEngineConfig:{base:'/api/ripped-shorts/review/isolated/clip/existing:short:1/engine',scope:'scope',readonly:false,frozen:false}}};
 vm.runInNewContext(built.outputFiles[0].text,sandbox);const api=sandbox.module.exports.studioApi;
+assert.equal(api.compatibleSource('scope','retained'),api.source('scope'),'Readiness must not reload unchanged retained footage');
 const draft={id:'draft',revision:2};let calls=[];
 const workspace=(id)=>({drafts:[draft],jobs:[{job_id:id,draft_id:'draft',revision:2,status:'completed'}]});
 sandbox.fetch=async(url,options)=>{calls.push(options.method);return options.method==='POST'?{ok:false,status:409,json:async()=>({detail:'Approval or source gate blocked'})}:{ok:true,json:async()=>workspace('media-unrelated')};};

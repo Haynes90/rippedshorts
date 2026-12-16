@@ -84,7 +84,7 @@ def retained_export(rid,state,asset,job_id):
                 if not prior:raise ValueError('Historical revision identity is unavailable')
                 previous=prior.get('verified_clip') or prior['previous_clip'];receipt=_get(db,previous.get('media_receipt_id'),'retained_media')
                 if not receipt:raise ValueError('Historical media retention receipt unavailable')
-                return dict(drive_file_id=receipt['remote']['clip_id'],size=receipt['expected']['bytes'],sha256=receipt['expected']['output_sha256'])
+                return dict(drive_file_id=receipt['remote']['clip_id'],size=receipt['expected']['bytes'],sha256=receipt['expected']['output_sha256'],vertical_playback=True)
             audit=_get(db,'vertical-edit:'+job_id,'vertical_edit')
             done=_get(db,'vertical-edit:'+job_id+':success','vertical_success')
         if not audit or audit.get('request_id')!=rid or audit.get('asset_id')!=asset or not done:raise ValueError('This exact completed revision is unavailable')
@@ -92,7 +92,7 @@ def retained_export(rid,state,asset,job_id):
     receipt_id=clip.get('media_receipt_id')
     with evidence.database() as db:receipt=_get(db,receipt_id,'retained_media') if receipt_id else None
     if not receipt:raise ValueError('Immutable retained media receipt is required')
-    return dict(drive_file_id=receipt['remote']['clip_id'],size=receipt['expected']['bytes'],sha256=receipt['expected']['output_sha256'])
+    return dict(drive_file_id=receipt['remote']['clip_id'],size=receipt['expected']['bytes'],sha256=receipt['expected']['output_sha256'],vertical_playback=True)
 
 def config(rid,state,asset,token,readonly=False):
     data,workspace=view(rid,state,asset,token,readonly)

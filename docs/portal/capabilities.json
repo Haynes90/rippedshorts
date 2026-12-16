@@ -92,7 +92,8 @@
       "capability": "Video, sound, seeking and independent players",
       "intended_behavior": "Progressing video, decoded audio where supported, seek, pause/resume; only one active player.",
       "implementation": [
-        "mobile_review_ui.py"
+        "mobile_review_ui.py",
+        "studio_frontend/engine-entry.tsx"
       ],
       "upstream": [
         "retained request/media/transcript identity"
@@ -108,16 +109,18 @@
         "tests/test_export_sample_origin.py",
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
-        "tests/test_portal_studio.py"
+        "tests/test_portal_studio.py",
+        "tests/test_autoclip_delivery_contract.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: 25/25 HTTP 206 MP4 ranges; affected clip loaded, played and restarted in Chrome. Physical iPhone pending.",
+      "verification_status": "Baseline b5a687 preserved; workflow completion corrections locally verified, exact-head CI and current production acceptance pending. See AUTOCLIP_INTEGRATION latest checkpoint. Physical iPhone remains unverified.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",
         "Stateful source tail-seek false mismatch reproduced locally; same approved interval origin fixes it without reducing correlation threshold. Production affected-asset recovery remains separate."
       ],
-      "change_impact": "Legacy multi-shot concat signalled High 6.2 with 2000000 ticks/s. Verify retention before stream copying only this timing fault for playback. Set future multi-shot cadence explicitly. Compare decoded sound, frames and ranges. Physical iPhone acceptance is outstanding."
+      "change_impact": "Legacy multi-shot concat signalled High 6.2 with 2000000 ticks/s. Verify retention before stream copying only this timing fault for playback. Set future multi-shot cadence explicitly. Compare decoded sound, frames and ranges. Physical iPhone acceptance is outstanding.",
+      "observed_engine_deployment": "b5a687636b2ec407d6da1be465f5d2c47dada9ad"
     },
     {
       "id": "P05",
@@ -490,7 +493,8 @@
       "capability": "Desktop and mobile rendered layout",
       "intended_behavior": "Chromium/WebKit engine tests, no horizontal overflow; emulation is not physical iOS acceptance.",
       "implementation": [
-        "mobile_review_ui.py"
+        "mobile_review_ui.py",
+        "studio_frontend/engine-entry.tsx"
       ],
       "upstream": [
         "retained request/media/transcript identity"
@@ -508,12 +512,13 @@
         "tests/test_portal_studio.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Live desktop single-card layout verified; existing Chromium/WebKit CI passed. Physical mobile device pending.",
+      "verification_status": "Baseline b5a687 preserved; workflow completion corrections locally verified, exact-head CI and current production acceptance pending. See AUTOCLIP_INTEGRATION latest checkpoint. Physical iPhone remains unverified.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
       ],
-      "change_impact": "Use a single finished card for every brand, untitled imports, both aspect ratios and all review states. Show a transcript-based title, number, duration, aspect, player, navigation, Edit Video, expandable transcript and selection context. Preserve native comparisons without vertical processing."
+      "change_impact": "Use a single finished card for every brand, untitled imports, both aspect ratios and all review states. Show a transcript-based title, number, duration, aspect, player, navigation, Edit Video, expandable transcript and selection context. Preserve native comparisons without vertical processing.",
+      "observed_engine_deployment": "b5a687636b2ec407d6da1be465f5d2c47dada9ad"
     },
     {
       "id": "P19",
@@ -578,7 +583,6 @@
         "caption_review_web.py",
         "studio_editor.py",
         "studio_review_ui.py",
-        "studio_frontend/StudioEditor.tsx",
         "autoclip_project.py",
         "autoclip_routes.py",
         "autoclip_draft.py",
@@ -605,10 +609,11 @@
         "tests/test_portal_studio.py",
         "tests/test_preview_vertical_slice.py",
         "tests/test_autoclip_project.py",
-        "tests/test_autoclip_engine_contract.py"
+        "tests/test_autoclip_engine_contract.py",
+        "tests/test_autoclip_delivery_contract.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Direct engine deployed; Short34/35 owner-URL main/export playback observed in Chromium/WebKit, exact owner/media/copy/scheduling preservation verified. See AUTOCLIP_INTEGRATION production checkpoint. Narrow retained-mode selector correction pending follow-up release; physicaliPhone and actual owner editing acceptance remain separate.",
+      "verification_status": "Baseline b5a687 preserved; workflow completion corrections locally verified, exact-head CI and current production acceptance pending. See AUTOCLIP_INTEGRATION latest checkpoint. Physical iPhone remains unverified.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -622,7 +627,7 @@
         "caption_style_parity_verified": true,
         "physical_iPhone_verified": false
       },
-      "observed_engine_deployment": "21b7870b9211f9c3b82baeb4b1c5df1780eb232a"
+      "observed_engine_deployment": "b5a687636b2ec407d6da1be465f5d2c47dada9ad"
     },
     {
       "id": "P22",
@@ -634,7 +639,6 @@
         "autoclip_components/caption_layout.py",
         "studio_editor.py",
         "studio_review_ui.py",
-        "studio_frontend/StudioEditor.tsx",
         "autoclip_project.py",
         "autoclip_routes.py",
         "autoclip_draft.py",
@@ -663,7 +667,7 @@
         "tests/test_autoclip_revision_recovery.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Direct engine deployed; Short34/35 owner-URL main/export playback observed in Chromium/WebKit, exact owner/media/copy/scheduling preservation verified. See AUTOCLIP_INTEGRATION production checkpoint. Narrow retained-mode selector correction pending follow-up release; physicaliPhone and actual owner editing acceptance remain separate.",
+      "verification_status": "Baseline b5a687 preserved; workflow completion corrections locally verified, exact-head CI and current production acceptance pending. See AUTOCLIP_INTEGRATION latest checkpoint. Physical iPhone remains unverified.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -677,7 +681,7 @@
         "caption_style_parity_verified": true,
         "physical_iPhone_verified": false
       },
-      "observed_engine_deployment": "21b7870b9211f9c3b82baeb4b1c5df1780eb232a"
+      "observed_engine_deployment": "b5a687636b2ec407d6da1be465f5d2c47dada9ad"
     },
     {
       "id": "P23",
@@ -690,7 +694,6 @@
         "caption_checkpoints.py",
         "studio_editor.py",
         "studio_review_ui.py",
-        "studio_frontend/StudioEditor.tsx",
         "autoclip_project.py",
         "autoclip_routes.py",
         "autoclip_draft.py",
@@ -721,13 +724,13 @@
         "tests/test_autoclip_revision_recovery.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Direct engine deployed; Short34/35 owner-URL main/export playback observed in Chromium/WebKit, exact owner/media/copy/scheduling preservation verified. See AUTOCLIP_INTEGRATION production checkpoint. Narrow retained-mode selector correction pending follow-up release; physicaliPhone and actual owner editing acceptance remain separate.",
+      "verification_status": "Baseline b5a687 preserved; workflow completion corrections locally verified, exact-head CI and current production acceptance pending. See AUTOCLIP_INTEGRATION latest checkpoint. Physical iPhone remains unverified.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
       ],
       "change_impact": "Frame selection had no visual feedback and retained stale editor eligibility. Seek the current verified video, preview artwork and refresh eligibility on reopening. Confirm only the selected materialized thumbnail through copy save. Original AutoClip coordinated editor and render/cover engine now use existing host ledger/worker/media receipts; Draft identity, source/cover clocks and revision guards are protected. Native16:9 and owner state remain unchanged.",
-      "observed_engine_deployment": "21b7870b9211f9c3b82baeb4b1c5df1780eb232a"
+      "observed_engine_deployment": "b5a687636b2ec407d6da1be465f5d2c47dada9ad"
     }
   ]
 }
