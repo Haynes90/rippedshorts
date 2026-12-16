@@ -220,3 +220,26 @@ def test_source_preparation_uses_existing_owner_guard_and_never_get_downloads(st
     state=read_state(r);state['schedule_requested_at']='retained-receipt';save_state(r,state)
     assert r['client'].post(url+'/studio/asset/source-preview',json={}).status_code==409
     assert prepare.call_count==1
+
+
+def test_private_caption_evidence_is_bounded_revision_bound_and_read_only(studio):
+    r=studio;state=read_state(r);clip=state['result']['segments'][0];a,b=clip['start'],clip['end']
+    state['topic_source_segments']=[dict(start=a-2,end=a+1,text='Before cut and selected words.',words=[dict(start=a+.1,end=a+.5,word='Selected')]),dict(start=b+10,end=b+20,text='Unrelated secret passage')]
+    save_state(r,state);before=read_state(r)
+    response=r['client'].get(r['engine']+'/studio/asset/subtitle-evidence');assert response.status_code==200
+    assert response.headers['cache-control']=='private, no-store' and response.headers['referrer-policy']=='no-referrer'
+    value=response.json();assert value['asset_id']=='existing:short:1' and value['bounds']==[a,b] and value['media_revision']
+    assert value['source']['edge_units'][0]['words'][0]['word']=='Selected'
+    assert 'Unrelated secret passage' not in response.text and read_state(r)==before
+    r['executor'].submit.assert_not_called()
+    assert r['client'].get(r['engine'].replace(r['token'],'invalid')+'/studio/asset/subtitle-evidence').status_code==404
+
+
+def test_caption_evidence_bounds_nested_values_before_copy_and_marks_invalid(studio):
+    import studio_editor
+    r=studio;s=read_state(r);c=s['result']['segments'][0];a,b=c['start'],c['end']
+    s['topic_source_segments']=[dict(start=a,end=b,text='x'*9000,speaker={'private':'unrelated nested data'},words=[dict(start=a,end=a+1,word='selected',speaker=['invalid'])]*300)]
+    proof=studio_editor.caption_evidence('existing',s,'existing:short:1')['source']['edge_units'][0]
+    assert len(proof['text'])==8000 and proof['words_truncated'] and len(proof['words'])==250
+    assert 'speaker' in proof['invalid_fields'] and 'speaker' not in proof
+    assert proof['words'][0]['word']=='selected' and proof['words'][0]['invalid_fields']==['speaker']

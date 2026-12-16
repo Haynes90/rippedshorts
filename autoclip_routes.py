@@ -3,7 +3,7 @@ import json,math,re,subprocess,hashlib
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
 from fastapi import APIRouter,Request,HTTPException,BackgroundTasks
-from fastapi.responses import HTMLResponse,Response,FileResponse
+from fastapi.responses import HTMLResponse,Response,FileResponse,JSONResponse
 import autoclip_project as project
 router=APIRouter()
 PREFIX='/api/ripped-shorts/review/{token}/clip/{asset_id}/engine'
@@ -33,6 +33,9 @@ def read(token:str,asset_id:str,operation:str,request:Request):
     if cover_match and cover_match[1] not in {job['job_id'] for job in workspace['jobs'] if job['status']=='completed' and job['job_id']==workspace['jobs'][-1]['job_id']}:
         raise HTTPException(409,'Thumbnail media revision changed; select the current completed export')
     if operation=='studio/asset':return workspace
+    if operation=='studio/asset/subtitle-evidence':
+        try:return JSONResponse(__import__('studio_editor').caption_evidence(rid,state,asset_id),headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
+        except ValueError as exc:raise HTTPException(409,str(exc))
     if operation=='studio/asset/subtitles':return dict(cues=[dict(start=data['start']+c['start'],end=data['start']+c['end'],text=c['text'],source_page_id=c['id']) for c in data['cues']],line_limit=24)
     if operation=='studio/framing/status':return dict(status='installed',progress=100,message='Existing configured framing runtime',size_mb=0)
     if operation=='studio/asset/source-preview':return __import__('studio_source').status(rid,asset_id,data)

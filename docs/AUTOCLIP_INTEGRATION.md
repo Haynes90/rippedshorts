@@ -818,3 +818,22 @@ existing architectural boundaries; do not claim unqualified complete upstream pa
 Global Portfolio Standardv1.7 independent verification/checkpoint enforcement was
 installed and independently checked (13isolated controls plus actual idempotency).
 No autonomous production success or90% reliability target is inferred here.
+
+### Retained caption evidence and full-gate corrections
+
+Full Linux CI reproduced portal label/count and ordinary-watchdog integration
+regressions; corrected without relaxing assertions.88affected checks passed.
+A subsequent full gate exposed an old DOM fixture missing HTMLElement.dataset;
+the fixture now represents the actual DOM contract. All approval/version/lost-save
+assertions remain intact;27affected editor/persistence/evidence checks passed.
+Actual Chromium and WebKit gates passed before this fixture-only correction.
+
+Short35 shows a confirmed spelling mismatch and caption words absent from the
+final excerpt at both edges. Existing saved revision4 already fixes Epic Gardening
+and must be preserved. The precise raw timing cause remains unconfirmed: old API
+returned only constructed cues. A bounded private GET `studio/asset/subtitle-evidence`
+now exposes only this playable asset's retained candidate/source edge units and
+word timing with exact media/source identities, explicit truncation/invalid fields,
+private no-store headers and128KiB ceiling. It performs no write, model call,
+download or render; avoids a diagnostic worker interruption. Do not reconstruct
+missing timing or infer the specific root cause before retrieving this evidence.
