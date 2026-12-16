@@ -176,6 +176,55 @@ def test_actual_ffmpeg_to_retention_authenticated_playback_and_selection(preview
         (root/'review.json').write_text(json.dumps({'token':p['token'],'format':lane,'evidence':'synthetic_ffmpeg_not_production'}))
 
 
+    # The initial render alone cannot qualify the Studio's explicit revision path.
+    # Reuse this already verified Short and its retained boundary evidence, then
+    # exercise the real worker/FFmpeg and existing isolated Drive receipt path.
+    if lane == 'short':
+        import vertical_edits as edits
+        import vertical_engine as engine
+        import finished_clip_review as finished
+        before=p['read']()
+        old=next(c for c in finished.clips('request',before) if c['asset_id']==asset)
+        assert old['approval_current']
+        calls_before=p['reviewer'].call_count
+        monkeypatch.setattr(p['tg'],'SOURCE_DIR',p['tmp']/'sources')
+        monkeypatch.setattr(p['tg'],'_ensure_render_source',lambda *args:source)
+        monkeypatch.setattr(p['tg'],'_purge_expired_local_artifacts',Mock())
+        monkeypatch.setattr(__import__('vertical_covers'),'queue',Mock())
+        settings={'mode':'blurred','captions':False}
+        edit=edits.request('request',asset,dict(media_revision=old['media_revision'],version=0,settings=settings))
+        pending=p['read']()
+        assert next(c for c in finished.clips('request',pending) if c['asset_id']==asset)['media_revision']==old['media_revision']
+        edits.run('request',asset,edit['id'])
+        after=p['read']()
+        assert after['vertical_edits'][asset]['status']=='complete',after['vertical_edits'][asset]
+        revised=next(c for c in finished.clips('request',after) if c['asset_id']==asset)
+        assert revised['finished'] and revised['media_revision']!=old['media_revision']
+        assert not revised['approval_current']
+        assert revised['bounds']==old['bounds'] and revised['transcript']==old['transcript']
+        assert after['website_clip_reviews']==before['website_clip_reviews']
+        assert after['result']['segments'][1:]==before['result']['segments'][1:]
+        for field in ('copy_drafts','creator_approval','topic_result','topic_reviews'):
+            assert after.get(field)==before.get(field)
+        assert after['result']['segments'][0]['boundary_export_evidence']['full_decode']
+        assert engine.settings(after['result']['segments'][0]['vertical_settings'])==engine.settings(settings)
+        assert p['reviewer'].call_count==calls_before and render.call_count==2 and p['files'].create.call_count==2
+        assert not after.get('schedule_requested_at') and not after.get('schedule_master')
+        with TestClient(p['app']) as client:
+            delivered=client.get(base+'/clip/'+asset+'/media?rev='+revised['media_revision'])
+            assert delivered.status_code==200 and delivered.content==p['blobs'][revised['media_url'].split('/d/')[1].split('/')[0]]
+            assert revised['media_receipt_id']!=old['media_receipt_id']
+        # Decode the actual retained outputs, not merely container metadata or
+        # the saved settings, to prove that the visual revision changed pixels.
+        def decoded_video_hash(media_bytes):
+            return subprocess.check_output([ffmpeg,'-v','error','-i','pipe:0',
+                '-map','0:v:0','-f','streamhash','-hash','sha256','-'],input=media_bytes)
+        old_bytes=p['blobs'][old['media_url'].split('/d/')[1].split('/')[0]]
+        assert decoded_video_hash(old_bytes)!=decoded_video_hash(delivered.content)
+        edits.run('request',asset,edit['id'])
+        assert render.call_count==2 and p['files'].create.call_count==2
+
+
 def test_preview_receipts_survive_an_actual_fresh_python_process(previews):
     p=previews;recovery.generate_preview('request','short',0,p['source'])
     import sys,audio_master_handoff as storage
