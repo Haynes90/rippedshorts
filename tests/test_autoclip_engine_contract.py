@@ -101,3 +101,16 @@ def test_single_mode_never_selects_a_different_observed_speaker(tmp_path,monkeyp
     try:tracking.frame_observed(samples,0.,6.,.15,[],{},.2)
     finally:CURRENT.reset(token)
     assert samples==original and seen[0][0][0]['frontal']==[samples[0]['frontal'][0]]
+
+
+def test_portrait_source_audio_preflight_precedes_visual_render(tmp_path,monkeypatch):
+    import main,vertical_engine
+    calls=[]
+    def reject(*args,**kwargs):
+        calls.append(kwargs)
+        raise RuntimeError('9:16 source has no usable audio stream')
+    monkeypatch.setattr(main,'_assert_source_audio',reject)
+    monkeypatch.setattr(vertical_engine,'render',lambda *a,**kw:pytest.fail('Silent source must not enter encoder'))
+    with pytest.raises(RuntimeError,match='no usable audio stream'):
+        main.create_clip_file(tmp_path/'silent.mp4',.2,1.,tmp_path/'output.mp4')
+    assert calls==[dict(start=.2,duration=1.,aspect='9:16')]

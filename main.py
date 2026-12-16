@@ -961,6 +961,7 @@ def _assert_render_audio(
 
 
 def create_clip_file(video_path: Path, start: float, duration: float, output_path: Path, *, framing_mode=None) -> None:
+    _assert_source_audio(video_path,start=start,duration=duration,aspect='9:16')
     from vertical_engine import render, _CONTEXT
     context=_CONTEXT.get() or {}
     options=dict(context.get('vertical_settings') or {})
