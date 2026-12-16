@@ -4,6 +4,16 @@ import json,time,uuid
 import vertical_engine as engine
 
 
+def _failure_diagnostics(exc):
+    """Keep one bounded private diagnostic; never retain arbitrary response archives."""
+    from tools.export_preview_diagnostics import sanitized
+    value=sanitized(getattr(exc,'diagnostics',{}))
+    if not isinstance(value,dict):return {'unavailable':True}
+    size=len(json.dumps(value,ensure_ascii=False).encode('utf-8'))
+    if size<=16384:return value
+    return {**{k:v for k,v in value.items() if k in {'category','assessment_id'} and isinstance(v,str) and len(v)<=256},'truncated':True,'original_bytes':size}
+
+
 def request(request_id,asset_id,body):
     from production_intelligence import database,identity,record
     from render_recovery import _state,asset_id as identify
@@ -73,7 +83,7 @@ def run(request_id,asset_id,edit_id):
     import hashlib
     owner=uuid.uuid4().hex;action='vertical-edit:'+asset_id+':'+edit_id
     if not leases.claim(DB_PATH,request_id,action,7200,owner=owner):return
-    token=None;original=None;old_review=None;error='';success=False;admitted=False;output=None;source=None;item=None;phase='admission';attempts=0
+    token=None;original=None;old_review=None;error='';success=False;admitted=False;output=None;source=None;item=None;phase='admission';attempts=0;failure_id=None
     try:
         with evidence.database() as db:
             recovery.preview_authority(db,request_id)
@@ -197,6 +207,18 @@ def run(request_id,asset_id,edit_id):
             tg._release_retained_preview_export(request_id,item,rendered,output)
     except Exception as exc:
         error=type(exc).__name__
+        if admitted:
+            try:
+                import traceback
+                with evidence.database() as db:
+                    if leases.renew_owned(db,request_id,action,owner,7200):
+                        failure_id='vertical-edit:'+edit_id+':failure:'+str(attempts)
+                        recovery._put(db,'vertical_failure',failure_id,dict(request_id=request_id,asset_id=asset_id,
+                            edit_id=edit_id,attempt=attempts,stage=phase,error_type=error,
+                            diagnostics=_failure_diagnostics(exc),
+                            frames=[dict(file=Path(f.filename).name,function=f.name,line=f.lineno) for f in traceback.extract_tb(exc.__traceback__)[-8:]]))
+            except Exception:
+                __import__('logging').getLogger(__name__).exception('Vertical failure evidence capture failed request=%s asset=%s',request_id,asset_id)
         __import__('logging').getLogger(__name__).error('Vertical revision held request=%s asset=%s stage=%s error_type=%s',request_id,asset_id,phase,error)
     finally:
         with evidence.database() as db:
@@ -206,6 +228,7 @@ def run(request_id,asset_id,edit_id):
                 if edit.get('id')==edit_id and not success:
                     transient=error in {'Timeout','ReadTimeout','ConnectTimeout','ConnectionError','TimeoutError'} and phase in {'source_access','media_retention'} and attempts<3
                     edit.update(status='pending' if transient else 'held',error_type=error,failure_stage=phase,action='Automatic receipt-based recovery pending' if transient else 'Previous media is preserved. Resolve the reported stage before another revision request')
+                    if failure_id:edit['failure_evidence_id']=failure_id
                     latest['result']['segments'][edit['index']]=rollback
                     if old_review is None:latest.setdefault('candidate_reviews',{}).pop(str(edit['index']),None)
                     else:latest.setdefault('candidate_reviews',{})[str(edit['index'])]=old_review

@@ -656,3 +656,60 @@ receipt; for legacy initial media, project its verified framing settings rather
 than held settings. Preserve failed drafts and prevent unchanged retries. Missing
 completed-export identity requires reconciliation, not a guessed baseline. No
 production attempt was made with the defective new guard.
+
+### PR149 production result and material audio-contract decision
+
+PR149 final head dc92efa51db5732aa8ca868f28a2bcd12077f689 passed all six gates:
+1294tests/35skips/60subtests plus Chromium/WebKit, real render, media and index.
+Merged/deployed12e7fd9dff5b5d9004bc8672e83210119bfe1952, deployment
+a5ae4520-da88-42fc-ad97-a57839ca714b. One worker, normal startup, /data, automatic
+deployment false, same configuration fingerprint and all94previews/owner fields
+preserved. Registered native index checkout was fast-forwarded and refreshed.
+
+Actual owner URL observation: Shorts34/35 main and original-editor exports advance,
+seek and pause/resume in Chromium and WebKit at360/390/430/1365 with no overflow.
+Chromium decodes audio; this Windows WebKit exposes no audio counters. Static34
+now serves High4.1/faststart/206 instead of High6.2, through existing lossless remux;
+retained source checksum/revision is unchanged. PhysicaliPhone remains unverified.
+
+One authorized unsubmitted Short36 canary saved a caption/framing draft and one
+explicit background render; navigation/refresh did not cancel it. The revision
+held at render_export/BoundaryReviewRequired after56.96seconds. Previous media,
+all25source previews, metadata and owner decisions remain intact; saved draft is
+retained. A separate mutation-blocked browser check actually played the prior
+video and decoded its audio after the failure. No retry, approval, scheduling or
+publication followed. Minimum sampled free space2023903232bytes/4838498304;
+this is a sampled minimum, not a continuous peak measurement. No new acquisition,
+transcription, selection or paid model request was initiated.
+
+Production retained only the exception class, not BoundaryReviewRequired details;
+the exact historic reason is unavailable. A7.5second local audio-only replay of
+the retained exact source/cut and original AutoClip audio filters establishes a
+specific compatibility mechanism: original loudness normalization yields start
+correlation0.97543 against the required0.985; plain resampling passes0.99725start
+and0.99997end. No threshold was changed. This is a controlled local reproduction,
+not recovered production exception evidence. Upstream audio also rounds74.161772s
+to74.166667s at30fps; the plain comparison passes, so rounding is not established
+as the canary failure cause. Do not invent historical diagnostics or retry unchanged.
+
+AutoClip's original loudness processing and Ripped's raw-source waveform contract
+need an explicit integration decision: preserve normalization with an independently
+validated normalized-source comparison, or intentionally bypass normalization for
+source-dynamics preservation. Both must retain strict timing/speech checks and
+the existing correlation requirement. Material departures require owner approval;
+neither audio behavior nor verification requirements were changed in production.
+
+Independent confirmed correction prepared in draft: capture sanitized, bounded
+render failure details and traceback identifiers in the existing fenced ledger;
+expose only identity-joined machine codes/numeric measurements through the existing
+two-secret operator interface. Missing historical details remain explicitly absent.
+17affected diagnostic/recovery/status tests and the added size-bound test pass.
+No new service, queue, provider or unrestricted response archive. This diagnostics
+patch is not deployed; full exact-head gates remain required before any release.
+
+Overall engine acceptance remains FAILED/INCOMPLETE. Actual revised playback,
+production thumbnail completion, on-demand interactive source restoration after
+cleanup, physicaliPhone and fresh-source autonomous acceptance remain open. No90%
+reliability claim; the current work is engineering-assisted. Use the existing
+private WORKFLOW_* receipts and shared ALIGNMENT checkpoint; do not repeat completed
+renders, diagnostic capture or a portfolio audit.
