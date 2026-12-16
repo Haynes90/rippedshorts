@@ -1,0 +1,103 @@
+"""Host trust/fencing contracts around the unchanged pinned renderer; no providers."""
+import copy,importlib,json,sys
+from pathlib import Path
+import pytest
+import autoclip_engine as host
+from autoclip_components.engine_context import current
+from autoclip_components.engine_imports import install,PREFIX
+
+def draft():
+ return dict(id='draft',title='Retained fixture',hook='',scenes=[dict(id='scene',label='Verified passage',start=1.,end=3.,evidence='Retained verified boundary')],language='source',aspect='portrait',layout='crop',subtitles=False,original_audio=True,revision=1,updated_at='',origin='fixture')
+
+def test_engine_requires_an_explicit_host_context():
+ with pytest.raises(RuntimeError,match='authorized Ripped'):current()
+
+@pytest.mark.parametrize('field,value',[
+ ('aspect','landscape'),('aspect','original'),('language','en'),
+ ('audio_tracks',[{'id':'unexpected'}]),('html_template','remote'),
+ ('creator_pack',{'camera_path':'external'}),('caption_mask',[.1,.2]),('original_audio',False)])
+def test_host_rejects_other_authorities_before_loading_or_rendering(tmp_path,field,value):
+ data=draft();data[field]=value
+ with pytest.raises(ValueError):host.render('source',data,tmp_path/'output.mp4',ffmpeg='unused',ffprobe='unused',checkpoint=lambda:None)
+ assert not (tmp_path/'output.mp4').exists()
+
+def test_existing_media_is_never_overwritten(tmp_path):
+ output=tmp_path/'verified.mp4';output.write_bytes(b'previous verified media')
+ with pytest.raises(ValueError,match='overwrite'):host.render('source',draft(),output,ffmpeg='unused',ffprobe='unused',checkpoint=lambda:None)
+ assert output.read_bytes()==b'previous verified media'
+
+@pytest.fixture
+def renderer(monkeypatch):
+ install();module=importlib.import_module(PREFIX+'.services.studio.render')
+ monkeypatch.setattr(module,'_probe',lambda _:dict(duration=5.,video_duration=5.,width=1920,height=1080,fps=30.))
+ monkeypatch.setattr(module,'_clamp_scenes_to_video_stream',lambda model,_:model)
+ return module
+
+@pytest.mark.parametrize('fault',['degraded','changed_bounds','lost_ownership','missing_export'])
+def test_invalid_exports_cannot_replace_saved_media(tmp_path,monkeypatch,renderer,fault):
+ previous=tmp_path/'previous.mp4';previous.write_bytes(b'previous verified media');output=tmp_path/'new.mp4';calls=[]
+ def checkpoint():
+  calls.append(1)
+  if fault=='lost_ownership' and len(calls)>1:raise RuntimeError('Lease ownership transferred')
+ def encode(*args,**kwargs):
+  path=current().directory/'output/studio/revision.mp4';path.parent.mkdir(parents=True)
+  if fault!='missing_export':path.write_bytes(b'new export')
+  return dict(warnings=['captions degraded'] if fault=='degraded' else [],preview_timeline=[[1.,2. if fault=='changed_bounds' else 3.,0.]])
+ monkeypatch.setattr(renderer,'render_draft',encode)
+ with pytest.raises((ValueError,RuntimeError)):host.render('source',draft(),output,ffmpeg='unused',ffprobe='unused',checkpoint=checkpoint)
+ assert previous.read_bytes()==b'previous verified media' and not output.exists()
+ with pytest.raises(RuntimeError):current()
+
+def test_imports_are_namespaced_and_independent_application_is_unavailable():
+ install();importlib.import_module(PREFIX+'.services.studio.models')
+ assert 'backend' not in sys.modules
+ with pytest.raises(ImportError,match='outside the engine boundary'):importlib.import_module(PREFIX+'.services.studio.jobs')
+
+def test_exact_frontend_dependencies_and_lock_are_consistent():
+ root=Path(__file__).resolve().parents[1];package=json.loads((root/'studio_frontend/package.json').read_text());lock=json.loads((root/'studio_frontend/package-lock.json').read_text());manifest=json.loads((root/'autoclip_components/upstream_studio/PROVENANCE.json').read_text())
+ for name,version in manifest['required_frontend_packages'].items():
+  expected=manifest.get('security_overrides',{}).get(name,{}).get('version',version)
+  assert package['dependencies'][name]==expected==lock['packages']['']['dependencies'][name]==lock['packages']['node_modules/'+name]['version']
+
+
+def test_original_detection_and_export_consume_same_verified_camera_input(tmp_path,monkeypatch):
+    from autoclip_components.engine_context import CURRENT,Context
+    install();framing=importlib.import_module(PREFIX+'.services.studio.framing');calls=[];checks=[]
+    monkeypatch.setattr(framing._subprocess,'run',lambda command,**kw:calls.append(command))
+    token=CURRENT.set(Context(tmp_path,'configured','configured',lambda:checks.append(True),source_region=(320,0,320,180)))
+    try:framing.subprocess.run(['configured','-i','retained.mp4','-vf','scale=480:-2','frame.jpg'])
+    finally:CURRENT.reset(token)
+    assert calls[0][4]=='crop=320:180:320:0,scale=480:-2' and checks==[True,True]
+
+def test_converted_original_serif_font_is_integrity_bound_and_not_runtime_dependency():
+    root=Path(__file__).resolve().parents[1];manifest=json.loads((root/'autoclip_components/upstream_studio/PROVENANCE.json').read_text())
+    import hashlib
+    for item in manifest['derived_assets']:
+        assert hashlib.file_digest((root/'autoclip_components/upstream_studio'/item['file']).open('rb'),'sha256').hexdigest()==item['sha256']
+        assert item['pin']==manifest['commit'] and len(item['sources'])>1
+    assert 'fonttools' not in (root/'requirements.txt').read_text().lower()
+
+
+def test_single_and_active_modes_preserve_original_detection(tmp_path):
+    from autoclip_components.engine_context import CURRENT,Context
+    install();framing=importlib.import_module(PREFIX+'.services.studio.framing')
+    model=importlib.import_module(PREFIX+'.services.studio.models')
+    fixture=json.loads((Path(__file__).parent/'fixtures/autoclip_two_person_scan.json').read_text())
+    data=draft();data['scenes'][0].update(start=0.,end=6.)
+    tracks={}
+    for mode in ('single','active'):
+        token=CURRENT.set(Context(tmp_path,'unused','unused',lambda:None,framing_mode=mode))
+        try:tracks[mode]=framing.auto_frame(tmp_path/'not-decoded.mp4',model.Draft.model_validate(data),fixture['width'],fixture['height'],scans=copy.deepcopy(fixture['scans']))['scenes'][0]['crop_track']
+        finally:CURRENT.reset(token)
+    assert len({p['crop_x'] for p in tracks['active'] if p['mode']=='crop'})>1
+    assert tracks['single']==[dict(start=0.,crop_x=.5,mode='fit')]
+
+def test_single_mode_never_selects_a_different_observed_speaker(tmp_path,monkeypatch):
+    from autoclip_components.engine_context import CURRENT,Context
+    install();tracking=importlib.import_module(PREFIX+'.services.studio.framing_parts.speaker_tracking')
+    seen=[];monkeypatch.setattr(tracking._original,'frame_observed',lambda *args:seen.append(args) or [])
+    samples=[dict(offset=0.,frontal=[dict(x=.2,w=.1,motion=1),dict(x=.8,w=.1,motion=2)],turned=[],wide=[])]
+    original=copy.deepcopy(samples);token=CURRENT.set(Context(tmp_path,'unused','unused',lambda:None,framing_mode='single'))
+    try:tracking.frame_observed(samples,0.,6.,.15,[],{},.2)
+    finally:CURRENT.reset(token)
+    assert samples==original and seen[0][0][0]['frontal']==[samples[0]['frontal'][0]]

@@ -10,9 +10,10 @@ pytestmark=pytest.mark.skipif(os.getenv('PORTAL_BROWSER_TESTS')!='1',reason='Ded
 def restored_mode(page):
     page.locator('[data-video-editor]>summary').first.click()
     from playwright.sync_api import expect
-    expect(page.get_by_label('Framing mode')).to_have_value('blurred')
-    value=page.get_by_label('Framing mode').input_value()
-    page.get_by_role('button',name='Return to clip',exact=True).click()
+    frame=page.frame_locator('[data-engine-frame]')
+    expect(frame.get_by_role('button',name='Blurred full frame',exact=True)).to_have_attribute('aria-pressed','true')
+    value='blurred'
+    frame.get_by_role('button',name='Return to clip',exact=True).click()
     return value
 
 
@@ -43,8 +44,9 @@ def test_single_clip_entry_swipe_drafts_refresh_and_player_controls(portal_serve
         assert page.locator('#workflow-test-status').count()==0
         page.locator('#caption-0').fill('Unsaved exact social caption 🌱')
         page.locator('[data-video-editor] summary').first.click()
-        page.get_by_label('Framing mode').select_option('blurred')
-        page.get_by_role('button',name='Return to clip',exact=True).click()
+        frame=page.frame_locator('[data-engine-frame]');frame.get_by_role('button',name='Blurred full frame',exact=True).click()
+        expect(frame.get_by_role('button',name='Saved',exact=True)).to_be_visible(timeout=10000)
+        frame.get_by_role('button',name='Return to clip',exact=True).click()
         video=page.locator('.clip-card:visible > video')
         video.evaluate('(v)=>{v.muted=true;return v.play();}')
         page.wait_for_function('document.querySelector(".clip-card:not([hidden]) video").currentTime>.1')
@@ -75,7 +77,8 @@ def test_single_clip_entry_swipe_drafts_refresh_and_player_controls(portal_serve
         if not page.locator('#batch-publishing').evaluate('(e)=>e.open'):page.locator('#batch-publishing summary').click()
         expect(page.locator('#creatorReview')).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-        assert read_state(r)==before and calls==[] and errors==[]
+        assert {k:v for k,v in read_state(r).items() if k!='autoclip_drafts'}==before and calls==[] and errors==[]
+        assert read_state(r)['autoclip_drafts']['existing:short:1']['draft']['ripped_framing_mode']=='blurred'
         browser.close()
 
 def test_approval_reveals_existing_copy_before_continuing(portal_server):

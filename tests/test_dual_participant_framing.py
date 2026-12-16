@@ -26,7 +26,7 @@ class DualParticipantFramingTests(unittest.TestCase):
         from unittest.mock import Mock,patch
         import cv2,vertical_engine as engine
         capture=Mock();capture.get.side_effect=[640,360]
-        with patch.object(cv2,'VideoCapture',return_value=capture), patch.object(engine,'speaker_regions',return_value=None), patch.object(engine.detect,'detect_cuts',return_value=[]), patch.object(engine.detect,'_grab_shot',return_value=[]):
+        with patch.object(cv2,'VideoCapture',return_value=capture), patch.object(engine,'speaker_regions',return_value=None), patch('autoclip_engine.auto_frame',return_value={'scenes':[{'crop_track':None,'crop_x':None,'faces':0}]}):
             proof=engine.plan(Path('isolated'),0,10,engine.settings())
         self.assertEqual(proof['points'],[dict(start=0,crop_x=.5,mode='fit')])
         from camera_layout import blurred_full_frame

@@ -6,6 +6,7 @@ on:
       - 'vertical_edits.py'
       - 'vertical_covers.py'
       - 'autoclip_components/**'
+      - 'autoclip_*.py'
       - 'tests/test_autoclip*'
       - 'tests/test_title_cover_selection.py'
       - 'schedule_route_gate.py'

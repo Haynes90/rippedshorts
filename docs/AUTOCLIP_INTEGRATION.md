@@ -1,6 +1,6 @@
 # AutoClip integration register — Ripped Shorts 9:16
 
-Status: PR139 deployed and preservation/live-control verification passed. Optional approved-cover transport and redundant-entry retirement are in controlled closeout. This register extends the existing Portfolio Engineering Standard and portal capability register, not a replacement playbook.
+Status: direct engine replacement is active and incomplete. PR139/normalized Studio remain historical deployed evidence; they are not proof of this engine replacement. The latest implementation checkpoint below is authoritative for outstanding work. This register extends the existing Portfolio Engineering Standard and portal capability register, not a replacement playbook.
 
 ## Pinned evidence and protected baseline
 
@@ -186,3 +186,296 @@ cases pass locally with one existing Windows audio limitation. The earlier isola
 Linux360WebKit click failure did not retain enough evidence to establish a unique
 cause; the expanded request/geometry assertions and exact-head CI remain required.
 No existing valid media was rerendered to investigate the browser failure.
+
+
+## Engine replacement directive — active, not accepted
+
+The owner supersedes the earlier host-reimplementation boundary. Applicable vertical
+editing/rendering/export/cover behavior must directly reuse pinned AutoClip as a
+coordinated system. Existing adapted Studio remains production baseline only until
+parity is proved. Do not describe the previous filter/preset integration as complete
+engine replacement. Native16:9 and the Ripped owner review shell remain protected.
+
+Pinned original editor, hooks, export state/poll/save queue, timeline/types and core
+render/cover modules are staged byte-for-byte in autoclip_components/upstream_studio.
+PROVENANCE.json records exact hashes and upstream-lock package versions. They are
+not wired, import-complete, runtime-qualified or deployed. The provenance regression
+only verifies source integrity; it cannot establish functional acceptance.
+
+Confirmed host lifecycle gaps: StudioEditor keeps initial data/current export and
+has no render-completion polling/selection. refreshClipReview marks a changed media
+revision stale; openStudio rejects a revision mismatch rather than selecting its
+completed export. Original useEditorExport/draftExportState/pollWorkspace/saveQueue
+provide the missing coordinated behavior and must replace, not duplicate, those paths.
+
+Read-only current owner gallery observation: Shorts34/35 both have complete v1 edits.
+Both verified exports played; toggling captions switched to retained source, played
+without a Chromium media error and made no production writes. This does not reproduce
+or disprove physicaliPhone failure. ENGINE_PLAYBACK_OBSERVATION retains exact revisions.
+
+Direct upstream component imports require more than previously authorized React-only
+dependencies: exact package list in PROVENANCE.json. No additional dependency install
+has been performed. Native download/telemetry/publishing/template-installer application
+boundaries must be mapped or disabled through explicit host adapters, never introduced
+as independent services. Upstream project-local JSON store is not adopted as a second
+source of truth: existing immutable ledger/worker/approval/storage boundaries must map
+to upstream Draft/Workspace/RenderJob contracts. Source transcription remains Ripped
+authority. Optional external cover generation must remain unreachable; reuse local
+frame/cover rendering. Never accept upstream clean-render fallback as success when
+requested captions/effects are absent. Independent Ripped media validation stays.
+
+Next implementation gate: approve required isolated frontend package installation;
+then wire original components through host adapters, replace worker render call with
+upstream render_draft, add visual frame/cover API adapters, and prove parity before
+retiring existing vertical implementations. No merge/deployment or new render occurred.
+
+
+### 2026-12-15 — authorized dependencies and direct-engine implementation checkpoint
+
+Branch `feat/autoclip-engine-direct`, base0035cc0c7bf940c65efcd8bddb1355d9a452e460.
+Production remains e840e4de5e71995203152ba4f00d67f166d8c69a; no service/config,
+owner decision, media, source, scheduling or publishing changes in this checkpoint.
+
+Six authorized upstream-lock frontend pins installed once in the existing isolated
+build environment, scripts disabled: antd5.27.4, axios1.21.1, i18next26.4.2,
+react-i18next17.0.14, react-router-dom6.30.6, zustand4.5.7. Completed `npm ls`
+passes; exact package/installed/lock versions agree. Lock SHA256
+1ceee86562fe8e6373005118fefb9d813d50f96b014f3a413114ad5ab2572461 remained
+unchanged during audit. Audit:1high/2moderate,0critical package findings, covering
+React Router advisories and existing esbuild development-server advisory. No audit
+fix or silent version changes. Fixed bounded internal router paths, no SSR and no
+esbuild server narrow reachability; final host/API security review is still required.
+
+Original StudioEditor, stage/inspector/topbar, saveQueue, pollWorkspace, persistence,
+framing/subtitle/playback/source-preview/export hooks and ExportCover now build as
+one coordinated editor in an isolated same-origin host entry. Full strict TypeScript
+check passes. The build metafile excludes PostHog, Tauri and independent publishing.
+Host compatibility modules replace application API, desktop, telemetry, installers
+and independent store boundaries. Nothing is mounted in the production portal yet.
+Original rendering/model/packaging/geometry/cover sources and licensed fonts are
+manifest-checked. Namespaced import adaptation avoids a global `backend` alias.
+
+Confirmed adapter requirements, reproduced locally: unique per-asset draft scope
+prevents local-cache collisions; authoritative latest export identity restores failed
+job visibility on reopen while retaining the previous completed video; the original
+topbar's clean-source shortcut must not bypass edits in source-preview mode; the
+original global border-box prerequisite prevents8px mobile input overflow. These
+are host adapters, not replacement editor implementations.
+
+17deterministic provenance/lock/authority/fencing/output-preservation tests pass.
+Isolated Chromium API-double acceptance passes autosave, one explicit render per
+click, background polling/completed-revision selection, failed-revision preservation,
+reload, actual visible frame images/selection and360/390/430/1280layouts. No page
+errors or horizontal overflow. This is not production database/worker acceptance.
+The API double initially altered a completed job when injecting a later failure;
+that fixture defect is corrected. Browser request cancellation during reload can
+produce a server-side ConnectionAbortedError; no browser/media failure was observed.
+
+One actual original-renderer control reused retained footage:35.232047s approved
+passage,1080x1920,35.233s export, full decode and6,752,000decoded PCM bytes,
+71.875s including verification, no renderer warnings or provider calls. Source SHA
+26a6fa17024822da2f7f509ad34db244771417fa4b2bc852bb0ac815036c559a; output SHA
+1760281ba3761037b7c16e96a5927b6bebb52e14e997f5b648654d16d4f2f2f2.
+Local ffprobe is absent: the probe boundary used measured OpenCV/FFmpeg facts;
+actual encoding/decode/audio ran. Production Docker already includes ffprobe.
+An initial missing atomic-file helper was detected after encoding; the incomplete
+host replacement was removed in favor of the original output_branding module with
+branding disabled. Original atomic replacement passes a deterministic file test.
+
+Visual inspection does NOT accept caption-style parity: podcast_en/pop emits inline
+accent/white resets that override selected color and can derive karaoke word times
+when exact words do not match edited text. Evaluate the original whole-cue classic
+path with retained measured cue identities; do not fabricate word timing or claim
+this control proves every caption preset. Preserve this export, do not rerender it.
+
+The original local cover_design.design generated an actual1080x1920cover from a
+selected1.5s frame in2.313s, SHA
+69c6e7e3517a3fa3b49a2cff33b75a5fc302b620938418e6055d88f2c294fd98.
+It used local Pillow13.0.0 already installed in the Codex runtime, zero image/vision
+providers and zero uploads. This does not prove all recipe styles, final confirmation
+or destination delivery.
+
+Release prerequisite: pinned AutoClip pyproject declares Pillow==13.0.0; current
+Ripped requirements omit Pillow. Its existing original title/cover modules import
+PIL, so production cannot import them reliably until this backend dependency is
+explicitly authorized for backend installation. A one-line requirements pin is prepared
+for review, not installed or deployed. The six-package frontend authorization does
+not authorize silently expanding the backend dependency set. No production install
+has been made. Reuse the existing local Pillow13.0.0 for tests.
+
+Outstanding implementation: durable Draft/Workspace/RenderJob projection over the
+existing SQLite ledger; authenticated host API/media/frame/cover adapters; connect
+explicit original-engine exports to existing vertical_edits lease/retention/receipt
+workflow; exact immutable export playback; whole-cue caption/style parity; all three
+framing controls/real outputs; native16:9 and owner-state regressions; WebKit and
+physical iPhone distinction; required CI and scoped release. Retire the old adapted
+9:16 engine only after parity. Do not deploy this incomplete branch. Production,
+ScheduleMaster, AudioMaster and current publishing behavior remain unchanged.
+
+Evidence retained in existing operator directory: ENGINE_NPM_COMPATIBILITY.json,
+ENGINE_NPM_AUDIT.json, ENGINE_IMPORT_IMPACT.json, ENGINE_PYTHON_IMPACT.json,
+ENGINE_TYPECHECK.txt, ENGINE_EDITOR_ACCEPTANCE.json, ENGINE_DIRECT_RENDER_ACCEPTANCE.json,
+ENGINE_DIRECT_COVER_ACCEPTANCE.json. Reuse their valid scope; do not reinterpret
+isolated fixtures or encoding as live owner acceptance or autonomous reliability.
+
+Index/checkpoint verification: existing CLI built the missing isolated branch index
+(364files,3181symbols,0parse failures), with the main MCP registration unchanged.
+Native impact_of(vertical_edits.py), find_refs(studio_editor.data), scoped source
+reads, TypeScript AST import closure and Python import impact informed adapters.
+Branch diff-impact against0035cc inspected145changed paths,133affected files;
+17unresolved paths are binary fonts/images with no symbol definitions. Dynamic
+callback/import boundaries were checked explicitly. Staged Git blobs for101pinned
+source/assets match recorded SHA256 exactly. Host-authored diff checks pass; four
+upstream font licenses retain original trailing spaces and publish_export retains
+an original final blank line. These pinned upstream bytes are not reformatted.
+
+
+## 2026-12-16 direct-engine integration acceptance checkpoint
+
+Production remains e840e4de5e71995203152ba4f00d67f166d8c69a, deployment
+3abebd8a-57b7-41f8-9028-1b840d602850. Read-only operator verification: one worker,
+normal startup, /data, automatic deployment false, config fingerprint
+1014f04b33116eeb93d851247a512be913ea4967700aba728f8db2fce881c9c1.
+Four protected galleries retain 23/20/26/25 previews (94 total); current TDOG
+893b78ec retains zero owner reviews. No production mutation, scheduling or publication.
+
+Implemented: original coordinated StudioEditor/Stage/Inspector/Topbar, playback,
+Draft persistence, save queue, workspace polling, export selection and visual cover
+components are now connected through the existing authenticated review API, generic
+SQLite evidence ledger, vertical_edits executor/leases and immutable Drive receipts.
+No AutoClip project store, application backend, installer, provider, transcription,
+publisher or secondary queue is enabled. Original source bytes remain manifest-bound.
+The custom vertical output/cover FFmpeg engines have been replaced with original
+render_draft and local cover planning/typesetting. Legacy media/settings and cached
+frontend assets remain compatible; old custom editor is not mounted by new pages.
+
+Confirmed adapter defects corrected: colon asset routing; source-to-output cover
+frame clock; stale thumbnail revision rejection; malformed gateway requests; exact
+saved Draft binding in export admission; background status persistence; editor close
+calling the read-and-refresh contract rather than resetting state with undefined;
+301–371px embedded mobile toolbar/transport overflow; unavailable cleaned source
+replacing a playable export; and distinct crop Drafts sharing a legacy render ticket.
+The optional vertical_draft_revision now participates in the existing render ticket
+and visual-only boundary rebind. Historical tickets without that field are unchanged.
+Verified legacy whole-camera regions are bound through Draft, source preview,
+original frame detection and original output graph; arbitrary regions are rejected.
+
+Pillow13.0.0 installed in the isolated backend, pip check clean, production pin ready.
+Frontend security exceptions: react-router-dom7.18.7 and esbuild0.25.0, same router/
+builder architecture; the other approved exact pins remain. Full npm audit reports
+zero findings. No lifecycle scripts/native installers/telemetry were enabled.
+Owner-authorized fonttools4.69.1/brotli1.2.1 are build-only. The pinned original serif
+WOFF2 subsets were verified, decompressed/merged into a6,343,008-byte TTF, SHA256
+a7aa503906d21b5f335fff2d4208d6ce366df5d4c57a21babd92b9cc1f1dd9e5.
+Exact original family-name binding was confirmed by FFmpeg fontselect; outlines and
+editorial content were not redesigned. Browser and renderer use the same bundled
+font data. Upstream's platform-specific Rounded family is unavailable on this host;
+its bundled sans fallback is explicit in the editor. This is not a distinct rounded
+face acceptance claim. SIL licenses and bundled dependency notices are preserved.
+
+Actual changed-condition retained-footage evidence:35.233s1080x1920 outputs, full
+decode and6,752,000 decoded audio bytes each. Whole-cue/crop18.906s; true serif
+caption17.813s; original single20.468s, active18.984s and blurred18.953s. One1.86s
+original scan was reused. Single and active produced the same crop track for this
+passage; this does not demonstrate an actual speaker switch. Five local original
+cover recipes generated1080x1920 images in under0.6s each. Zero provider calls or
+uploads in these controls. Local ffprobe is absent: only its probe boundary used
+actual OpenCV/FFmpeg measurements; actual encode/decode/audio ran. Linux CI's real
+FFprobe gate remains required and now extends the preserved real-render regression
+through original Draft save, worker, receipt, exact completed export and stale approval.
+
+Local evidence:29 contract/provenance tests passed;43 affected identity/boundary/
+recovery tests passed with2 local FFprobe skips;46 prior affected component tests
+passed with2 such skips. Eleven original-editor browser tests passed in Chromium
+and WebKit at360/390/430/1365, including save/refresh, background admission, previous
+media preservation, frozen protection, original frame images/cover confirmation,
+native16:9 isolation and owner-state preservation. Five WebKit shell/navigation/
+progressive-approval tests passed. Additional crop-gesture/style/undo and cleaned-
+source cases are being verified; do not treat earlier runs as coverage of later edits.
+Strict TypeScript and reproducible bundle checks passed. Final CI/release not yet run.
+
+Index evidence: native find_symbol(_ensure_render_source), impact_of(vertical_edits)
+and impact_of(preview_ticket) plus branch CLI update/impact and scoped caller/tests
+reads informed host adapters. The TypeScript graph has name-collision edges, so
+actual imports/build metafile independently establish the module boundary. Main MCP
+registration remains unchanged. No cross-application contract changed; ScheduleMaster
+and AudioMaster deployments/configuration are untouched.
+
+Remaining gates: final affected tests, source-region browser equivalence, active-
+speaker switching on a passage with demonstrated speaker changes, final diff/index
+impact, exact-head CI, scoped production release/preservation/playback. Physical
+iPhone and owner-authorized destination thumbnail receipt remain separate pending
+acceptance. A cleaned full source is not downloaded on editor open; the previous
+export stays playable, Draft edits persist, and explicit rendering uses existing
+source recovery. Interactive source preview needs retained/recovered source bytes.
+No autonomous reliability success is counted from this engineering-assisted work.
+
+Evidence lives in the existing operator directory: ENGINE_PRODUCTION_BASELINE_CURRENT,
+ENGINE_GALLERIES_CURRENT, ENGINE_NPM_AUDIT_AFTER, ENGINE_WHOLE_CUE_ACCEPTANCE,
+ENGINE_SERIF_CAPTION_ACCEPTANCE, ENGINE_FRAMING_ACCEPTANCE, ENGINE_COVER_RECIPES_ACCEPTANCE,
+ENGINE_FONT_CONVERSION and ENGINE_SERIF_PROBE JSON receipts. Reuse matching artifacts.
+
+
+Additional final-gate findings: source portrait sizing inside an indefinite-height
+fieldset resolved to zero width/font size. An explicit aspect-derived width fixes
+actual visible captions/crop interaction; the browser test now asserts nonzero stage
+dimensions and performs a real pointer drag, caption appearance changes and Undo/
+Redo before checking persisted values. A known4xx export rejection cannot reconcile
+against unrelated legacy media, and ambiguous export readback requires a genuine
+admitted original-engine job. Prior completed original-engine revision numbers are
+resolved from the existing immutable success/audit pair while a newer edit is pending.
+The frontend HTTP adapter fault-injection test runs in the existing browser gate.
+The converted font is reproducible offline using tools/convert_autoclip_font.py and
+the recorded original subset hashes; no build-tool package ships in production.
+
+
+### Final framing and release-gate checkpoint
+
+The retained six-second two-person control demonstrated real active-speaker changes
+(crop centres0.837 to0.517 at3.3s; original scanner/tracker). It also reproduced a
+host mode-binding defect: ambiguous Single Speaker incorrectly followed the same
+changes. The adapter now feeds only the original selected speaker's observations
+to the original tracker; no confident speaker uses its existing full-frame fallback.
+No new detection/tracking algorithm or threshold was introduced. Both regression
+checks failed before and pass after correction; all20 engine contract tests pass.
+The corrected single export decoded fully with1,152,000 audio bytes in5.312s, SHA256
+2004c455fae680a44689e367663b83658b426ec45b25aecc22501f0578ff01f6.
+The unchanged active export SHA256 is
+4a9cd25ffb1adaae39692a73a0589a40564664adee05932f24ac6f36f3f33184.
+These are isolated retained-footage controls, not new owner assets or approvals.
+
+The final local suite recorded1267 passes,35 skips,60 subtests and six failures.
+Three exposed adapter/test-boundary issues plus one iframe-reload regression, all
+corrected and verified by focused checks. The actual render needs Linux FFprobe;
+two storage lifecycle failures reproduce on untouched main0035 under this Windows
+host. They remain visible; no storage safeguards or assertions were changed.
+The existing real-render CI test is extended through the original Draft/export,
+worker/retention receipt and exact completed revision without removing old checks.
+
+An isolated environment compatibility blocker (FastAPI0.165.1 with OpenTelemetry
+API1.46.0) failed before endpoint execution. Verified upstream patch0.165.2 fixes
+the positional logger call (fastapi/fastapi#16881); only that existing isolated
+dependency was patched, pip check passes, and no exporter was enabled. This is not
+an AutoClip or portal defect. Production requirements are otherwise unchanged.
+
+Final branch-index queries cannot resolve the newly introduced namespaced adapter
+edges. Scoped original pipeline imports and the build metafile verify actual
+consumers. Framing changes affect only applicable portrait modes. Source boundaries,
+16:9 selection/rendering, copy, review decisions, ScheduleMaster and AudioMaster
+contracts are protected. Release CI and production effectiveness remain required.
+
+
+Final affected gates:13 WebKit tests passed (including ambiguous export admission,
+360/390/430/1365 layouts, actual crop gesture, caption style/text/Undo/Redo, durable
+save, background export/navigation, previous revision, visual covers and cleaned
+source). Five changed Chromium cases passed; earlier unchanged gate results remain
+applicable.33 engine/project/provenance checks pass. A reproduced embedded JSON
+script-termination defect is corrected by escaping '<' as a JSON Unicode escape;
+the failing trust-boundary regression now passes. Strict TypeScript and byte-exact
+bundle checks pass (836877 JS bytes,110845 CSS bytes,1514 modules, no forbidden
+application/telemetry/publisher dependencies). npm audit reports zero findings.
+107 original pinned source blobs pass manifest integrity verification.
+
+Exact-head remote CI, controlled deployment and production effectiveness have not
+yet run at this checkpoint. Physical iPhone acceptance remains unavailable; WebKit
+coverage is not a physical-device claim. No scheduling/publication was performed.

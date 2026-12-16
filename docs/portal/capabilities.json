@@ -578,7 +578,12 @@
         "caption_review_web.py",
         "studio_editor.py",
         "studio_review_ui.py",
-        "studio_frontend/StudioEditor.tsx"
+        "studio_frontend/StudioEditor.tsx",
+        "autoclip_project.py",
+        "autoclip_routes.py",
+        "autoclip_draft.py",
+        "autoclip_engine.py",
+        "studio_frontend/engine-entry.tsx"
       ],
       "upstream": [
         "retained source/transcript",
@@ -598,15 +603,25 @@
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
         "tests/test_portal_studio.py",
-        "tests/test_preview_vertical_slice.py"
+        "tests/test_preview_vertical_slice.py",
+        "tests/test_autoclip_project.py",
+        "tests/test_autoclip_engine_contract.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: 20/20 vertical editor projections identity-matched and source available; source preview visibly changed. Local real revised-export regression passed using isolated provider.",
+      "verification_status": "Direct original-engine host integration locally verified; see Dec16 AUTOCLIP_INTEGRATION checkpoint. Final exact-head CI and production release pending; last_verified_deployment remains historical.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
       ],
-      "change_impact": "The unchanged verified player hid edits and ignored speaker selection. Draft mode follows retained shot positions, supports single, active, automatic, blurred and manual drag or slider. Re-detect only on an explicit render. Verify interactive changes, restore, pending and revision guards."
+      "change_impact": "The unchanged verified player hid edits and ignored speaker selection. Draft mode follows retained shot positions, supports single, active, automatic, blurred and manual drag or slider. Re-detect only on an explicit render. Verify interactive changes, restore, pending and revision guards. Original AutoClip coordinated editor and render/cover engine now use existing host ledger/worker/media receipts; Draft identity, source/cover clocks and revision guards are protected. Native16:9 and owner state remain unchanged.",
+      "engine_replacement_checkpoint": {
+        "status": "incomplete_not_deployed",
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "regression": "tests/test_autoclip_engine_contract.py",
+        "production_baseline_unchanged": true,
+        "caption_style_parity_verified": false,
+        "physical_iPhone_verified": false
+      }
     },
     {
       "id": "P22",
@@ -618,7 +633,12 @@
         "autoclip_components/caption_layout.py",
         "studio_editor.py",
         "studio_review_ui.py",
-        "studio_frontend/StudioEditor.tsx"
+        "studio_frontend/StudioEditor.tsx",
+        "autoclip_project.py",
+        "autoclip_routes.py",
+        "autoclip_draft.py",
+        "autoclip_engine.py",
+        "studio_frontend/engine-entry.tsx"
       ],
       "upstream": [
         "retained source/transcript",
@@ -636,15 +656,26 @@
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
         "tests/test_portal_studio.py",
-        "tests/test_preview_vertical_slice.py"
+        "tests/test_preview_vertical_slice.py",
+        "tests/test_autoclip_project.py",
+        "tests/test_autoclip_engine_contract.py",
+        "tests/test_autoclip_revision_recovery.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: 20/20 vertical editor projections returned measured caption cues; live caption toggle, color and position changed. Local real revised-export regression passed using isolated provider.",
+      "verification_status": "Direct original-engine host integration locally verified; see Dec16 AUTOCLIP_INTEGRATION checkpoint. Final exact-head CI and production release pending; last_verified_deployment remains historical.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
       ],
-      "change_impact": "Caption corrections were invisible on the verified video. Seek to the changed cue, use the renderer margins and preview toggle, font, size, color, position and words without modifying transcript timing."
+      "change_impact": "Caption corrections were invisible on the verified video. Seek to the changed cue, use the renderer margins and preview toggle, font, size, color, position and words without modifying transcript timing. Original AutoClip coordinated editor and render/cover engine now use existing host ledger/worker/media receipts; Draft identity, source/cover clocks and revision guards are protected. Native16:9 and owner state remain unchanged.",
+      "engine_replacement_checkpoint": {
+        "status": "incomplete_not_deployed",
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "regression": "tests/test_autoclip_engine_contract.py",
+        "production_baseline_unchanged": true,
+        "caption_style_parity_verified": false,
+        "physical_iPhone_verified": false
+      }
     },
     {
       "id": "P23",
@@ -657,7 +688,12 @@
         "caption_checkpoints.py",
         "studio_editor.py",
         "studio_review_ui.py",
-        "studio_frontend/StudioEditor.tsx"
+        "studio_frontend/StudioEditor.tsx",
+        "autoclip_project.py",
+        "autoclip_routes.py",
+        "autoclip_draft.py",
+        "autoclip_engine.py",
+        "studio_frontend/engine-entry.tsx"
       ],
       "upstream": [
         "retained source/transcript",
@@ -677,15 +713,18 @@
         "tests/test_portal_browser.py",
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
-        "tests/test_portal_studio.py"
+        "tests/test_portal_studio.py",
+        "tests/test_autoclip_project.py",
+        "tests/test_autoclip_engine_contract.py",
+        "tests/test_autoclip_revision_recovery.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: CI passed; live owner-selected thumbnail delivery not independently verified.",
+      "verification_status": "Direct original-engine host integration locally verified; see Dec16 AUTOCLIP_INTEGRATION checkpoint. Final exact-head CI and production release pending; last_verified_deployment remains historical.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
       ],
-      "change_impact": "Frame selection had no visual feedback and retained stale editor eligibility. Seek the current verified video, preview artwork and refresh eligibility on reopening. Confirm only the selected materialized thumbnail through copy save."
+      "change_impact": "Frame selection had no visual feedback and retained stale editor eligibility. Seek the current verified video, preview artwork and refresh eligibility on reopening. Confirm only the selected materialized thumbnail through copy save. Original AutoClip coordinated editor and render/cover engine now use existing host ledger/worker/media receipts; Draft identity, source/cover clocks and revision guards are protected. Native16:9 and owner state remain unchanged."
     }
   ]
 }

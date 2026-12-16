@@ -225,6 +225,37 @@ def test_actual_ffmpeg_to_retention_authenticated_playback_and_selection(preview
         assert render.call_count==2 and p['files'].create.call_count==2
 
 
+        # Direct original-engine integration: save canonical Draft, explicitly
+        # admit through existing worker, independently verify/retain, resolve the
+        # exact completed export through the same owner gateway. No new provider.
+        import autoclip_project
+        _,workspace=autoclip_project.view('request',after,asset,p['token'])
+        draft=workspace['drafts'][0]
+        draft.update(subtitles=True,ripped_framing_mode='single',layout='crop')
+        draft['packaging']['captions_enabled']=True
+        draft['caption_appearance'].update(font_preset='serif',color_preset='cinema_yellow')
+        draft['scenes'][0].update(crop_x=.7,crop_track=None)
+        saved=autoclip_project.save('request',asset,draft,p['token'])
+        job=autoclip_project.submit('request',asset,dict(draft_id='draft',revision=saved['revision'],snapshot=saved),p['token'])
+        assert job['admitted'] and job['status']=='queued'
+        edits.run('request',asset,job['job_id'])
+        final=p['read']();assert final['vertical_edits'][asset]['status']=='complete',final['vertical_edits'][asset]
+        current=next(c for c in finished.clips('request',final) if c['asset_id']==asset)
+        assert current['finished'] and not current['approval_current'] and current['media_revision']!=revised['media_revision']
+        assert current['bounds']==old['bounds'] and current['transcript']==old['transcript']
+        _,observed=autoclip_project.view('request',final,asset,p['token'])
+        assert observed['jobs'][0]['job_id']==job['job_id'] and observed['jobs'][0]['status']=='completed'
+        with TestClient(p['app']) as client:
+            export=client.get(base+'/clip/'+asset+'/engine/studio/asset/exports/'+job['job_id']+'/video')
+            assert export.status_code==200 and export.content==p['blobs'][current['media_url'].split('/d/')[1].split('/')[0]]
+        assert decoded_video_hash(export.content)!=decoded_video_hash(delivered.content)
+        assert p['reviewer'].call_count==calls_before and p['files'].create.call_count==3
+        edits.run('request',asset,job['job_id']);assert p['files'].create.call_count==3
+        for key in ('website_clip_reviews','copy_drafts','creator_approval','topic_result','topic_reviews'):
+            assert final.get(key)==before.get(key)
+        assert not final.get('schedule_requested_at') and not final.get('schedule_master')
+
+
 def test_preview_receipts_survive_an_actual_fresh_python_process(previews):
     p=previews;recovery.generate_preview('request','short',0,p['source'])
     import sys,audio_master_handoff as storage

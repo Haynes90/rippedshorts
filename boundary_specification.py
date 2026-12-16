@@ -696,7 +696,7 @@ def verify_export(source, output, start, end):
 
 def rebind_vertical_settings(source,original,candidate,state):
     """Reuse validated speech only for an exact visual-settings-only revision."""
-    if {k:v for k,v in original.items() if k!='vertical_settings'}!={k:v for k,v in candidate.items() if k!='vertical_settings'}:
+    if {k:v for k,v in original.items() if k not in {'vertical_settings','vertical_draft_revision'}}!={k:v for k,v in candidate.items() if k not in {'vertical_settings','vertical_draft_revision'}}:
         raise BoundaryReviewRequired('VISUAL_REVISION_CHANGED_SPEECH')
     spec=consume(source,original,'9:16')
     binding=deepcopy(spec['binding']);rid=binding['request_id'];asset=binding['asset_id']

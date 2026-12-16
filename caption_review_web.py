@@ -963,7 +963,9 @@ def _preview_response(artifact):
 def studio_static(filename: str):
     from pathlib import Path
     from fastapi.responses import FileResponse
-    if filename not in {'studio.js','studio.css','THIRD_PARTY_LICENSES.txt'}:raise HTTPException(status_code=404,detail='Editor asset unavailable')
+    fonts={'font-sans.ttf':'NotoSansSC-Medium.ttf','font-serif.ttf':'NotoSerifSC-Black.ttf'}
+    if filename in fonts:return FileResponse(Path(__file__).parent/'autoclip_components/upstream_studio/backend/assets/fonts'/fonts[filename],media_type='font/ttf',headers={'Cache-Control':'public, max-age=3600'})
+    if filename not in {'studio.js','studio.css','engine.js','engine.css','THIRD_PARTY_LICENSES.txt'}:raise HTTPException(status_code=404,detail='Editor asset unavailable')
     path=Path(__file__).parent/'static'/'studio'/filename
     return FileResponse(path,media_type='text/javascript' if filename.endswith('.js') else 'text/css' if filename.endswith('.css') else 'text/plain',headers={'Cache-Control':'no-cache'})
 
@@ -1586,3 +1588,8 @@ def workflow_status_by_request(request_id: str, x_schedule_master_secret: str = 
                 result['storage']=[dict(record_id=r['record_id'],payload=json.loads(r['payload'])) for r in rows
                     if identity(json.loads(r['payload']))==r['digest']]
         return result
+
+
+# Same application/authentication; no independent AutoClip service.
+from autoclip_routes import router as _autoclip_router
+router.include_router(_autoclip_router)

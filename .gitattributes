@@ -1,2 +1,6 @@
 studio_frontend/** text eol=lf
 static/studio/** text eol=lf
+# Preserve exact pinned upstream Git blob bytes, including license line endings.
+autoclip_components/upstream_studio/** -text
+autoclip_components/upstream_studio/**/*.ttf binary
+autoclip_components/upstream_studio/**/*.webp binary

@@ -1,44 +1,35 @@
-"""Studio frontend bridge; existing review APIs remain authoritative."""
-SCRIPT=r'''<link rel="stylesheet" href="/api/ripped-shorts/studio/studio.css"><script>
-let studioLoading=null;
-async function studioLibrary(){
- if(window.RippedStudio)return;
- if(!studioLoading)studioLoading=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/api/ripped-shorts/studio/studio.js';script.onload=resolve;script.onerror=()=>{studioLoading=null;reject(new Error('Editor could not load. Your video and drafts are preserved.'));};document.head.append(script);});
- await studioLoading;
-}
-async function editorData(asset){const response=await fetch('/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(asset)+'/editor',{cache:'no-store'});const data=await reviewJson(response);if(data.version!==1||data.asset_id!==asset)throw new Error('Editor identity changed. Refresh the saved review before editing.');return data;}
+"""Embedded original AutoClip engine in the established owner review shell."""
+SCRIPT=r'''<script>
+async function editorData(asset){const response=await fetch('/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(asset)+'/editor',{cache:'no-store'});return reviewJson(response);}
 async function openStudio(editor){
- if(!editor.open){editor.closest('.clip-card').dataset.studioOpen='0';editor.querySelectorAll('video').forEach(v=>v.pause());return;}
- const parent=editor.closest('.clip-card');parent.dataset.studioOpen='1';parent.querySelector(':scope > video')?.pause();
-
  const card=editor.closest('.clip-card'),asset=card.dataset.asset,host=editor.querySelector('[data-studio-root]');
- try{const data=await editorData(asset);await studioLibrary();if(data.media_revision!==card.dataset.mediaRevision)throw new Error('Video revision changed. Refresh before editing.');
-  card.querySelector('video')?.pause();editor.dataset.editVersion=data.edit_version;
-  window.RippedStudio.mount(host,data,{
-   key:'ripped-video:'+TOKEN+':'+asset+':'+data.media_revision,
-   save:(button,settings)=>saveVideoSettings(button,settings),
-   close:()=>{editor.querySelectorAll('video').forEach(v=>v.pause());editor.open=false;card.scrollIntoView({block:'start'});},
-   generateCover:async options=>{
-    const index=(state.items||[]).find(i=>i.asset_id===asset)?.index;
-    if(index!==undefined&&document.getElementById('title-'+index)?.value!==data.title)throw new Error('Save the publishing title first, then reopen the editor before generating its thumbnail.');
-    const body={options,media_revision:data.media_revision,video_title:data.title};
-    const response=await fetch('/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(asset)+'/cover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    try{await reviewJson(response);}catch(error){const latest=await editorData(asset);if(JSON.stringify(latest.cover_request?.cover_options)!==JSON.stringify(options)&&!(latest.cover_ready&&Object.keys(options).every(k=>latest.cover[k]===options[k])))throw error;}
-    for(let attempt=0;attempt<15;attempt++){const latest=await editorData(asset);if(latest.cover_request?.status==='held')throw new Error('Thumbnail preparation is held. Your current video and previous thumbnail are preserved.');if(latest.cover_ready&&Object.keys(options).every(k=>latest.cover[k]===options[k])){await refreshReviewState();return latest;}await new Promise(resolve=>setTimeout(resolve,2000));}
-    return editorData(asset);
-   },
-   selectCover:async()=>{
+ let frame=host.querySelector('iframe');
+ if(!editor.open){card.dataset.studioOpen='0';frame?.contentWindow?.postMessage({type:'ripped:pause'},location.origin);return;}
+ card.dataset.studioOpen='1';card.querySelector(':scope > video')?.pause();
+ if(frame){frame.contentWindow.postMessage({type:'ripped:resume'},location.origin);return;}
+ frame=document.createElement('iframe');frame.title='Edit Video with AutoClip';frame.dataset.engineFrame='1';frame.style.cssText='width:100%;height:1100px;max-height:85vh;border:0';frame.src='/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(asset)+'/engine';host.replaceChildren(frame);
+ const receive=async event=>{
+  if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
+  if(event.data?.type==='ripped:editor-close'){
+   frame.contentWindow?.postMessage({type:'ripped:pause'},location.origin);editor.open=false;card.dataset.studioOpen='0';
+   try{await readClipReview()}catch(_){};card.scrollIntoView({block:'start'});
+  }
+  if(event.data?.type==='ripped:confirm-cover'){
+   let message='';try{
     await refreshReviewState();const item=(state.items||[]).find(i=>i.asset_id===asset);
     if(!item||!item.cover_ready)throw new Error('Approve this clip and prepare a current thumbnail before confirming it.');
-    if(document.getElementById('title-'+item.index)?.value!==item.video_title)throw new Error('Save the publishing title before selecting its thumbnail.');
-    const control=document.getElementById('thumbnail-'+item.index);if(!control)throw new Error('Publishing fields are unavailable.');control.value=item.cover_receipt_id;control.dataset.title=item.video_title;control.disabled=false;control.checked=true;rememberDraft(item.index);
+    if(document.getElementById('title-'+item.index)?.value!==item.video_title)throw new Error('Save the publishing title before confirming the thumbnail.');
+    const control=document.getElementById('thumbnail-'+item.index);if(!control)throw new Error('Publishing fields are unavailable.');
+    control.value=item.cover_receipt_id;control.dataset.title=item.video_title;control.disabled=false;control.checked=true;rememberDraft(item.index);
     const saved=await saveAsset(item.index);const confirmed=(saved.review?.items||[]).find(i=>i.asset_id===asset);
-    if(!confirmed?.thumbnail_receipt_id)throw new Error('Thumbnail selection is not confirmed. Your publishing draft is preserved.');
-   }
-  });editor.dataset.studioMounted='1';
- }catch(error){host.textContent=error.message;editor.dataset.studioMounted='';}
+    if(!confirmed?.thumbnail_receipt_id)throw new Error('Thumbnail confirmation is uncertain. Reconcile saved copy before retrying.');
+    message='Thumbnail selection saved with this exact media and publishing title.';
+   }catch(error){message=error.message}
+   frame.contentWindow?.postMessage({type:'ripped:cover-result',message},location.origin);
+  }
+ };
+ window.addEventListener('message',receive);
 }
-
 async function rejectAndNext(asset){
  if(navigationSaves.has(asset))return navigationSaves.get(asset);
  const operation=(async()=>{if(await clipDecision(asset,'reject')===true)navigateReview(1);})().finally(()=>{navigationSaves.delete(asset);updateClipControls(clipParts(asset));});navigationSaves.set(asset,operation);updateClipControls(clipParts(asset));return operation;

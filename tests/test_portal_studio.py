@@ -1,81 +1,107 @@
-import copy,os
+"""Original AutoClip editor through the real authenticated host API/SQLite ledger."""
+import copy,os,re
 from unittest.mock import Mock
 import pytest
 from test_portal_browser import portal_server,tone_media,editor,review
 from test_finished_clip_review import read_state,save_state
-
 pytestmark=pytest.mark.skipif(os.getenv('PORTAL_BROWSER_TESTS')!='1',reason='Dedicated browser gate')
 
+@pytest.fixture
+def engine_portal(portal_server,monkeypatch,tone_media):
+    import autoclip_project,studio_editor,imageio_ffmpeg
+    monkeypatch.setenv('FFMPEG_BINARY',imageio_ffmpeg.get_ffmpeg_exe())
+    from fastapi.responses import FileResponse
+    r,url,calls=portal_server;s=read_state(r)
+    s['result']['segments'][0].update(start=0.,end=3.,duration=3.,words=[dict(start=0.,end=2.,text='Original complete thought.')])
+    save_state(r,s)
+    # Only external source/Drive IO is replaced. Auth, Draft, export admission,
+    # review and copy persistence use the actual application and SQLite.
+    monkeypatch.setattr(autoclip_project,'retained_export',lambda *_:dict(drive_file_id='isolated_retained_fixture'))
+    original=studio_editor.data
+    def data(*args,**kwargs):
+        result=original(*args,**kwargs);result['source_url']='/source?revision=fixture';return result
+    monkeypatch.setattr(studio_editor,'data',data)
+    monkeypatch.setattr(r['web'],'candidate_source_media',lambda *_:FileResponse(tone_media,media_type='video/mp4'))
+    executor=Mock();monkeypatch.setattr(r['tg'],'RENDER_EXECUTOR',executor)
+    return r,url,calls,executor
+
+def open_engine(page):
+    from playwright.sync_api import expect
+    page.locator('[data-video-editor]>summary').first.click()
+    frame=page.frame_locator('[data-engine-frame]');expect(frame.locator('.studio-wb')).to_be_visible(timeout=15000)
+    return frame
+
 @pytest.mark.parametrize('width',[360,390,430,1365])
-def test_studio_actual_edits_drafts_combined_request_and_return(portal_server,monkeypatch,width):
+def test_studio_actual_edits_drafts_combined_request_and_return(engine_portal,width):
     from playwright.sync_api import sync_playwright,expect
-    r,url,calls=portal_server;s=read_state(r);s['result']['segments'][0]['words']=[dict(start=10+i,end=10.8+i,text=w) for i,w in enumerate(['Original','complete','thought.'])];save_state(r,s)
-    original=r['client'].get('/api/ripped-shorts/review/'+r['token']+'/clip/existing:short:1/editor').json()['cues'][0]['original']
-    executor=Mock();monkeypatch.setattr(r['tg'],'RENDER_EXECUTOR',executor);before=read_state(r)
+    r,url,calls,executor=engine_portal;before=read_state(r)
     with sync_playwright() as pw:
-        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900});errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
-        page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort());page.goto(url,wait_until='load')
-        page.locator('[data-video-editor]>summary').first.click();expect(page.locator('[data-studio-ready]')).to_be_visible()
-        expect(page.get_by_label('Framing mode')).to_have_value('auto')
-        dimensions=page.locator('.studio-canvas').bounding_box();assert abs(dimensions['width']/dimensions['height']-9/16)<.01
-        page.get_by_label('Framing mode').select_option('single')
-        page.get_by_label('Manual horizontal crop').fill('0.7')
-        page.get_by_role('button',name='Burned-in captions',exact=True).click()
-        page.get_by_label('Caption font',exact=True).select_option('serif');page.get_by_label('Caption size',exact=True).select_option('large');page.get_by_label('Caption color',exact=True).select_option('cinema_yellow');page.get_by_label('Caption position',exact=True).select_option('upper')
-        page.get_by_text('Correct an individual caption',exact=True).click();page.get_by_label('Caption text 1').fill(original.upper())
-        page.get_by_role('button',name='Undo',exact=True).click();expect(page.get_by_label('Caption text 1')).to_have_value(original)
-        page.get_by_role('button',name='Redo',exact=True).click();expect(page.get_by_label('Caption text 1')).to_have_value(original.upper())
-        assert read_state(r)==before and executor.submit.call_count==0
-        page.get_by_role('button',name='Return to clip',exact=True).click();expect(page.locator('.clip-card:visible>video')).to_be_visible()
-        page.reload(wait_until='load');page.locator('[data-video-editor]>summary').first.click();expect(page.get_by_label('Framing mode')).to_have_value('single');expect(page.get_by_label('Manual horizontal crop')).to_have_value('0.7')
-        with page.expect_response(lambda response:response.url.endswith('/video-settings') and response.request.method=='POST') as submitted:
-            page.get_by_role('button',name='Generate Revised Preview',exact=True).click()
-        assert submitted.value.status==200
-        expect(page.locator('[data-studio-status]')).to_contain_text('Revised preview requested')
-        saved=read_state(r);options=saved['vertical_edits']['existing:short:1']['settings']
-        assert options['manual_crop']==.7 and options['style']['font_preset']=='serif' and options['style']['position_preset']=='upper'
-        assert list(options['caption_overrides'].values())==[original.upper()];assert executor.submit.call_count==1
-        for name in ['result','website_clip_reviews','copy_drafts']:assert saved[name]==before[name]
-        assert not saved.get('schedule_requested_at') and calls==[] and errors==[]
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900});errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url)
+        frame=open_engine(page);video=frame.locator('video')
+        video.evaluate('(v)=>{v.muted=true;return v.play()}');page.wait_for_timeout(300);assert video.evaluate('(v)=>v.currentTime')>.1;video.evaluate('(v)=>v.pause()')
+        frame.get_by_role('button',name='Source playback',exact=True).click()
+        frame.get_by_role('button',name='Single speaker',exact=True).click()
+        stage=frame.locator('.studio-wb-video-wrap.is-croppable');stage.scroll_into_view_if_needed();box=stage.bounding_box();assert box and box['width']>50 and box['height']>50
+        page.mouse.move(box['x']+box['width']*.5,box['y']+box['height']*.4);page.mouse.down();page.mouse.move(box['x']+box['width']*.7,box['y']+box['height']*.4,steps=5);page.mouse.up()
+        frame.get_by_role('button',name='Subtitles',exact=True).click()
+        frame.get_by_test_id('caption-appearance-toggle').click()
+        for name in ('Serif','Large','Cinema yellow','Upper'):frame.get_by_role('button',name=name,exact=True).click()
+        overlay=frame.locator('.studio-caption-primary');assert overlay.is_visible(),overlay.evaluate("e=>({font:getComputedStyle(e).fontSize,parents:[e,e.parentElement,e.parentElement.parentElement,e.parentElement.parentElement.parentElement].map(p=>({cls:p.className,w:p.getBoundingClientRect().width,h:p.getBoundingClientRect().height,style:p.getAttribute('style')}))})")
+        expect(frame.locator('.studio-caption-overlay')).to_have_css('color','rgb(255, 224, 76)')
+        assert 'RippedAutoClipSerif' in frame.locator('.studio-caption-overlay').evaluate('(e)=>getComputedStyle(e).fontFamily')
+        frame.get_by_label('Edit caption',exact=True).fill('CORRECTED COMPLETE THOUGHT.');frame.get_by_label('Edit caption',exact=True).blur()
+        frame.get_by_role('button',name='Undo',exact=True).click();expect(frame.get_by_label('Edit caption',exact=True)).to_have_value('Original complete thought.')
+        frame.get_by_role('button',name='Redo',exact=True).click();expect(frame.get_by_label('Edit caption',exact=True)).to_have_value('CORRECTED COMPLETE THOUGHT.')
+        frame.get_by_role('switch').first.click()
+        expect(frame.get_by_role('button',name='Saved',exact=True)).to_be_visible(timeout=10000)
+        saved=read_state(r)['autoclip_drafts']['existing:short:1']['draft']
+        assert saved['ripped_framing_mode']=='single' and saved['packaging']['captions_enabled'] is False
+        assert saved['packaging']['cues'][0]['text']=='CORRECTED COMPLETE THOUGHT.'
+        assert saved['caption_appearance']==dict(font_preset='serif',size_preset='large',color_preset='cinema_yellow',position_preset='upper')
+        assert saved['scenes'][0]['crop_track'][0]['crop_x']!=.5
+        assert executor.submit.call_count==0
+        frame.get_by_role('button',name='Export MP4',exact=True).click()
+        frame.get_by_role('button',name='Export preview',exact=True).click()
+        expect(frame.locator('video')).to_have_attribute('src',re.compile('/exports/media-'))
+        page.wait_for_function("fetch(document.querySelector('iframe').src+'/studio/asset').then(r=>r.json()).then(w=>w.jobs[0].status==='queued')")
+        assert executor.submit.call_count==1
+        frame.get_by_role('button',name='Return to clip',exact=True).click()
+        expect(page.locator('.clip-card:visible>video')).to_be_visible()
+        page.reload();frame=open_engine(page)
+        expect(frame.locator('video')).to_have_attribute('src',re.compile('/exports/media-'))
+        assert read_state(r)['autoclip_drafts']['existing:short:1']['draft']==saved
+        for key in ('result','website_clip_reviews','copy_drafts'):assert read_state(r)[key]==before[key]
+        assert not read_state(r).get('schedule_requested_at') and calls==[] and errors==[]
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        assert frame.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'),frame.locator('body').evaluate("()=>({width:innerWidth,scroll:document.body.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().width&&e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,right:e.getBoundingClientRect().right,text:e.textContent.slice(0,50)}))})")
         browser.close()
 
-
-def test_studio_frozen_explanation_and_horizontal_isolation(portal_server):
+def test_studio_frozen_explanation_and_horizontal_isolation(engine_portal):
     from playwright.sync_api import sync_playwright,expect
-    r,url,calls=portal_server;s=read_state(r);s['schedule_requested_at']='fixture';save_state(r,s);before=read_state(r)
+    r,url,calls,executor=engine_portal;s=read_state(r);s['schedule_requested_at']='fixture';save_state(r,s);before=read_state(r)
     with sync_playwright() as pw:
-        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url,wait_until='load')
-        page.locator('[data-video-editor]>summary').first.click();expect(page.locator('[data-studio-ready]')).to_be_visible()
-        expect(page.get_by_label('Framing mode')).to_be_disabled();expect(page.get_by_role('button',name='Generate Revised Preview',exact=True)).to_be_disabled()
-        expect(page.locator('.ripped-studio')).to_contain_text('Submitted media is frozen')
-        assert read_state(r)==before and calls==[]
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url)
+        frame=open_engine(page);expect(frame.locator('body')).to_contain_text('This media is frozen')
+        expect(frame.get_by_role('button',name='Export MP4',exact=True)).to_be_disabled()
+        assert read_state(r)==before and not calls and executor.submit.call_count==0
         browser.close()
 
-
-from test_title_cover_selection import selectable
-
-def test_thumbnail_frame_text_style_and_explicit_selection_use_existing_copy_save(selectable,portal_server,monkeypatch,tone_media):
-    import subprocess,imageio_ffmpeg,vertical_covers
+@pytest.mark.parametrize('brand,width',[('TDOG',390),('TCB',1365),('AGAPE_CHURCH',390),('',360)])
+def test_gallery_draft_presentation_and_website_feedback(engine_portal,brand,width):
     from playwright.sync_api import sync_playwright,expect
-    r,receipt_id=selectable;_,url,calls=portal_server;before=read_state(r);seen=[]
-    def generate(request_id,asset,body=None):
-        seen.append(body);state=read_state(r);state['vertical_covers'][asset]['cover_options']=body['options'];state.setdefault('cover_requests',{})[asset]={'status':'complete','cover_options':body['options']};save_state(r,state);return 'already_available'
-    monkeypatch.setattr(vertical_covers,'queue',generate)
-    jpeg=subprocess.check_output([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-i',str(tone_media),'-frames:v','1','-f','image2pipe','-vcodec','mjpeg','-'])
+    r,url,calls,executor=engine_portal;s=read_state(r);s.update(show_id=brand,vid_title='');s['topic_result']={'segments':[copy.deepcopy(s['result']['segments'][0])]};s['topic_reviews']={'0':{'status':'rendered','segment_url':s['candidate_reviews']['0']['clip_url']}};save_state(r,s);before=read_state(r)
     with sync_playwright() as pw:
-        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900})
-        page.route('**/cover',lambda route:route.fulfill(status=200,content_type='image/jpeg',body=jpeg) if route.request.method=='GET' else route.continue_())
-        page.goto(url,wait_until='load');page.locator('[data-video-editor]>summary').first.click();page.get_by_role('button',name='Thumbnail',exact=True).click()
-        page.get_by_label('Thumbnail frame time').fill('1.5');page.get_by_label('Thumbnail title text').fill('Independent artwork words');page.get_by_label('Thumbnail style').select_option('impact')
-        page.get_by_role('button',name='Generate thumbnail',exact=True).click();expect(page.locator('[data-studio-status]')).to_contain_text('Thumbnail ready')
-        assert len(seen)==1 and seen[0]['options']=={'frame_time':1.5,'title_text':'Independent artwork words','style':'impact'}
-        page.wait_for_function('document.querySelector(".studio-cover").naturalWidth>0')
-        page.get_by_role('button',name='Confirm this thumbnail',exact=True).click();expect(page.locator('[data-studio-status]')).to_contain_text('Thumbnail selection saved')
-        after=read_state(r);assert after['copy_drafts'][0]['thumbnail']['receipt_id']==receipt_id
-        assert after['copy_drafts'][0]['video_title']==before['copy_drafts'][0]['video_title'] and after['website_clip_reviews']==before['website_clip_reviews']
-        assert calls==[] and not after.get('schedule_requested_at');browser.close()
-
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900});page.goto(url)
+        expect(page.locator('h1')).to_have_text('Untitled import');expect(page.get_by_role('button',name='Add Collaborator')).to_have_count(int(brand in {'TDOG','TCB'}))
+        frame=open_engine(page);frame.get_by_role('button',name='Source playback',exact=True).click();frame.get_by_role('button',name='Blurred full frame',exact=True).click()
+        expect(frame.get_by_role('button',name='Saved',exact=True)).to_be_visible(timeout=10000)
+        assert read_state(r)['autoclip_drafts']['existing:short:1']['draft']['layout']=='blur'
+        frame.get_by_role('button',name='Return to clip',exact=True).click();page.locator('[data-review-next]').click()
+        native=page.locator('.clip-card:visible');expect(native.locator('.pill')).to_have_text('16:9');expect(native.locator('[data-video-editor]')).to_have_count(0);expect(native.locator('[data-native-edit]')).to_be_disabled()
+        page.locator('#site-report summary').click();page.locator('#site-message').fill('Test website issue');page.get_by_role('button',name='Send website feedback').click();expect(page.locator('#site-report p')).to_have_text('Website feedback saved.')
+        for key in ('result','website_clip_reviews','copy_drafts'):assert read_state(r)[key]==before[key]
+        assert not calls and executor.submit.call_count==0;browser.close()
 
 def test_reject_reason_feedback_next_is_durable_without_scheduling(portal_server):
     from playwright.sync_api import sync_playwright,expect
@@ -88,79 +114,46 @@ def test_reject_reason_feedback_next_is_durable_without_scheduling(portal_server
         assert calls==[] and not read_state(r).get('schedule_requested_at');browser.close()
 
 
-@pytest.mark.parametrize("brand,width",[("TDOG",390),("TCB",1365),("AGAPE_CHURCH",390),("",360)])
-def test_gallery_draft_presentation_and_website_feedback(portal_server,monkeypatch,brand,width):
+
+from test_title_cover_selection import selectable
+def test_thumbnail_visual_frames_title_recipe_and_exact_confirmation(engine_portal,selectable,monkeypatch,tone_media):
+    import vertical_covers,subprocess,imageio_ffmpeg
+    from fastapi.responses import Response
     from playwright.sync_api import sync_playwright,expect
-    import studio_editor
-    r,url,calls=portal_server
-    state=read_state(r)
-    state.update(show_id=brand,vid_title='')
-    state['topic_result']={'segments':[copy.deepcopy(state['result']['segments'][0])]}
-    state['topic_reviews']={'0':{'status':'rendered','segment_url':state['candidate_reviews']['0']['clip_url']}}
-    state['result']['segments'][0]['words']=[dict(start=10,end=12,text='A caption.')]
-    save_state(r,state)
-    before=read_state(r)
-    original=studio_editor.data
-    def source(*args,**kwargs):
-        data=original(*args,**kwargs)
-        return dict(data,start=0,end=3,duration=3,source_url=data['media_url'],
-                    points=[dict(start=0,mode='crop',crop_x=.3),dict(start=1,mode='crop',crop_x=.8)])
-    monkeypatch.setattr(studio_editor,'data',source)
+    r,url,calls,executor=engine_portal;_,receipt_id=selectable;before=read_state(r);seen=[]
+    def generate(rid,asset,body):
+        seen.append(body);state=read_state(r);state['vertical_covers'][asset]['cover_options']=body['options'];state.setdefault('cover_requests',{})[asset]=dict(status='complete',cover_options=body['options']);save_state(r,state);return 'already_available'
+    monkeypatch.setattr(vertical_covers,'queue',generate)
+    jpeg=subprocess.check_output([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-i',str(tone_media),'-frames:v','1','-f','image2pipe','-vcodec','mjpeg','-'])
+    monkeypatch.setattr(r['web'],'retained_title_cover',lambda *_:Response(jpeg,media_type='image/jpeg'))
     with sync_playwright() as pw:
-        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
-        page=browser.new_page(viewport={'width':width,'height':900})
-        page.goto(url,wait_until='load')
-        expect(page.locator('h1')).to_have_text('Untitled import')
-        expect(page.locator('#progressText')).to_have_text('1 of 2 playable previews reviewed')
-        expect(page.get_by_role('button',name='Add Collaborator')).to_have_count(int(brand in {'TDOG','TCB'}))
-        expect(page.locator('.clip-card:visible')).to_have_count(1)
-        page.locator('[data-video-editor]>summary').click()
-        mode=page.get_by_label('Framing mode')
-        mode.select_option('active')
-        player=page.locator('.studio-canvas.draft video')
-        expect(player).to_have_css('object-position','30% 50%')
-        page.get_by_label('Editor playback position').fill('1.5')
-        expect(player).to_have_css('object-position','80% 50%')
-        mode.select_option('blurred')
-        expect(player).to_have_css('object-fit','contain')
-        expect(page.locator('.studio-canvas canvas')).to_be_visible()
-        page.get_by_label('Speaker position').select_option('right')
-        expect(mode).to_have_value('single')
-        expect(player).to_have_css('object-position','86% 50%')
-        page.get_by_label('Manual horizontal crop').fill('0.41')
-        expect(player).to_have_css('object-position','41% 50%')
-        page.get_by_role('button',name='Burned-in captions').click()
-        enabled=page.get_by_label('Enable burned-in captions')
-        enabled.uncheck()
-        overlay=page.locator('.studio-caption')
-        expect(overlay).to_have_count(0)
-        enabled.check()
-        expect(overlay).to_be_visible()
-        bottom=overlay.evaluate('e=>e.style.bottom')
-        page.get_by_label('Caption position').select_option('upper')
-        assert bottom!=overlay.evaluate('e=>e.style.bottom')
-        page.get_by_label('Caption color').select_option('cinema_yellow')
-        expect(overlay).to_have_css('color','rgb(255, 224, 76)')
-        page.get_by_text('Correct an individual caption').click()
-        page.get_by_label('Caption text 1').fill('Corrected words')
-        expect(overlay).to_have_text('Corrected words')
-        page.get_by_role('button',name='Thumbnail',exact=True).click()
-        page.get_by_label('Thumbnail frame time').fill('1.2')
-        page.wait_for_function('Math.abs(document.querySelector(".studio-art video").currentTime-1.2)<.1')
-        page.get_by_label('Thumbnail title text').fill('Fresh cover')
-        expect(page.locator('.studio-art strong')).to_have_text('Fresh cover')
-        page.get_by_role('button',name='Return to clip').click()
-        page.locator('[data-review-next]').click()
-        native=page.locator('.clip-card:visible')
-        expect(native.locator('.pill')).to_have_text('16:9')
-        expect(native.locator('[data-video-editor]')).to_have_count(0)
-        expect(native.locator('[data-native-edit]')).to_be_disabled()
-        expect(native.locator('[data-restart-preview]')).to_be_visible()
-        expect(native.locator('[data-review-problem] summary')).to_have_text('Reject')
-        expect(native.locator('[data-approve-next]')).to_have_text('Approve')
-        page.locator('#site-report summary').click()
-        page.locator('#site-message').fill('Test website issue')
-        page.get_by_role('button',name='Send website feedback').click()
-        expect(page.locator('#site-report p')).to_have_text('Website feedback saved.')
-        assert read_state(r)==before and not calls
-        browser.close()
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url);frame=open_engine(page)
+        frame.get_by_role('button',name='Cover',exact=True).click()
+        expect(frame.locator('.studio-cover-frame-card img').first).to_be_visible()
+        expect(frame.locator('.studio-cover-frame-card img').first).to_have_js_property('complete',True)
+        expect(frame.locator('.studio-cover-frame-card img').first).not_to_have_js_property('naturalWidth',0)
+        frame.locator('.studio-cover-frame-card').nth(2).click();assert frame.locator('.studio-cover-frame-card').nth(2).get_attribute('aria-checked')=='true'
+        frame.locator('.studio-cover-form input').fill('Independent artwork words')
+        frame.locator('.studio-cover-chips [role=radio]').last.click()
+        frame.locator('.studio-cover-actions button').first.click()
+        expect(frame.locator('.studio-cover-stage img')).to_be_visible(timeout=10000)
+        assert len(seen)==1 and seen[0]['options']['title_text']=='Independent artwork words' and seen[0]['options']['recipe']=='bold_statement'
+        frame.get_by_role('button',name='Use this thumbnail',exact=True).click()
+        expect(frame.locator('[role=status]').last).to_contain_text('Thumbnail selection saved',timeout=10000)
+        after=read_state(r);assert after['copy_drafts'][0]['thumbnail']['receipt_id']==receipt_id
+        assert after['copy_drafts'][0]['video_title']==before['copy_drafts'][0]['video_title'] and after['website_clip_reviews']==before['website_clip_reviews']
+        assert calls==[] and executor.submit.call_count==0 and not after.get('schedule_requested_at');browser.close()
+
+
+def test_released_source_never_replaces_playable_verified_export(portal_server,monkeypatch):
+    import autoclip_project
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls=portal_server;before=read_state(r)
+    monkeypatch.setattr(autoclip_project,'retained_export',lambda *_:dict(drive_file_id='isolated_retained_fixture'))
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url)
+        frame=open_engine(page);video=frame.locator('video');original=video.get_attribute('src')
+        frame.get_by_role('button',name='Source playback',exact=True).click()
+        expect(video).to_have_attribute('src',original)
+        video.evaluate('(v)=>{v.muted=true;return v.play()}');page.wait_for_timeout(300);assert video.evaluate('(v)=>v.currentTime')>.1
+        video.evaluate('(v)=>v.pause()');assert not errors and read_state(r)==before and not calls;browser.close()

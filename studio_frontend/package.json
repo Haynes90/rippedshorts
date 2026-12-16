@@ -3,17 +3,23 @@
   "private": true,
   "version": "1.0.0",
   "dependencies": {
+    "antd": "5.27.4",
+    "axios": "1.21.1",
+    "i18next": "26.4.2",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "react-i18next": "17.0.14",
+    "react-router-dom": "7.18.7",
+    "zustand": "4.5.7"
   },
   "devDependencies": {
     "@types/react": "18.3.24",
     "@types/react-dom": "18.3.7",
-    "esbuild": "0.21.5",
+    "esbuild": "0.25.0",
     "typescript": "5.9.2"
   },
   "scripts": {
-    "build": "node build.mjs",
-    "check": "tsc --noEmit && node build.mjs --check"
+    "build": "node build-engine.mjs",
+    "check": "tsc --noEmit && node build-engine.mjs --check"
   }
 }

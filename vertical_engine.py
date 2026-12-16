@@ -61,57 +61,28 @@ def speaker_regions(video,start,duration):
 
 
 def plan(video,start,duration,options,units=()):
-    import cv2
+    """Original AutoClip speaker orchestration plus existing verified camera input contract."""
+    import cv2,autoclip_engine
     capture=cv2.VideoCapture(str(video))
-    try:
-        width=int(capture.get(cv2.CAP_PROP_FRAME_WIDTH));height=int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    try:width,height=int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)),int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
     finally:capture.release()
-    if width<=0 or height<=0:raise ValueError('Source dimensions unavailable')
+    if min(width,height)<=0:raise ValueError('Source dimensions unavailable')
     base=dict(engine=VERSION,source_size=[width,height],mode=options['mode'],speaker=options['speaker'])
     if options.get('manual_crop') is not None:return {**base,'points':[dict(start=0.,crop_x=options['manual_crop'],mode='crop')],'basis':'owner_manual_crop'}
     if options['mode']=='blurred':return {**base,'points':[dict(start=0.,crop_x=.5,mode='fit')],'basis':'owner_full_frame'}
     layout=speaker_regions(video,start,duration)
     if layout and options['mode']=='single':
-        cameras=[c for c in layout['regions'] if c['kind']=='camera']
-        target=options['speaker'];vertical='_' in target
-        chosen=[]
-        for c in cameras:
-            x,y,w,h=c['rect'];left=x+w/2<width/2;top=y+h/2<height/2
-            if left==target.endswith('left') and (not vertical or top==target.startswith('top')):chosen.append(c)
-        if len(chosen)==1:
-            return {**base,'points':[dict(start=0.,crop_x=.5,mode='tile',rect=chosen[0]['rect'])],'basis':'owner_selected_verified_whole_camera','layout':layout}
+        target=options['speaker'];chosen=[]
+        for camera in [c for c in layout['regions'] if c['kind']=='camera']:
+            x,y,w,h=camera['rect']
+            if (x+w/2<width/2)==target.endswith('left') and ('_' not in target or (y+h/2<height/2)==target.startswith('top')):chosen.append(camera)
+        if len(chosen)==1:return {**base,'points':[dict(start=0.,crop_x=.5,mode='tile',rect=chosen[0]['rect'])],'basis':'owner_selected_verified_whole_camera','layout':layout}
         return {**base,'points':[dict(start=0.,crop_x=.5,mode='fit')],'basis':'selected_camera_ambiguous','fallback':True,'layout':layout}
     if options['mode']=='auto' and layout and len([c for c in layout['regions'] if c['kind']=='camera'])>=3:
         return {**base,'points':[dict(start=0.,crop_x=.5,mode='fit')],'basis':'multi_speaker_context_preserved','fallback':True,'layout':layout}
-    fraction=geometry.window_fraction(width,height,1080,1920)
-    points=[];observed_shots=[]
-    with tempfile.TemporaryDirectory(prefix='ripped-framing-') as folder:
-        shots=detect.split_shots(duration,detect.detect_cuts(Path(video),start,duration))
-        for i,(a,b) in enumerate(shots):
-            times=detect.sample_offsets(a,b)
-            pairs=detect._grab_shot(Path(video),start+a,start+b,[start+t for t in times],Path(folder),str(i))
-            samples=[]
-            for at,pair in pairs:
-                observed=detect._observe_pair(pair) if pair else None
-                if observed is None:
-                    samples.append(dict(offset=at-start-a,t=at,frontal=[],turned=[],wide=[]))
-                else:samples.append(dict(offset=at-start-a,t=at,**observed))
-            observed_shots.append((a,b,samples))
-    # Preserve the upstream scene-wide binding/dominance step; do not choose a
-    # different silent listener merely because a new shot begins.
-    observed=[sample for _,_,samples in observed_shots for sample in samples]
-    cues=[dict(start=u['start'],end=u['end'],speaker=str(u['speaker'])) for u in units
-          if u.get('speaker') and u.get('speaker_verified') is True]
-    binding=tracking.bind_speakers(observed,cues)
-    if options['mode']=='single':
-        positions=sorted(f['x'] for sample in observed for f in sample['frontal'])
-        dominant=(min(positions) if options['speaker'].endswith('left') else max(positions)) if positions else None
-    else:dominant=None if binding or options['mode']=='active' else tracking._dominant_talker(observed,fraction)
-    for a,b,samples in observed_shots:
-        points.extend(tracking.frame_observed(samples,a,b-a,fraction,cues,binding,dominant))
-    if not points:points=[dict(start=0.,crop_x=.5,mode='fit')]
-    points=geometry.merge_points(points)
-    points=[p for p in points if 0<=float(p['start'])<duration]
+    draft=dict(id='draft',title='Verified clip',hook='',scenes=[dict(id='scene',label='Verified passage',start=start,end=start+duration,evidence='Existing timing contract')],language='source',aspect='portrait',layout='crop',subtitles=False,original_audio=True,revision=1,ripped_framing_mode=options['mode'])
+    result=autoclip_engine.auto_frame(Path(video),draft)
+    points=result['scenes'][0].get('crop_track') or [dict(start=0.,crop_x=.5,mode='fit')]
     return {**base,'points':points,'basis':'autoclip_shot_face_mouth_evidence','fallback':any(p['mode']=='fit' for p in points)}
 
 
@@ -238,70 +209,47 @@ def review_stream(path, digest):
 
 
 def render(video,start,duration,output,*,options=None,units=(),framing_plan=None):
+    """One original AutoClip output engine; host identities/timing stay authoritative."""
     options=settings(options);video=Path(video);output=Path(output)
     if not all(math.isfinite(t) for t in (start,duration)) or start<0 or duration<=0:raise ValueError('Invalid approved interval')
-    cues=caption_cues(units,start,start+duration) if options['captions'] else []
-    if options['captions'] and not cues:raise ValueError('Timed caption evidence required; no retranscription started')
     proof=framing_plan or plan(video,start,duration,options,units)
     if proof.get('engine')!=VERSION:raise ValueError('Unverified framing plan version')
-    points=proof['points'];graphs=[];outputs=[]
-    for i,p in enumerate(points):
-        a=float(p['start']);b=float(points[i+1]['start']) if i+1<len(points) else duration
-        if not 0<=a<b<=duration:raise ValueError('Crop trajectory exceeds approved interval')
-        label=f'p{i}';graphs.append(f'[0:v]trim=start={a}:end={b},setpts=PTS-STARTPTS[{label}]')
-        if p['mode']=='tile':
-            from camera_layout import blurred_full_frame
-            x,y,w,h=p['rect']
-            if not all(type(v) is int and v>=0 for v in (x,y,w,h)) or min(w,h)<=0:raise ValueError('Invalid camera evidence')
-            graph=f'[{label}]crop={w}:{h}:{x}:{y}[tile{i}];'+blurred_full_frame(label=f'tile{i}',output=f'o{i}',suffix=f'v{i}')
-        elif p['mode']=='fit':
-            from camera_layout import blurred_full_frame
-            graph=blurred_full_frame(label=label,output=f'o{i}',suffix=f'v{i}')
-        else:
-            x=float(p['crop_x'])
-            if not math.isfinite(x) or not 0<=x<=1:raise ValueError('Invalid crop position')
-            graph=f'[{label}]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:(iw-ow)*{x}:0,setsar=1[o{i}]'
-        graphs.append(graph);outputs.append(f'[o{i}]')
-    # Multi-shot concat reports a 1/1000000 time base to x264.
-    cadence = ',fps=30,format=yuv420p' if len(outputs)>1 else ''
-    graphs.append(''.join(outputs)+f'concat=n={len(outputs)}:v=1:a=0{cadence}[framed]')
-    with tempfile.TemporaryDirectory(prefix='ripped-captions-') as folder:
-        label='framed'
-        if cues:
-            ass=Path(folder)/'captions.ass';event_count=write_captions(ass,cues,options['style'],options.get('caption_overrides'))
-            escaped=str(ass.resolve()).replace('\\','/').replace(':',r'\:').replace("'",r"\'")
-            graphs.append(f"[framed]subtitles=filename='{escaped}'[captioned]");label='captioned'
-        command=[get_ffmpeg_path(),'-v','error','-y','-threads','2','-ss',str(start),'-t',str(duration),'-i',str(video),'-filter_complex_threads','2','-filter_complex',';'.join(graphs),'-map',f'[{label}]','-map','0:a:0?','-c:v','libx264','-preset','fast','-threads','2','-c:a','aac','-movflags','+faststart',str(output)]
-        result=subprocess.run(command,capture_output=True,timeout=3600)
-        if result.returncode:raise RuntimeError(f'FFmpeg render failed with code {result.returncode}: '+result.stderr.decode(errors='replace')[-3000:])
-        if not output.is_file() or not output.stat().st_size:raise RuntimeError('FFmpeg render produced no usable vertical clip')
-    proof.update(settings=options,caption_events=event_count if cues else 0,settings_revision=fingerprint({k:v for k,v in options.items() if k!='engine'}))
+    points=proof['points'];previous=-1.
+    for point in points:
+        at=float(point['start'])
+        if not 0<=at<duration or at<=previous:raise ValueError('Crop trajectory exceeds approved interval')
+        previous=at
+    pages=caption_pages(caption_cues(units,start,start+duration),options.get('caption_overrides')) if options['captions'] else []
+    if options['captions'] and not pages:raise ValueError('Timed caption evidence required; no retranscription started')
+    import autoclip_draft,autoclip_engine
+    data=dict(start=start,end=start+duration,title='Verified clip',settings=options,points=points,cues=pages)
+    draft=autoclip_draft.initial(data)
+    region=next((p['rect'] for p in points if p.get('mode')=='tile'),None)
+    def checkpoint():
+        import render_recovery as recovery
+        token=recovery._PREVIEW_LEASE.get()
+        if token:autoclip_engine.check_authority(token['request_id'])
+    result=autoclip_engine.render(video,draft,output,ffmpeg=get_ffmpeg_path(),ffprobe=__import__('os').getenv('FFPROBE_BINARY','ffprobe'),checkpoint=checkpoint,words=units,source_region=region)
+    proof={**proof,'render_engine':'autoclip-original-45eea05','settings':options,'settings_revision':fingerprint(options),'caption_events':len(pages),'render_result':result}
     output.with_suffix('.framing.json').write_text(json.dumps(proof),encoding='utf-8')
     return proof
 
 
 def cover_options(value,title,duration):
     value={} if value is None else value
-    if not isinstance(value,dict) or set(value)-{'frame_time','title_text','style'}:raise ValueError('Unsupported thumbnail options')
+    if not isinstance(value,dict) or set(value)-{'frame_time','title_text','style','recipe'}:raise ValueError('Unsupported thumbnail options')
     at=value.get('frame_time',min(.5,max(0,duration-.05)));text=value.get('title_text',title);style=value.get('style','card')
     if type(at) not in (int,float) or not math.isfinite(at) or not 0<=at<duration:raise ValueError('Choose a frame within the verified clip')
     if not isinstance(text,str) or not text.strip() or len(text)>150:raise ValueError('Thumbnail title text must contain 1 to 150 characters')
     if style not in {'plain','impact','card'}:raise ValueError('Choose a supported thumbnail style')
-    return dict(frame_time=float(at),title_text=text.strip(),style=style)
+    recipe=value.get('recipe')
+    if recipe is not None and recipe not in {'auto','photo_focus','culture_editorial','tech_question','bold_statement'}:raise ValueError('Choose an existing AutoClip cover recipe')
+    return dict(frame_time=float(at),title_text=text.strip(),style=style,**({'recipe':recipe} if recipe is not None else {}))
 
 
 def cover(video,title,destination,*,options=None):
-    """Title-specific cover from actual finished footage, no image provider."""
-    from autoclip_components.cover_frame import extract_frame_jpeg
-    if not isinstance(title,str) or not title.strip():raise ValueError('Clip title required for cover')
-    with tempfile.TemporaryDirectory(prefix='ripped-cover-') as folder:
-        image=Path(folder)/'frame.jpg';image.write_bytes(extract_frame_jpeg(Path(video),at_sec=(options or {}).get('frame_time',.5),max_width=1080))
-        import textwrap
-        text=Path(folder)/'title.txt';text.write_text('\n'.join(textwrap.wrap((options or {}).get('title_text',title),width=28)),encoding='utf-8')
-        escaped=str(text.resolve()).replace(chr(92),'/').replace(':',r'\:').replace("'",r"\'")
-        style=(options or {}).get('style','card')
-        color='yellow' if style=='impact' else 'white';box='1' if style=='card' else '0'
-        command=[get_ffmpeg_path(),'-v','error','-y','-i',str(image),'-vf',f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,drawtext=textfile='{escaped}':expansion=none:fontsize=56:fontcolor={color}:borderw=3:box={box}:boxcolor=black@0.6:x=(w-tw)/2:y=h*0.2",'-frames:v','1','-threads','2',str(destination)]
-        result=subprocess.run(command,capture_output=True,timeout=30)
-        if result.returncode or not Path(destination).is_file():raise RuntimeError('Title cover export failed')
-    return dict(title_sha256=hashlib.sha256(title.encode()).hexdigest(),media_sha256=hashlib.sha256(Path(video).read_bytes()).hexdigest(),sha256=hashlib.sha256(Path(destination).read_bytes()).hexdigest(),engine=VERSION)
+    """Original local AutoClip cover engine, including historical option adaptation."""
+    from autoclip_cover import render as original_cover
+    configured=dict(options or {});configured.setdefault('frame_time',.5);configured.setdefault('title_text',title)
+    configured.setdefault('recipe',{'plain':'photo_focus','impact':'bold_statement','card':'culture_editorial'}.get(configured.get('style'),'auto'))
+    return original_cover(video,title,destination,configured)

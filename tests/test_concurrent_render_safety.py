@@ -13,10 +13,15 @@ def test_clip_output_names_use_youtube_id_and_candidate_number():
 
 
 def test_render_failure_includes_ffmpeg_diagnostics(tmp_path,monkeypatch):
-    import pytest
+    import pytest,importlib
     from types import SimpleNamespace
     import vertical_engine as engine
-    monkeypatch.setattr(engine.subprocess,'run',lambda *a,**k:SimpleNamespace(returncode=7,stderr=b'isolated codec failure'))
+    from autoclip_components.engine_imports import install,PREFIX
+    install();renderer=importlib.import_module(PREFIX+'.services.studio.render');cancel=importlib.import_module(PREFIX+'.core.project_cancellation');audio=importlib.import_module(PREFIX+'.services.studio.audio')
+    monkeypatch.setenv('AUTOCLIP_VIDEO_ENCODER','x264');monkeypatch.setenv('FFMPEG_BINARY','configured-ffmpeg')
+    monkeypatch.setattr(renderer,'_probe',lambda _:dict(width=640,height=360,duration=3.,video_duration=3.,fps=30.))
+    monkeypatch.setattr(audio,'has_audio',lambda _:True)
+    monkeypatch.setattr(cancel.subprocess,'run',lambda *a,**k:SimpleNamespace(returncode=7,stderr='isolated codec failure',stdout=''))
     with pytest.raises(RuntimeError,match='FFmpeg render failed with code 7: isolated codec failure'):
         engine.render(tmp_path/'source.mp4',0.,2.,tmp_path/'output.mp4',options={'mode':'blurred','captions':False},framing_plan={'engine':engine.VERSION,'points':[dict(start=0.,crop_x=.5,mode='fit')]})
 
