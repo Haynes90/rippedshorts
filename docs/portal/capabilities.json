@@ -320,14 +320,23 @@
         "tests/test_review_copy_save.py",
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
-        "tests/test_portal_studio.py"
+        "tests/test_portal_studio.py",
+        "tests/test_autoclip_upper_cover.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "Studio component/browser/retained-footage evidence recorded; required CI and deployed acceptance pending. Physical iPhone remains separate.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
-      ]
+      ],
+      "upper_title_band_checkpoint": {
+        "status": "implemented_independently_verified_locally_release_and_production_pending",
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "original_component": "backend/services/studio/cover_design.py::design",
+        "source_pin": "45eea05a804e602d0da72098438de5039577762a",
+        "one_existing_cover_queue": true,
+        "historical_overlay_and_native_16_9_preserved": true
+      }
     },
     {
       "id": "P11",
@@ -568,6 +577,11 @@
         "contract": "Only selected verified media is admitted; inactive updates and duplicate copy players cannot start cold gallery downloads; visited pause/seek state persists.",
         "native_16_9_production_unchanged": true,
         "physical_iPhone_verified": false
+      },
+      "mobile_obstruction_checkpoint": {
+        "status": "reproduced_and_fixed_locally_production_pending",
+        "contract": "Existing responsive player sizing applies; native controls remain above fixed finalization footer at360/390/430.",
+        "physical_iPhone_verified": false
       }
     },
     {
@@ -664,7 +678,8 @@
         "tests/test_autoclip_audio_contract.py",
         "tests/test_processing_source_lifecycle.py",
         "tests/test_autoclip_frontend_contract.py",
-        "tests/test_title_cover_selection.py"
+        "tests/test_title_cover_selection.py",
+        "tests/test_autoclip_upper_cover.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
       "verification_status": "PR151 deployed ae9e77a; actual revised Short36 owner-gallery progression/seek/pause/decoded audio and visible caption passed; independent 1080x1920/SAR1:1/DAR9:16/AAC verification. Prior mobile/desktop controls remain protected. Latest source-adapter branch requires its release gates. Physical iPhone and fresh-source remain pending.",
@@ -692,6 +707,14 @@
         "status": "independently_verified_locally_release_pending",
         "register": "docs/AUTOCLIP_INTEGRATION.md",
         "native_16_9_unchanged": true
+      },
+      "upper_title_band_checkpoint": {
+        "status": "implemented_independently_verified_locally_release_and_production_pending",
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "original_component": "backend/services/studio/cover_design.py::design",
+        "source_pin": "45eea05a804e602d0da72098438de5039577762a",
+        "one_existing_cover_queue": true,
+        "historical_overlay_and_native_16_9_preserved": true
       }
     },
     {

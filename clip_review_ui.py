@@ -373,7 +373,7 @@ def finished_cards(items, token, *, statuses=()):
         asset = item['asset_id']; key = asset.replace(':','-'); decision = item['decision']
         video = '<p role="status">Finished video unavailable. Playback, approval and video editing require a playable preview.</p>'
         if item['finished']:
-            video = f'<video controls playsinline preload="none" style="width:100%;max-height:70vh" data-preview-src="/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/media?rev={item["media_revision"][:12]}"></video>'
+            video = f'<video controls playsinline preload="none" style="width:100%" data-preview-src="/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/media?rev={item["media_revision"][:12]}"></video>'
         disabled = 'disabled' if item['frozen'] else ''
         unused = f'<button type="button" data-clip-action="unused" {disabled} onclick="clipDecision(\'{asset}\',\'unused\')">Leave unused</button>' if item.get('preview') else ''
         framing = f'<label><input type="checkbox" id="clip-framing-{key}" style="width:auto"> I approve this preview framing</label>' if item.get('preview') else ''

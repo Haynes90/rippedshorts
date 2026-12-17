@@ -100,6 +100,7 @@ def generate(request_id,asset_id):
                     response=web._preview_response(artifact)
                     proof=engine.cover(Path(response.path),binding['title'],output,options=options) if options is not None else engine.cover(Path(response.path),binding['title'],output)
                 expected={**binding,'file_id':None,'size':output.stat().st_size,'md5':hashlib.md5(output.read_bytes()).hexdigest(),'sha256':proof['sha256'],'folder_id':retained['expected']['folder_id'],**({'source_frame':proof['source_frame']} if source_contract else {})}
+                expected['render_proof']={k:proof[k] for k in ('engine','recipe','requested_recipe','layout','painter','thumbnail_text_sha256','title_sha256','media_sha256','source_sha256','sha256','focus_centre','focus_basis','font_basis','applied_palette') if k in proof}
                 with evidence.database() as db:
                     fence(db)
                     if recovery._get(db,key+':intent','cover_upload_intent'):raise ValueError('Cover upload already admitted')

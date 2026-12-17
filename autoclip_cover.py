@@ -32,10 +32,35 @@ def render(video,title,destination,options,*,origin=None,rows=(),automatic=False
             brief=cb.plan(frame,title=options['title_text'],strategy='youtube_short',size=(1080,1920),origin=origin,
                 rows=list(rows),options=opts,locked=True)
             if brief.status!='ready':raise ValueError('Local cover construction is not ready')
-            image,typesetting=cb.render(frame,brief);checkpoint()
+            layout=options.get('layout','overlay');focus=None;focus_basis=None;font_basis=None
+            if layout=='upper_title_band':
+                # Direct pinned painter reuse, sharing the SAME frame admission,
+                # source analysis, queue, fencing and retention as overlay covers.
+                import io,math
+                from PIL import Image
+                selector=importlib.import_module(PREFIX+'.services.studio.cover_design')
+                with Image.open(io.BytesIO(frame)) as photo:frame_size=list(photo.size)
+                source=brief.source
+                if source.get('frame_sha256')!=origin['frame_sha256'] or source.get('size')!=frame_size:
+                    raise ValueError('Thumbnail focus does not belong to the exact selected frame')
+                if source.get('face_box') is not None:
+                    focus=source.get('centre')
+                    if type(focus) not in (int,float) or not math.isfinite(focus) or not 0<=focus<=1:
+                        raise ValueError('Invalid original thumbnail face centre')
+                focus_basis='original_detected_frame_centre' if focus is not None else 'original_default_centre'
+                image=selector.design(frame,width=1080,height=1920,title_lines=[options['title_text']],palette=None,crop_centre=focus)
+                font=selector._font(24,'Black');font_basis=Path(str(getattr(font,'path',''))).name or type(font).__name__
+                painter='studio.cover_design.design';recipe='upper_title_band'
+            elif layout=='overlay':
+                image,typesetting=cb.render(frame,brief);painter='cover_brief.render';recipe=brief.design['recipe']
+            else:raise ValueError('Unknown thumbnail layout')
+            checkpoint()
             Path(destination).write_bytes(image)
         finally:CURRENT.reset(token)
     with Path(video).open('rb') as source:source_hash=hashlib.file_digest(source,'sha256').hexdigest()
     return dict(title_sha256=hashlib.sha256(title.encode()).hexdigest(),media_sha256=approved_media_sha256 or source_hash,
         source_frame=origin,source_sha256=source_hash,sha256=hashlib.sha256(image).hexdigest(),
-        engine='autoclip-45eea05-original-cover',recipe=brief.design['recipe'])
+        engine='autoclip-45eea05-original-cover',recipe=recipe,layout=layout,painter=painter,
+        thumbnail_text_sha256=hashlib.sha256(options['title_text'].encode()).hexdigest(),
+        requested_recipe=options.get('recipe'),focus_centre=focus,focus_basis=focus_basis,
+        font_basis=font_basis,applied_palette='azure' if layout=='upper_title_band' else None)

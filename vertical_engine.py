@@ -312,14 +312,17 @@ def render(video,start,duration,output,*,options=None,units=(),framing_plan=None
 
 def cover_options(value,title,duration):
     value={} if value is None else value
-    if not isinstance(value,dict) or set(value)-{'frame_time','title_text','style','recipe'}:raise ValueError('Unsupported thumbnail options')
+    if not isinstance(value,dict) or set(value)-{'frame_time','title_text','style','recipe','layout'}:raise ValueError('Unsupported thumbnail options')
     at=value.get('frame_time',min(.5,max(0,duration-.05)));text=value.get('title_text',title);style=value.get('style','card')
     if type(at) not in (int,float) or not math.isfinite(at) or not 0<=at<duration:raise ValueError('Choose a frame within the verified clip')
     if not isinstance(text,str) or not text.strip() or len(text)>150:raise ValueError('Thumbnail title text must contain 1 to 150 characters')
     if style not in {'plain','impact','card'}:raise ValueError('Choose a supported thumbnail style')
     recipe=value.get('recipe')
     if recipe is not None and recipe not in {'auto','photo_focus','culture_editorial','tech_question','bold_statement'}:raise ValueError('Choose an existing AutoClip cover recipe')
-    return dict(frame_time=float(at),title_text=text.strip(),style=style,**({'recipe':recipe} if recipe is not None else {}))
+    layout=value.get('layout','overlay')
+    if not isinstance(layout,str) or layout not in {'overlay','upper_title_band'}:raise ValueError('Choose an existing thumbnail layout')
+    # Preserve historical overlay identities; the explicit new layout owns a new receipt.
+    return dict(frame_time=float(at),title_text=text.strip(),style=style,**({'recipe':recipe} if recipe is not None else {}),**({'layout':layout} if layout!='overlay' else {}))
 
 
 def cover(video,title,destination,*,options=None,**source_context):

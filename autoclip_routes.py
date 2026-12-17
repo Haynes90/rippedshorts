@@ -65,7 +65,7 @@ def read(token:str,asset_id:str,operation:str,request:Request):
     if operation=='publish/covers/confirmation':return dict(ready=data['cover_ready'],cover_url=data['cover_url'])
     if re.fullmatch(r'publish/covers/asset/clips/studio-[A-Za-z0-9_-]+/file',operation):return web.retained_title_cover(token,asset_id)
     if re.fullmatch(r'publish/covers/asset/clips/studio-[A-Za-z0-9_-]+',operation):
-        return dict(ok=data['cover_ready'],headline=data['cover']['title_text'],candidate_times=[min(data['duration']-.05,data['duration']*x) for x in (.1,.3,.5,.7,.9)],frame_locked=False,options=dict(mode='crop_grade_text_only',recipe=data['cover'].get('recipe','auto'),frame_time=data['cover']['frame_time']))
+        return dict(ok=data['cover_ready'],headline=data['cover']['title_text'],candidate_times=[min(data['duration']-.05,data['duration']*x) for x in (.1,.3,.5,.7,.9)],frame_locked=False,options=dict(mode='crop_grade_text_only',recipe=data['cover'].get('recipe','auto'),frame_time=data['cover']['frame_time'],layout=data['cover'].get('layout','overlay')))
     if operation.startswith('publish/covers/jobs/'):
         pending=data.get('cover_request') or {};return dict(status={'pending':'queued','running':'running','complete':'completed','held':'failed'}.get(pending.get('status'),'completed' if data['cover_ready'] else 'failed'),error=pending.get('action') or pending.get('error_type',''))
     raise HTTPException(404,'This editor operation is not enabled')
@@ -110,7 +110,7 @@ async def write(token:str,asset_id:str,operation:str,request:Request,background_
             design=body.get('design') or {}
             if design.get('mode','crop_grade_text_only')!='crop_grade_text_only' or body.get('allow_reference_once'):raise ValueError('External image providers are disabled. Use local frame layout.')
             import vertical_covers
-            options=dict(frame_time=design.get('frame_time',data['cover']['frame_time']),title_text=body.get('title') or data['title'],style='card',recipe=design.get('recipe','auto'))
+            options=dict(frame_time=design.get('frame_time',data['cover']['frame_time']),title_text=body.get('title') or data['title'],style='card',recipe=design.get('recipe','auto'),layout=design.get('layout','overlay'))
             result=vertical_covers.queue(rid,asset_id,dict(media_revision=data['media_revision'],video_title=data['title'],options=options))
             return dict(job_id='current',status='queued',ok=result=='already_available')
         raise HTTPException(404,'This editor operation is not enabled')

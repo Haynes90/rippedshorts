@@ -197,3 +197,17 @@ def test_inactive_verified_revision_waits_for_navigation(portal_server):
         assert active.evaluate('(v)=>v.currentTime==0')  # iOS-safe explicit resume remains required.
         assert read_state(r)==changed and calls==[]
         browser.close()
+
+
+@pytest.mark.parametrize('width',[360,390,430])
+def test_review_player_controls_are_above_fixed_finish_area(portal_server,width):
+    from playwright.sync_api import sync_playwright
+    r,url,calls=portal_server;before=read_state(r)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900});page.goto(url,wait_until='load')
+        page.wait_for_function('document.querySelector(".clip-card:not([hidden]) > video").readyState>=2')
+        page.evaluate('showReviewCard(reviewCard(activeReviewAsset),true)')
+        player=page.locator('.clip-card:visible > video').bounding_box();footer=page.locator('.finish').bounding_box()
+        assert player['y']+player['height']<=footer['y'],(player,footer)
+        assert read_state(r)==before and calls==[]
+        browser.close()
