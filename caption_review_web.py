@@ -601,7 +601,8 @@ const copySaves=new Map();
 function draftKey(index) {{return 'ripped-copy:'+TOKEN+':'+document.getElementById('asset-'+index).dataset.asset;}}
 function rememberDraft(index) {{try{{localStorage.setItem(draftKey(index),JSON.stringify(bodyFor(index)));}}catch(_){{}}}}
 function clearDraft(index) {{try{{localStorage.removeItem(draftKey(index));}}catch(_){{}}}}
-function sameCopy(a,b) {{return ['complete_post','video_title','favorite','editorial_hold','selection_feedback','thumbnail_receipt_id'].every(k=>!(k in b)||a[k]===b[k]);}}
+// Native horizontal requests omit the unsupported cover; an empty read field is the same absence.
+function sameCopy(a,b) {{return ['complete_post','video_title','favorite','editorial_hold','selection_feedback','thumbnail_receipt_id'].every(k=>!(k in b)||a[k]===b[k]||(k==='thumbnail_receipt_id'&&a[k]===undefined&&b[k]===''));}}
 async function reviewJson(response) {{
   const text=await response.text();let data;
   try{{data=JSON.parse(text);}}catch(_){{throw new Error('HTTP '+response.status+': save response was not JSON; checking the saved copy.');}}

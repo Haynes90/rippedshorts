@@ -131,6 +131,15 @@ global.fetch=async(url,options={})=>{
  assert.equal(entries.get('asset-0').dataset.copyRevision,revision);
  assert.equal(entries.get('caption-0').value,'My newer unsaved edit');
  assert.match(entries.get('saved-0').textContent,/reconcile/);
+
+ // Native horizontal request bodies omit the unsupported optional thumbnail
+ // field; the read projection exposes an empty string. This is no edit.
+ entries.get('asset-0').dataset.type='16:9_HIGHLIGHT';
+ entries.set('description-0',{value:'Native saved description'});
+ const native=bodyFor(0);
+ assert.equal('thumbnail_receipt_id' in native,false);
+ assert.equal(sameCopy(native,{...native,thumbnail_receipt_id:''}),true);
+ assert.equal(sameCopy(native,{...native,thumbnail_receipt_id:'different-selected-cover'}),false);
 })().catch(e=>{console.error(e);process.exitCode=1;});
 '''
     file=tmp_path/'save-behavior.cjs';file.write_text(harness,encoding='utf-8')

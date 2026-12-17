@@ -329,3 +329,40 @@ def test_source_guest_is_visible_and_cannot_be_silently_omitted(portal_server,mo
         expect(page.locator('#creatorStatus')).to_have_text('Batch creators confirmed.')
         approved=r['creator_batch_reader']('existing');assert len(approved['creators'])==3 and approved['creators'][-1]['intent']=='invite'
         assert calls==[] and not read_state(r).get('schedule_requested_at');browser.close()
+
+
+@pytest.mark.parametrize('width',[390,1365])
+@pytest.mark.parametrize('dirty',[False,True])
+def test_clip_status_ingress_reconciles_clean_copy_and_protects_unsaved_edit(selectable,portal_server,width,dirty):
+    from playwright.sync_api import sync_playwright,expect
+    r,rid=selectable;served,url,calls=portal_server
+    assert r is served
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        page=browser.new_page(viewport={'width':width,'height':900});page.goto(url)
+        before=r['client'].get('/api/ripped-shorts/review/'+r['token']).json()['items'][0]
+        expect(page.locator('#thumbnail-0')).not_to_be_checked()
+        if dirty:page.locator('#caption-0').fill('My genuine unsaved caption')
+        # A different authorized session commits a cover selection. The normal
+        # clip-status/return-from-editor entry point must reconcile the whole
+        # review snapshot, not replace state while leaving clean copy stale.
+        result=r['client'].post('/api/ripped-shorts/review/'+r['token']+'/asset/0',
+            json=dict(action='save',copy_revision=before['copy_revision'],thumbnail_receipt_id=rid))
+        assert result.status_code==200,result.text
+        saved=result.json()['review']['items'][0]
+        page.evaluate('readClipReview()')
+        page.evaluate('refreshReviewState()')
+        if dirty:
+            expect(page.locator('#caption-0')).to_have_value('My genuine unsaved caption')
+            expect(page.locator('#thumbnail-0')).not_to_be_checked()
+            assert page.locator('#asset-0').get_attribute('data-copy-revision')==before['copy_revision']
+            expect(page.locator('#saved-0')).to_contain_text('reconcile before saving')
+            assert page.evaluate('JSON.parse(localStorage.getItem(draftKey(0))).complete_post')=='My genuine unsaved caption'
+        else:
+            expect(page.locator('#thumbnail-0')).to_be_checked()
+            assert page.locator('#asset-0').get_attribute('data-copy-revision')==saved['copy_revision']
+            assert page.evaluate('bodyFor(0).thumbnail_receipt_id')==rid
+            expect(page.locator('#saved-0')).not_to_contain_text('reconcile before saving')
+        assert calls==[] and not read_state(r).get('schedule_requested_at')
+        assert read_state(r)['copy_drafts'][0]['thumbnail']['receipt_id']==rid
+        browser.close()
