@@ -44,6 +44,7 @@ class StoredTranscriptRenderTests(unittest.TestCase):
                         transcribe_window=self.edge, review_thought=self.semantic,
                         _tokens=lambda words:re.findall(r'\w+', ' '.join(w['word'] for w in words).casefold()),
                         pause_end=self.api, verify_render=self.api)
+        load_function('clip_completion.py', 'validate_export_streams', self.env)
         self.render = load_function('clip_completion.py', 'render_complete_clip', self.env)
         self.renderer = Mock(side_effect=lambda *args: self.output.write_bytes(b'video fixture'))
         self.segment = {'start': 10, 'end': 15, 'transcript': 'This is a complete sentence.'}
