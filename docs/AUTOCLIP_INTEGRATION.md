@@ -1031,3 +1031,51 @@ blind second generation or confirmation. Owner explicitly authorized adding
 pinned AutoClip's original studio.cover_design.design upper-title-band option,
 preserving the current five overlay recipes and one queue. This authorized
 follow-up is not yet implemented or accepted.
+
+
+### Owner-authorized original upper-title-band layout
+
+The owner authorized the explicit upper-title-band option after the clean-source
+Short54 cover still overlaid embedded stream comments. Directly reuse pinned
+backend/services/studio/cover_design.py::design (source SHA256
+e16fa1cdcde543f6132e52e81ea383123bc15a85177da2a8fa89ac719b4c3fbd),
+including its original title band, fit/English rewrap, fonts, palette, crop and
+composition. No original painter code was copied into a competing implementation.
+
+The same original-frame analysis/admission, vertical_covers queue, source lease,
+worker fences, upload intent, retention receipt and copy/thumbnail confirmation
+remain authoritative. Explicit layout is version-bound through cover_options;
+absent/explicit overlay canonicalize to historical identities. All five existing
+overlay recipes preserve their original branch; upper-band typography is not
+misrepresented as culture_editorial styling. The guarded component build adds
+the layout choice to original ExportCover state and hides inapplicable recipe
+controls while preserving frame selection, title editing, preview and confirmation.
+Use only the original plan's detected full-frame face centre on the same SHA/size
+JPEG; absent detection preserves the original default and remains a visual gate.
+Existing intent/receipt now records bounded painter/layout/font/text/focus proof.
+No new dependency, provider, service, transcript authority or video render path.
+Native16:9, approved media, previous artwork and distribution contracts are intact.
+
+Verification:16new deterministic tests include unchanged recipes, invalid layouts,
+actual original Pillow output, exact-frame/invalid-focus rejection, fallback and
+existing-queue idempotency/proof persistence;34affected cover/source tests passed.
+Original UI submission passed through the existing authenticated route. Correctly
+bound actual480x270Short54frame component preview took1.469s,0provider/video/upload,
+SHA93c20d4b2ede3982af8cbd0fddbcfe42b2e7c28f2e2d6de935e62aa281b6ffc4.
+Independent visual review confirms readable complete headline separated from
+the face and embedded comment. This is a component composition preview, NOT a
+production thumbnail or final resolution acceptance. Full-resolution retained
+cover, explicit confirmation and destination delivery remain release/live gates.
+
+Actual390x900review additionally showed84pixels of video under Finish&Schedule.
+The finished-player inline70vh overrode the existing mobile48svh class rule.
+Remove only that conflicting inline height; existing contain/responsive policy
+owns layout again. The new obstruction regression fails before/passes at360,
+390and430 after; no review redesign or native video production change.
+
+PR153 is deployed dbf204044ed8703f636f372f8a2426132a2285f0. Actual same-tab reload
+admitted only activeShort35 (2ranges), leaving24hidden URLs inert; API200in0.891s
+and gallery selected its verified33dcbrevision. Initial HTML still took29.83s,
+so fast coldHTML is not claimed.25previews/13reviews/collaborators preserved.
+Short34 has separate canonical terminal-point display work pending, not an
+authorization to recut, invent measured speech duration or regenerate siblings.

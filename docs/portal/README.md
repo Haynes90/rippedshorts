@@ -291,3 +291,11 @@ authoritative state but OLD DOM because only missing cards were reconciled.
 The normal-refresh regression fails before/passes after, with no added poller,
 iframe bridge, bundle rebuild, provider call or media regeneration. Existing
 in-flight owner-decision guards remain intact.
+
+
+### Authorized upper-band and measured mobile obstruction
+
+| Defect/change | Dependencies/protected behavior | Verification/rollback |
+|---|---|---|
+| Clean original frame contains embedded comments beneath current overlay headline. Owner authorized pinned original upper-title-band painter as an explicit option. | Original Cover Design painter and frame focus; same queue/options/worker/lease/intent/retention/metadata path. Default and five overlay recipes stay compatible; no image provider/video rerender/native16:9 change. | Actual original Pillow output, focus/hash/size failure tests, receipt identity/idempotency, original UI payload and independent bound-footage composition review. Full-resolution production confirmation remains pending. Revert code after reconciling pending layout jobs; preserve historical receipts and artwork. |
+| Mobile inline70vh overrides existing responsive48svh rule and overlaps84px with the fixed scheduling area. | Remove only main finished-player conflicting height; existing responsive class/object-fit policy and all navigation/controls remain. | Actual geometry retained; dedicated360/390/430 browser regression fails before/passes after. Verify production geometry; physical iPhone remains separate. |

@@ -257,3 +257,28 @@ def test_clean_frame_grid_reuses_source_preparation_before_showing_images(engine
             assert len(prepares)==1
         assert read_state(r)==before and calls==[] and executor.submit.call_count==0
         browser.close()
+
+
+def test_original_cover_upper_band_option_uses_existing_submission(engine_portal,monkeypatch):
+    from playwright.sync_api import sync_playwright,expect
+    import time
+    r,url,calls,executor=engine_portal;before=read_state(r);queue=Mock(return_value='cover_requested')
+    monkeypatch.setattr(__import__('vertical_covers'),'queue',queue)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url)
+        frame=open_engine(page);frame.get_by_role('button',name='Cover',exact=True).click()
+        layout=frame.get_by_role('combobox',name='Thumbnail layout',exact=True)
+        expect(layout).to_have_value('overlay')
+        expect(frame.locator('.studio-cover-chip')).to_have_count(5)
+        layout.select_option('upper_title_band');expect(frame.locator('.studio-cover-chip')).to_have_count(0)
+        frame.locator('.studio-cover-form input.ac-input').fill('Citrus Needs Drainage')
+        frame.locator('.studio-cover-frame-card').first.click()
+        frame.locator('.studio-cover-actions button').first.click()
+        deadline=time.monotonic()+3
+        while not queue.called and time.monotonic()<deadline:time.sleep(.02)
+        assert queue.call_count==1
+        body=queue.call_args.args[2];assert body['options']['layout']=='upper_title_band'
+        assert body['options']['title_text']=='Citrus Needs Drainage'
+        assert body['media_revision']==r['client'].get('/api/ripped-shorts/review/'+r['token']).json()['clips'][0]['media_revision']
+        assert read_state(r)==before and calls==[] and executor.submit.call_count==0
+        browser.close()
