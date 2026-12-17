@@ -118,6 +118,10 @@ def caption_cues(units,start,end):
 CAPTION_PROJECTION_VERSION='measured-words-v2'
 
 
+class _CanonicalPointDisplay(tuple):
+    """Internal display barrier; never changes canonical measured word timing."""
+
+
 def measured_caption_cues(units,start,end,*,canonical_spec=None):
     """Normalize retained measured words before the original AutoClip grouping.
 
@@ -163,20 +167,35 @@ def measured_caption_cues(units,start,end,*,canonical_spec=None):
             ' '.join([t for _,t in pending]+[text])))
         pending=[]
     if pending:
-        if not cues or any(at>start+cues[-1][1] for at,_ in pending):raise BoundaryReviewRequired('CAPTION_POSITIVE_TIMING_REQUIRED')
-        a,b,text=cues[-1];cues[-1]=(a,b,text+' '+' '.join(t for _,t in pending))
+        if cues and canonical and len(pending)==1 and start+cues[-1][1]<pending[0][0]<end:
+            # A validated terminal point has no measured duration. Its display
+            # may last until the immutable cut, but must not start in a prior
+            # caption page. This is not new speech timing or boundary padding.
+            at,text=pending[0]
+            cues.append(_CanonicalPointDisplay((at-start,end-start,text)))
+        else:
+            if not cues or any(at>start+cues[-1][1] for at,_ in pending):raise BoundaryReviewRequired('CAPTION_POSITIVE_TIMING_REQUIRED')
+            a,b,text=cues[-1];cues[-1]=(a,b,text+' '+' '.join(t for _,t in pending))
     if any(a[0]>b[0] for a,b in zip(cues,cues[1:])):raise BoundaryReviewRequired('CAPTION_TIMING_UNORDERED')
     return cues
 
 
 def caption_pages(cues,overrides=None):
     from autoclip_components.caption_chunks import _chunks
-    pages=[]
-    for group in _chunks(cues):
+    pages=[];groups=[];ordinary=[]
+    for cue in cues:
+        if isinstance(cue,_CanonicalPointDisplay):
+            groups.extend(_chunks(ordinary));ordinary=[]
+            groups.append([cue])  # Keep the original grouper from showing this point early.
+        else:ordinary.append(cue)
+    groups.extend(_chunks(ordinary))
+    for group in groups:
         start,end=group[0][0],max(c[1] for c in group)
         text=' '.join(c[2] for c in group)
         identity=hashlib.sha256(json.dumps([start,end,text],ensure_ascii=False).encode()).hexdigest()[:24]
-        pages.append(dict(id=identity,start=start,end=end,text=text))
+        page=dict(id=identity,start=start,end=end,text=text)
+        if isinstance(group[0],_CanonicalPointDisplay):page['display_basis']='canonical_point_display_until_cut'
+        pages.append(page)
     corrections=overrides or {}
     if set(corrections)-{p['id'] for p in pages}:raise ValueError('Caption correction does not match the retained measured caption revision')
     return [{**p,'text':corrections.get(p['id'],p['text']),'original':p['text']} for p in pages]
@@ -306,6 +325,7 @@ def render(video,start,duration,output,*,options=None,units=(),framing_plan=None
         if token:autoclip_engine.check_authority(token['request_id'])
     result=autoclip_engine.render(video,draft,output,ffmpeg=get_ffmpeg_path(),ffprobe=__import__('os').getenv('FFPROBE_BINARY','ffprobe'),checkpoint=checkpoint,words=units,source_region=region)
     proof={**proof,'caption_projection':CAPTION_PROJECTION_VERSION if options['captions'] else None,'render_engine':'autoclip-original-45eea05','settings':options,'settings_revision':fingerprint(options),'caption_events':len(pages),'render_result':result}
+    if any(p.get('display_basis') for p in pages):proof['caption_display']=[dict(page_id=p['id'],basis=p['display_basis'],source_start=start+p['start'],source_end=start+p['end']) for p in pages if p.get('display_basis')]
     output.with_suffix('.framing.json').write_text(json.dumps(proof),encoding='utf-8')
     return proof
 

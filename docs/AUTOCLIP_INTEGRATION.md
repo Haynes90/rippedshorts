@@ -1092,3 +1092,40 @@ generation. The original effect cleanup fences stale replies. Actual delayed
 HTTP and503 browser faults preserve the displayed JPEG and submit nothing until
 ready; explicit retry then produces exactly one upper-band/title/frame request.
 No new polling, provider, service, source processing or video render was added.
+
+
+### Canonical terminal-point caption display (production acceptance pending)
+
+Retained Short34 canonical speech ends in a measured point word at454.8800048828125,
+inside validated cuts413.617022–455.06979. Earlier measured speech ends at
+454.29998779296875. The display adapter incorrectly required a positive word
+interval despite the independently validated passage. Raw speech timing, source,
+semantic/acoustic specification and manual crop remain unchanged.
+
+The shared measured projection now permits exactly one terminal point after a
+positive measured cue only when selected units and cuts match the VALIDATED
+canonical specification. Its display starts at the measured point and ends at
+the immutable cut. An internal barrier feeds separate partitions to original
+AutoClip _chunks, preventing premature display through page merging. Existing
+ordinary v2 page identities and legacy readers are unchanged. Missing/mismatched
+canonical identity, multiple unresolved points and all-point input stay held;
+points at/after the exclusive cut remain excluded. No acoustic threshold,
+transcript duration, editorial rule or rendering engine changes.
+
+Initial and edited render adapters retain the explicit display basis in their
+existing framing proof. Tests reproduce the old failure at three source offsets,
+check final original Draft packaging, exact occurrence references, immutability,
+manual crop and negative cases;28 focused checks pass. Affected suite109 passed
+with one known local FFprobe-unavailable media test blocked; mandatory Linux CI
+must verify actual media before release. Independent review and production34
+caption migration/export acceptance remain separate release gates.
+
+PR154 production is bae62cb92e3d92bc018be0d7c6842731e69e05ea: all six checks
+passed (1425 tests,47 skipped,60 subtests;48 Chromium and48 WebKit), one worker,
+/data, normal startup, autodeploy disabled and all94 retained previews preserved.
+Same-tab loaded-video mobile geometry passes360/390/430; physical iPhone pending.
+One full-resolution Short54 upper-band generation produced1080x1920/191655bytes,
+SHA d09d1287a5ccec11215916b28d1157a562a5a58b747ff77a92a4e86e34407eca.
+Root visual review confirms readable headline separate from embedded comments
+and face. Independent review and final confirmation remain pending; no video
+rerender or provider call. Destination thumbnail delivery is not yet verified.

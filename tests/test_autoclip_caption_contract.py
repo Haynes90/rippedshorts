@@ -119,3 +119,80 @@ def test_validated_selection_display_clip_does_not_rewrite_measured_word_or_spee
     assert engine.measured_caption_cues(units,1.,3.,canonical_spec=specification)==[(0.,1.,'Complete')]
     assert (units,specification)==before
     with pytest.raises(BoundaryReviewRequired):engine.measured_caption_cues(units,1.,3.)
+
+
+@pytest.mark.parametrize('offset',[0.,413.617022,1700.])
+def test_canonical_terminal_point_has_separate_display_interval_and_original_packaging(offset):
+    # Retained Short34 values, translated to prove no source/candidate exception.
+    units=[dict(word='you',start=offset+39.882978,end=offset+40.1629767792969,segment_index=164,word_index=1),
+        dict(word='learn',start=offset+40.1629767792969,end=offset+40.68296579296875,segment_index=164,word_index=2),
+        dict(word='right?',start=offset+41.2629828828125,end=offset+41.2629828828125,segment_index=164,word_index=3)]
+    end=offset+41.452768
+    spec=dict(status='VALIDATED',binding={'start':offset,'end':end},speech_units=deepcopy(units))
+    before=deepcopy((units,spec))
+    pages=engine.projected_caption_pages(units,offset,end,engine.CAPTION_PROJECTION_VERSION,canonical_spec=spec)
+    assert [p['text'] for p in pages]==['you learn','right?']  # Original grouper would merge these.
+    point=pages[-1]
+    assert offset+point['start']==units[-1]['start'] and offset+point['end']==end
+    assert point['display_basis']=='canonical_point_display_until_cut'
+    assert point['token_refs']==[[164,3,0]]
+    assert 'display_basis' not in pages[0]
+    data=dict(start=offset,end=end,title='Measured',settings=dict(mode='single',captions=True,style={},manual_crop=.2),cues=pages)
+    draft=drafts.initial(data)
+    assert draft['packaging']['cues'][-1]['start']==units[-1]['start']
+    assert draft['packaging']['cues'][-1]['end']==end
+    assert draft['crop_x']==.2 and draft['scenes'][0]['crop_x']==.2
+    assert (units,spec)==before
+    assert pages==engine.projected_caption_pages(units,offset,end,engine.CAPTION_PROJECTION_VERSION,canonical_spec=spec)
+
+
+@pytest.mark.parametrize('case',['absent','unvalidated','changed_units','changed_cut','multiple','all_point'])
+def test_unsupported_terminal_point_stays_held(case):
+    from boundary_specification import BoundaryReviewRequired
+    units=[dict(word='Complete',start=0.,end=1.),dict(word='right?',start=2.,end=2.)]
+    if case=='multiple':units.append(dict(word='yes?',start=2.2,end=2.2))
+    if case=='all_point':units=units[1:]
+    spec=dict(status='VALIDATED',binding={'start':0.,'end':3.},speech_units=deepcopy(units))
+    if case=='absent':spec=None
+    elif case=='unvalidated':spec['status']='PENDING'
+    elif case=='changed_units':spec['speech_units'][0]['word']='Changed'
+    elif case=='changed_cut':spec['binding']['end']=3.1
+    with pytest.raises(BoundaryReviewRequired,match='CAPTION_POSITIVE_TIMING_REQUIRED'):
+        engine.measured_caption_cues(units,0.,3.,canonical_spec=spec)
+
+
+@pytest.mark.parametrize('point',[3.,3.1])
+def test_terminal_point_at_or_after_exclusive_cut_is_not_displayed(point):
+    units=[dict(word='Complete',start=0.,end=1.),dict(word='Next',start=point,end=point)]
+    spec=dict(status='VALIDATED',binding={'start':0.,'end':3.},speech_units=deepcopy(units))
+    assert engine.measured_caption_cues(units,0.,3.,canonical_spec=spec)==[(0.,1.,'Complete')]
+
+
+@pytest.mark.parametrize('entry',['initial','revision'])
+def test_point_display_proof_reaches_existing_render_receipt(tmp_path,monkeypatch,entry):
+    import json,autoclip_engine
+    from autoclip_components.runtime import _CONTEXT
+    from render_recovery import digest
+    units=[dict(word='Complete',start=0.,end=1.),dict(word='right?',start=2.,end=2.)]
+    spec=dict(status='VALIDATED',binding={'start':0.,'end':3.},speech_units=deepcopy(units))
+    pages=engine.projected_caption_pages(units,0.,3.,engine.CAPTION_PROJECTION_VERSION,canonical_spec=spec)
+    opts=engine.settings(dict(mode='single',captions=True))
+    value=drafts.initial(dict(start=0.,end=3.,title='Verified',settings=opts,cues=pages))
+    value['ripped_caption_selection_revision']=digest(units)
+    output=tmp_path/'out.mp4';calls=[]
+    def render(source,draft,target,**kwargs):
+        calls.append(deepcopy(draft));return dict(source_size=[640,360])
+    monkeypatch.setattr(autoclip_engine,'render',render)
+    token=_CONTEXT.set(dict(caption_boundary_specification=spec))
+    try:
+        if entry=='initial':
+            engine.render(tmp_path/'source.mp4',0.,3.,output,options=opts,units=units,
+                framing_plan=dict(engine=engine.VERSION,points=[dict(start=0.,crop_x=.2,mode='crop')]))
+        else:
+            autoclip_engine.render_revision(tmp_path/'source.mp4',dict(start=0.,end=3.,vertical_settings=opts,caption_units=units),output,value,checkpoint=lambda:None)
+    finally:_CONTEXT.reset(token)
+    proof=json.loads(output.with_suffix('.framing.json').read_text(encoding='utf-8'))
+    assert proof['caption_display']==[dict(page_id=pages[-1]['id'],basis='canonical_point_display_until_cut',source_start=2.,source_end=3.)]
+    assert calls[0]['packaging']['cues'][-1]['start']==2.
+    assert calls[0]['packaging']['cues'][-1]['end']==3.
+    assert spec['speech_units'][-1]['start']==spec['speech_units'][-1]['end']==2.

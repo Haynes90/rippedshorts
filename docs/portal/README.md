@@ -312,3 +312,10 @@ generation. The original effect cleanup fences stale replies. Actual delayed
 HTTP and503 browser faults preserve the displayed JPEG and submit nothing until
 ready; explicit retry then produces exactly one upper-band/title/frame request.
 No new polling, provider, service, source processing or video render was added.
+
+
+### Canonical terminal-point caption display impact
+
+| Defect/root cause | Shared correction and protected dependencies | Verification/rollback |
+|---|---|---|
+| Validated selected terminal point rejected by positive-duration display adapter; normal caption grouping could otherwise show it early. | Exact selected-unit/cut binding permits one display-only point→cut interval after measured speech; private partition barrier reuses original AutoClip grouping. Initial/revision framing proofs retain basis. Canonical timing, acoustics, manual crop, old drafts/media, owner decisions, native16:9 and distribution unchanged. | Retained and translated timing, final Draft packaging, source refs, repeated projection, invalid authority/multipoint/all-point/exclusive-cut tests; initial+revision receipt tests. Required CI and independent review precede selective34 migration/render. Revert scoped code while preserving drafts, receipts and playable revisions. |
