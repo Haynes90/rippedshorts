@@ -13,6 +13,7 @@ def engine_portal(portal_server,monkeypatch,tone_media):
     from fastapi.responses import FileResponse
     r,url,calls=portal_server;s=read_state(r)
     s['result']['segments'][0].update(start=0.,end=3.,duration=3.,words=[dict(start=0.,end=2.,text='Original complete thought.')])
+    s['source_validation']={'source_sha256':__import__('hashlib').sha256(tone_media.read_bytes()).hexdigest()}
     save_state(r,s)
     # Only external source/Drive IO is replaced. Auth, Draft, export admission,
     # review and copy persistence use the actual application and SQLite.
@@ -22,6 +23,7 @@ def engine_portal(portal_server,monkeypatch,tone_media):
         result=original(*args,**kwargs);result['source_url']='/source?revision=fixture';return result
     monkeypatch.setattr(studio_editor,'data',data)
     monkeypatch.setattr(r['web'],'candidate_source_media',lambda *_:FileResponse(tone_media,media_type='video/mp4'))
+    monkeypatch.setattr(__import__('studio_source'),'frame_context',lambda rid,state,clip,at:(tone_media,dict(kind='video_frame',source_timestamp_sec=clip['bounds'][0]+at,output_timestamp_sec=at,clip_range=clip['bounds'],media_revision=clip['media_revision'])))
     executor=Mock();monkeypatch.setattr(r['tg'],'RENDER_EXECUTOR',executor)
     return r,url,calls,executor
 
@@ -207,4 +209,51 @@ def test_dedicated_branded_editing_workspace_preserves_gallery(engine_portal,wid
         expect(page.locator('.clip-card:visible')).to_have_attribute('data-asset','existing:short:1')
         frame=open_engine(page);assert frame.locator('body').evaluate('()=>performance.timeOrigin')==origin
         assert read_state(r)==before and executor.submit.call_count==0
+        browser.close()
+
+
+
+@pytest.mark.parametrize('failure',[False,True])
+def test_clean_frame_grid_reuses_source_preparation_before_showing_images(engine_portal,selectable,monkeypatch,tone_media,failure):
+    import studio_editor,studio_source,threading
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls,executor=engine_portal;before=read_state(r);original=studio_editor.data
+    from fastapi.responses import Response
+    from PIL import Image
+    from io import BytesIO
+    image=BytesIO();Image.new('RGB',(120,200),'green').save(image,format='JPEG')
+    monkeypatch.setattr(r['web'],'retained_title_cover',lambda *_:Response(image.getvalue(),media_type='image/jpeg'))
+    available=False;preparing=False;started=threading.Event();release=threading.Event();prepares=[]
+    def data(*args,**kwargs):
+        result=original(*args,**kwargs);result['source_url']='/source?revision=fixture' if available else None;return result
+    def status(*args):return dict(status='completed' if available else 'running' if preparing else 'idle',recommended=True,version='fixture' if available else None)
+    def prepare(*args,**kwargs):
+        nonlocal available,preparing
+        prepares.append(args);preparing=True;started.set()
+        if not release.wait(10):raise ValueError('Isolated source preparation test timed out')
+        preparing=False
+        if failure:raise ValueError('Isolated retained-source failure')
+        available=True;return dict(status='completed',version='fixture')
+    monkeypatch.setattr(studio_editor,'data',data);monkeypatch.setattr(studio_source,'status',status);monkeypatch.setattr(studio_source,'prepare',prepare)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url);frame=open_engine(page)
+        frame.get_by_role('button',name='Cover',exact=True).click()
+        assert started.wait(5)
+        expect(frame.get_by_role('status').filter(has_text='Preparing thumbnail frames')).to_be_visible()
+        assert frame.locator('.studio-cover-frame-card img').count()==0
+        assert len(prepares)==1
+        expect(frame.locator('.studio-cover-stage img')).to_be_visible()
+        expect(frame.locator('.studio-cover-stage img')).to_have_js_property('naturalWidth',120)
+        release.set()
+        if failure:
+            expect(frame.get_by_text('Original footage is unavailable right now. Your current video and artwork are preserved.',exact=True)).to_be_visible(timeout=10000)
+            assert frame.locator('.studio-cover-frame-card img').count()==0
+            page.wait_for_timeout(1100);assert len(prepares)==1
+            expect(frame.locator('.studio-cover-stage img')).to_be_visible()
+            expect(frame.locator('.studio-cover-stage img')).to_have_js_property('naturalWidth',120)
+        else:
+            expect(frame.locator('.studio-cover-frame-card img').first).to_be_visible(timeout=10000)
+            expect(frame.locator('.studio-cover-frame-card img').first).not_to_have_js_property('naturalWidth',0)
+            assert len(prepares)==1
+        assert read_state(r)==before and calls==[] and executor.submit.call_count==0
         browser.close()

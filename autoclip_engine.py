@@ -53,10 +53,21 @@ def render_revision(source,candidate,output,draft,*,checkpoint,progress=lambda v
     words=candidate.get('caption_units') or candidate.get('words') or []
     bounds=[(s['start'],s['end']) for s in draft['scenes']]
     if bounds!=[(float(candidate['start']),float(candidate['end']))]:raise ValueError('Edited draft does not match the validated boundary specification')
+    from autoclip_components.runtime import _CONTEXT
+    scoped=_CONTEXT.get() or {};canonical=scoped.get('caption_boundary_specification')
+    if canonical and draft['subtitles'] and draft['packaging']['captions_enabled']:
+        from render_recovery import digest
+        words=canonical['speech_units']
+        pages=vertical_engine.projected_caption_pages(words,candidate['start'],candidate['end'],vertical_engine.CAPTION_PROJECTION_VERSION,canonical_spec=canonical)
+        expected={p['id']:(candidate['start']+p['start'],candidate['start']+p['end']) for p in pages}
+        cues=draft['packaging']['cues']
+        if (draft.get('ripped_caption_selection_revision')!=digest(words)
+            or {c['source_page_id']:(c['start'],c['end']) for c in cues}!=expected or len(cues)!=len(expected)):
+            raise ValueError('Canonical caption selection differs from the saved draft; previous video and edits are preserved')
     source_region=draft.get('ripped_source_region')
     result=render(source,draft,output,ffmpeg=os.getenv('FFMPEG_BINARY','ffmpeg'),ffprobe=os.getenv('FFPROBE_BINARY','ffprobe'),checkpoint=checkpoint,words=words,progress=progress,source_region=source_region)
     points=draft['scenes'][0].get('crop_track') or [dict(start=0.,crop_x=draft.get('crop_x',.5),mode='fit' if draft['layout']=='blur' else 'crop')]
-    proof=dict(engine=vertical_engine.VERSION,render_engine='autoclip-original-45eea05',settings=options,settings_revision=vertical_engine.fingerprint(options),mode=options['mode'],points=points,source_size=result.get('source_size',[0,0]),source_region=source_region,caption_events=len(draft['packaging']['cues']) if draft['subtitles'] else 0,basis='original_autoclip_draft',draft_revision=draft['revision'],draft_sha256=hashlib.sha256(json.dumps(draft,sort_keys=True).encode()).hexdigest(),render_result=result)
+    proof=dict(caption_projection=draft.get('ripped_caption_projection'),caption_selection_revision=draft.get('ripped_caption_selection_revision'),engine=vertical_engine.VERSION,render_engine='autoclip-original-45eea05',settings=options,settings_revision=vertical_engine.fingerprint(options),mode=options['mode'],points=points,source_size=result.get('source_size',[0,0]),source_region=source_region,caption_events=len(draft['packaging']['cues']) if draft['subtitles'] else 0,basis='original_autoclip_draft',draft_revision=draft['revision'],draft_sha256=hashlib.sha256(json.dumps(draft,sort_keys=True).encode()).hexdigest(),render_result=result)
     Path(output).with_suffix('.framing.json').write_text(json.dumps(proof),encoding='utf-8')
     return result
 

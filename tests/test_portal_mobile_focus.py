@@ -28,9 +28,18 @@ def swipe(page, selector, x1=310, x2=55, y2=90):
     page.locator(selector).dispatch_event('touchend',{'touches':[], 'changedTouches':[{'identifier':0,'clientX':x2,'clientY':y2}]})
 
 @pytest.mark.parametrize('width',[360,390,430,1365])
-def test_single_clip_entry_swipe_drafts_refresh_and_player_controls(portal_server,width):
+def test_single_clip_entry_swipe_drafts_refresh_and_player_controls(portal_server,width,tone_media,monkeypatch):
     from playwright.sync_api import sync_playwright, expect
-    r,url,calls=portal_server;two_clips(r);before=read_state(r)
+    from unittest.mock import Mock
+    r,url,calls=portal_server
+    # Reuse the existing Studio fixture's explicit source/timing prerequisites,
+    # preserving this fixture's already approved media identity and boundaries.
+    state=read_state(r);clip=state['result']['segments'][0];a=clip['start']
+    clip['words']=[dict(start=a+i,end=a+i+.8,text=t) for i,t in enumerate(['A','complete','thought.'])]
+    state['source_validation']={'source_sha256':__import__('hashlib').sha256(tone_media.read_bytes()).hexdigest()}
+    save_state(r,state)
+    executor=Mock();monkeypatch.setattr(r['tg'],'RENDER_EXECUTOR',executor)
+    two_clips(r);before=read_state(r)
     with sync_playwright() as pw:
         browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
         page=browser.new_page(viewport={'width':width,'height':900});errors=[]
@@ -79,6 +88,7 @@ def test_single_clip_entry_swipe_drafts_refresh_and_player_controls(portal_serve
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         assert {k:v for k,v in read_state(r).items() if k!='autoclip_drafts'}==before and calls==[] and errors==[]
         assert read_state(r)['autoclip_drafts']['existing:short:1']['draft']['ripped_framing_mode']=='blurred'
+        executor.submit.assert_not_called()
         browser.close()
 
 def test_approval_reveals_existing_copy_before_continuing(portal_server):

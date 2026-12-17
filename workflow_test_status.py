@@ -34,7 +34,7 @@ def _candidate_diagnostics(value):
             re.fullmatch(r'boundary-assessment:[A-Za-z0-9:_-]{1,220}', reference) else None)
 
 
-def _construction_diagnostics(db, request_id, asset, clip, state):
+def _construction_diagnostics(db, request_id, asset, clip, state, *, detail=False):
     """Join exact retained construction evidence, with current identity guards."""
     from render_recovery import _get, digest, preview_ticket, RenderReviewRequired
     prefix='candidate-construction:v1:'+asset
@@ -42,7 +42,11 @@ def _construction_diagnostics(db, request_id, asset, clip, state):
     intent=_get(db,prefix+':intent','candidate_construction_intent') or {}
     status=result.get('status')
     unavailable={'status':'UNAVAILABLE_OR_CHANGED','assessment_available':False}
-    if status=='VALIDATED':
+    current_spec=_get(db,clip['boundary_specification_id'],'boundary_specification') if detail and clip.get('boundary_specification_id') else None
+    if detail and clip.get('boundary_specification_id'):
+        if not current_spec or current_spec.get('status')!='VALIDATED':return unavailable
+        status='VALIDATED'
+    elif status=='VALIDATED':
         try:revision=preview_ticket(request_id,state,asset)['revision']
         except RenderReviewRequired:return unavailable
         if result.get('revision')!=revision or result.get('specification_id')!=clip.get('boundary_specification_id'):
@@ -52,7 +56,7 @@ def _construction_diagnostics(db, request_id, asset, clip, state):
     out={'status':status,'assessment_available':False}
     diagnostics=result.get('diagnostics') or {}
     if status=='VALIDATED':
-        assessment=_get(db,result['specification_id'],'boundary_specification')
+        assessment=current_spec or _get(db,result['specification_id'],'boundary_specification')
         diagnostics={**diagnostics,'assessment_id':(assessment or {}).get('assessment_id')}
     else:
         assessment_id=diagnostics.get('assessment_id')
@@ -63,6 +67,8 @@ def _construction_diagnostics(db, request_id, asset, clip, state):
         or not binding.get('source_sha256') or binding['source_sha256']!=(state.get('source_validation') or {}).get('source_sha256')
         or binding.get('transcript_revision')!=digest(state.get('topic_source_segments') or [])):
         return out
+    if detail and any(type(binding.get(k)) not in (int,float) or not math.isfinite(binding[k]) or binding[k]!=clip.get(k) for k in ('start','end')):
+        return unavailable
     out.update(assessment_available=True,diagnostics=_candidate_diagnostics(
         {**diagnostics,'reasons':assessment.get('reasons') or diagnostics.get('reasons') or []}))
     semantic=assessment.get('semantic') or {}
@@ -74,6 +80,42 @@ def _construction_diagnostics(db, request_id, asset, clip, state):
         out['acoustic'][edge]={k:v for k in ('measured_clear','timed_capture_supported',
             'neighboring_timing_crosses_cut','captured_margin_seconds','source_sample_rate')
             if type(v:=measured.get(k)) is bool or type(v) in (int,float) and math.isfinite(v)}
+    if detail:
+        def integer_refs(value,limit=64):
+            if not isinstance(value,list) or any(type(i) is not int or i<0 for i in value):return None
+            if limit==2 and (len(value)!=2 or value[0]>value[1]):return None
+            return value[:limit]
+        construction=clip.get('construction_provenance') or {}
+        out['canonical']={k:binding.get(k) for k in ('start','end','source_sha256','transcript_revision')}
+        out['canonical'].update(specification_id=clip.get('boundary_specification_id'),
+            intended_unit_range=integer_refs(binding.get('intended_unit_range'),2),
+            construction_intended_unit_range=integer_refs(construction.get('intended_unit_range'),2),
+            suggested_unit_range=integer_refs(assessment.get('suggested_unit_range'),2))
+        out['semantic_references']={k:semantic[k] for k in ('first_word','last_word','first_complete_unit','last_complete_unit') if type(semantic.get(k)) is int and semantic[k]>=0}
+        for key in ('setup_units','payoff_units'):out['semantic_references'][key]=integer_refs(semantic.get(key))
+        ranges={'intended_unit_range':binding.get('intended_unit_range'),
+            'construction_intended_unit_range':construction.get('intended_unit_range'),
+            'suggested_unit_range':assessment.get('suggested_unit_range')}
+        out['canonical']['missing_evidence']=[k for k,v in ranges.items() if v is None]
+        out['canonical']['invalid_evidence']=[k for k,v in ranges.items() if v is not None and integer_refs(v,2) is None]
+        out['semantic_references_truncated']=[k for k in ('setup_units','payoff_units') if isinstance(semantic.get(k),list) and len(semantic[k])>64]
+        refs=assessment.get('context_references') or []
+        if not isinstance(refs,list):refs=[];out['context_references_invalid']=True
+        out['context_references']=[{k:v for k in ('segment_index','word_index') if (v:=u.get(k)) is None or type(v) is int and v>=0} for u in refs[:512] if isinstance(u,dict)]
+        out['context_references_truncated']=len(refs)>512
+        units=assessment.get('speech_units') or []
+        if not isinstance(units,list):units=[];out['speech_edges_invalid']=True
+        out['speech_edges']=[{k:v for k in ('segment_index','word_index','start','end') if (v:=u.get(k)) is None or type(v) in (int,float) and math.isfinite(v)} for u in units[:2]+units[-2:] if isinstance(u,dict)]
+        for edge in ('start','end'):
+            measured=(assessment.get('acoustic') or {}).get(edge) or {}
+            for key in ('cut','scan','quiet_intervals'):
+                value=measured.get(key)
+                if key=='cut':
+                    if type(value) in (int,float) and math.isfinite(value):out['acoustic'][edge][key]=value
+                elif isinstance(value,list):
+                    rows=value[:32] if key=='quiet_intervals' else [value]
+                    clean=[row for row in rows if isinstance(row,list) and len(row)==2 and all(type(n) in (int,float) and math.isfinite(n) for n in row)]
+                    out['acoustic'][edge][key]=clean if key=='quiet_intervals' else (clean[0] if clean else None)
     return out
 
 
@@ -97,12 +139,14 @@ def _render_edit_failures(db,request_id,state):
     return out
 
 
-def operational_snapshot(db, request_id, state):
+def operational_snapshot(db, request_id, state, *, construction_asset=None):
     """Bounded projection for the doubly authenticated operator GET only.
 
     Caller supplies a read-only snapshot. Never create a review capability,
     expose transcript/copy content, or perform provider/storage operations.
     """
+    if construction_asset and (not isinstance(construction_asset,str) or not re.fullmatch(re.escape(request_id)+r':(?:short|highlight):[1-9][0-9]{0,5}',construction_asset)):
+        raise ValueError('Choose one exact candidate from this request')
     tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     out={'stage':state.get('stage'),'candidates':[],'discovery':{},'failures':[],
          'recovery_history':[],'provider_usage':[],'usage_complete':False,'review_url':None}
@@ -129,8 +173,8 @@ def operational_snapshot(db, request_id, state):
                 error=review.get('render_error'),diagnostics=review.get('render_diagnostics') or {},
                 finished=bool(review.get('status')=='rendered' and url and
                     all((clip.get('completion_check') or {}).get(k) is True for k in PROOF))))
-            if review.get('status')=='preview_held':
-                constructions[asset]=_construction_diagnostics(db,request_id,asset,clip,state)
+            if review.get('status')=='preview_held' or asset==construction_asset:
+                constructions[asset]=_construction_diagnostics(db,request_id,asset,clip,state,detail=asset==construction_asset)
         out['render_edits']=_render_edit_failures(db,request_id,state)
         out['candidate_total']=len(items);out['candidates_truncated']=len(items)>1000
         out['candidates']=[{k:s[k] for k in ('asset_id','format','number','finished','disposition','label')}

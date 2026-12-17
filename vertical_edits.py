@@ -47,6 +47,7 @@ def request(request_id,asset_id,body,*,automatic_recovery=False):
             from autoclip_draft import validate
             data,workspace=view(request_id,state,asset_id,'internal')
             snapshot=validate(snapshot,data)
+            if snapshot['subtitles'] and snapshot['packaging']['captions_enabled'] and snapshot.get('ripped_caption_projection')!=engine.CAPTION_PROJECTION_VERSION:raise ValueError('Save the measured caption draft before rendering; historical exports remain preserved')
             saved=(state.get('autoclip_drafts') or {}).get(asset_id)
             if not saved or saved['draft']!=body['engine_draft']:raise ValueError('The saved editor draft changed; reconcile before rendering')
         edits=state.setdefault('vertical_edits',{});old=edits.get(asset_id,{})
@@ -77,7 +78,12 @@ def request(request_id,asset_id,body,*,automatic_recovery=False):
             from render_recovery import preview_items
             retained=next((entry[3] for entry in preview_items(request_id,state,db=db) if entry[0]==asset_id),state['result']['segments'][index])
             units=retained.get('words') or state.get('topic_source_segments') or []
-            engine.caption_pages(engine.caption_cues(units,retained['start'],retained['end']),options['caption_overrides'])
+            if snapshot is not None:
+                if set(options['caption_overrides'])-{p['id'] for p in data['cues']}:raise ValueError('Caption corrections refer to changed canonical cues')
+            else:
+                canonical=__import__('boundary_specification').caption_selection(retained,request_id=request_id,asset_id=asset_id) if retained.get('boundary_specification_id') else None
+                if canonical:units=canonical['speech_units']
+                engine.projected_caption_pages(units,retained['start'],retained['end'],engine.CAPTION_PROJECTION_VERSION,options['caption_overrides'],canonical_spec=canonical)
         from autoclip_audio import PROFILE
         edit=dict(settings=options,media_revision=actual['media_revision'],version=old.get('version',0)+1,status='pending',index=index)
         edit['engine_contract']=PROFILE

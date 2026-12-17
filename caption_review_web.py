@@ -1558,7 +1558,7 @@ def _workflow_result(request_id, state):
 
 @router.get('/api/ripped-shorts/test-runs/{request_id}')
 def workflow_status_by_request(request_id: str, x_schedule_master_secret: str = Header(default=''),
-                               include_operations: bool = False, x_ripped_shorts_secret: str = Header(default=''), include_storage: bool = False):
+                               include_operations: bool = False, x_ripped_shorts_secret: str = Header(default=''), include_storage: bool = False, construction_asset: str = ''):
     """Available before a review session exists, using the existing service secret."""
     import secrets
     import sqlite3
@@ -1578,9 +1578,11 @@ def workflow_status_by_request(request_id: str, x_schedule_master_secret: str = 
         if not row:
             raise HTTPException(status_code=404,detail='Request not found')
         state=json.loads(row[0]);result=_workflow_result(request_id,state)
+        if construction_asset and not include_operations:raise HTTPException(400,'Construction evidence requires the existing operator scope')
         if include_operations:
             from workflow_test_status import operational_snapshot
-            result['operations']=operational_snapshot(db,request_id,state)
+            try:result['operations']=operational_snapshot(db,request_id,state,construction_asset=construction_asset or None)
+            except ValueError:raise HTTPException(400,'Choose one exact candidate from this request')
         if include_storage:
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='intelligence_records'").fetchone():
                 rows=db.execute("SELECT record_id,payload,digest FROM intelligence_records WHERE kind='storage_cleanup_inventory' ORDER BY updated_at DESC LIMIT 4").fetchall()

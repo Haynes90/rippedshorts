@@ -7,6 +7,9 @@ from test_finished_clip_review import review,read_state,save_state,render_fixtur
 @pytest.fixture
 def studio(review,monkeypatch):
     r=review;s=render_fixture(r);clip=s['result']['segments'][0];a,b=clip['start'],clip['end'];clip['words']=[dict(start=a+i,end=min(b,a+i+.8),text=text) for i,text in enumerate(['A','complete','thought.'])];save_state(r,s)
+    import hashlib
+    s['source_validation']={'source_sha256':hashlib.sha256(b'isolated canonical source fixture').hexdigest()}
+    save_state(r,s)
     executor=Mock();monkeypatch.setattr(r['tg'],'RENDER_EXECUTOR',executor)
     r['engine']='/api/ripped-shorts/review/'+r['token']+'/clip/existing:short:1/engine';r['executor']=executor
     return r
@@ -253,3 +256,44 @@ def test_workspace_reports_measured_export_geometry_not_nominal_canvas(studio,mo
     job=r['client'].get(r['engine']+'/studio/asset').json()['jobs'][-1]
     assert job['result']['duration']==actual['duration'] and job['result']['canonical_duration']==20.
     assert job['result']['sample_aspect_ratio']=='1:1' and job['result']['geometry_basis']=='verified_export'
+
+
+
+def test_migration_save_receipts_remain_immutable_after_newer_save(studio):
+    r=studio;url=r['engine'];draft=r['client'].get(url+'/studio/asset').json()['drafts'][0]
+    draft['caption_appearance']['size_preset']='large'
+    first=r['client'].put(url+'/studio/asset/draft',json={'draft':draft,'request_key':'save-A'})
+    assert first.status_code==200,first.text
+    newer=copy.deepcopy(first.json());newer['caption_appearance']['color_preset']='cinema_yellow'
+    second=r['client'].put(url+'/studio/asset/draft',json={'draft':newer,'request_key':'save-B'})
+    assert second.status_code==200,second.text
+    before=read_state(r)
+    changed=copy.deepcopy(draft);changed['caption_appearance']['size_preset']='small'
+    assert r['client'].put(url+'/studio/asset/draft',json={'draft':changed,'request_key':'save-A'}).status_code==409
+    assert read_state(r)==before
+    replay=r['client'].put(url+'/studio/asset/draft',json={'draft':draft,'request_key':'save-A'})
+    assert replay.status_code==200 and replay.json()==second.json()
+    assert read_state(r)==before and r['executor'].submit.call_count==0
+
+
+def test_missing_source_binding_holds_migration_without_erasing_legacy_editor(studio):
+    r=studio;state=read_state(r);state['source_validation']={};save_state(r,state);url=r['engine']
+    response=r['client'].get(url+'/studio/asset');assert response.status_code==200
+    draft=response.json()['drafts'][0];draft['caption_appearance']['size_preset']='large'
+    before=read_state(r)
+    saved=r['client'].put(url+'/studio/asset/draft',json={'draft':draft,'request_key':'missing-source'})
+    assert saved.status_code==409 and 'identities are unavailable' in saved.text
+    assert read_state(r)==before and r['executor'].submit.call_count==0
+
+
+
+def test_typed_caption_reconciliation_is_actionable_without_losing_media(studio,monkeypatch):
+    import studio_editor
+    from boundary_specification import BoundaryReviewRequired
+    r=studio;before=read_state(r)
+    def held(*args,**kwargs):raise BoundaryReviewRequired('PRIVATE_REFERENCE',private='must-not-leak')
+    monkeypatch.setattr(studio_editor,'data',held)
+    response=r['client'].get(r['engine']+'/studio/asset')
+    assert response.status_code==409 and 'saved changes are preserved' in response.text
+    assert 'PRIVATE_REFERENCE' not in response.text and 'must-not-leak' not in response.text
+    assert read_state(r)==before and r['executor'].submit.call_count==0

@@ -4,9 +4,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 
-def data(request_id,state,asset,token,*,readonly=False,verified_media=False):
+def data(request_id,state,asset,token,*,readonly=False,verified_media=False,caption_projection=None):
     from finished_clip_review import clips
-    from render_recovery import preview_items,asset_id
+    from render_recovery import preview_items,asset_id,digest
     import vertical_engine as engine
     from clip_review_state import candidate_items,website_first
     clip=next((c for c in clips(request_id,state) if c['asset_id']==asset and c['finished']),None)
@@ -17,7 +17,18 @@ def data(request_id,state,asset,token,*,readonly=False,verified_media=False):
     options=((clip.get('framing') or {}).get('settings') or original.get('vertical_settings')) if verified_media else (edit.get('settings') or original.get('vertical_settings'))
     settings=engine.settings(options)
     start,end=map(float,clip['bounds']);units=original.get('words') or state.get('topic_source_segments') or []
-    cues=engine.caption_pages(engine.caption_cues(units,start,end),settings.get('caption_overrides')) if units else []
+    saved=(state.get('autoclip_drafts') or {}).get(asset) or {}
+    saved_projection=(saved['draft'].get('ripped_caption_projection','legacy-segments-v1') if saved.get('draft') and not verified_media else None)
+    projection=caption_projection or saved_projection or (clip.get('framing') or {}).get('caption_projection') or 'legacy-segments-v1'
+    corrections=settings.get('caption_overrides') if settings.get('caption_projection','legacy-segments-v1')==projection else None
+    canonical=None;caption_units=units
+    if projection==engine.CAPTION_PROJECTION_VERSION and original.get('boundary_specification_id'):
+        canonical=__import__('boundary_specification').caption_selection(original,request_id=request_id,asset_id=asset)
+        caption_units=canonical['speech_units']
+    cues=engine.projected_caption_pages(caption_units,start,end,projection,corrections,canonical_spec=canonical) if caption_units else []
+    from production_intelligence import identity
+    caption_binding=dict(source_sha256=(state.get('source_validation') or {}).get('source_sha256'),
+        transcript_revision=digest(state.get('topic_source_segments') or []),caption_units_revision=digest(units))
     draft=next((d for d in state.get('copy_drafts') or [] if d.get('asset_id')==asset),{})
     title=draft.get('video_title') or clip.get('title') or 'Short'
     source_url=None
@@ -30,7 +41,7 @@ def data(request_id,state,asset,token,*,readonly=False,verified_media=False):
     ready=bool(cover and cover.get('media_revision')==clip['media_revision'] and cover.get('title_revision')==identity(title))
     cfg=cover.get('cover_options') or dict(frame_time=min(.5,max(0,end-start-.05)),title_text=title,style='card')
     frozen=bool(clip['frozen'] or state.get('schedule_requested_at'))
-    return dict(media_geometry=(original.get('completion_check') or {}).get('export_media') or {},version=1,asset_id=asset,media_revision=clip['media_revision'],edit_version=edit.get('version',0),title=title,
+    return dict(caption_selection_revision=digest(canonical['speech_units']) if canonical else None,caption_projection=projection,caption_binding=caption_binding,media_geometry=(original.get('completion_check') or {}).get('export_media') or {},version=1,asset_id=asset,media_revision=clip['media_revision'],edit_version=edit.get('version',0),title=title,
         media_receipt_id=clip.get('media_receipt_id'),duration=end-start,start=start,end=end,format='9:16',frozen=frozen,readonly=readonly,points=(clip.get('framing') or {}).get('points') or [],settings=settings,cues=cues,
         media_url=f'/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/media?rev='+quote(clip['media_revision'],safe=''),source_url=source_url,
         cover_url=f'/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/cover' if ready else None,

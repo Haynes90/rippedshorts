@@ -900,3 +900,90 @@ approval stays held despite working playback. Existing25clips/media and saved54
 approval/copy are preserved; do not regenerate siblings or infer all are affected.
 The existing54cover must be read/reconciled after the metadata fix, not regenerated.
 
+
+
+## Coordinated production checkpoint and source-authority corrections
+
+PR151 deployed `ae9e77a0821a50c6a797a7e015bd1106fbe1612d` after six successful
+exact-head checks (1361passed,38skips,60subtests; Chromium,WebKit,real render and
+production image). Single worker, normal startup, /data, disabled autodeploy,
+configuration and94existing previews were preserved. Short36's genuine Feijoa
+correction completed in background (190.844seconds to observation, not a measured
+encoder runtime); actual owner-gallery progression/seek/pause/decoded audio and
+visible corrected caption passed. Independent actual-stream inspection confirms
+1080x1920,SAR1:1,DAR9:16,AAC48kHzstereo/30fps. Earlier revisions remain retained.
+No physical-iPhone or personal-listening claim is made.
+
+Thirteen eligible Uncle Josh previews now have explicit owner-authorized delegated
+editorial approvals and saved publishing copy; each action was read back against
+its exact media revision. All three creator choices are preserved. Twelve remain
+pending. No ScheduleMaster submission or publication has occurred. Measured free
+volume space after these actions:1,978,720,256 of4,838,498,304bytes (40.9%); existing
+5GB allocation and268,435,456byte safety floor remain unchanged.
+
+The following shared corrections are implemented locally; required exact-head CI,
+controlled release and their actual production canaries remain gates:
+
+| Confirmed mismatch | Earliest correction and direct reuse | Protection/evidence |
+|---|---|---|
+| Whole transcript segments were clamped in display time without projecting their measured nested words; ten retained Shorts show potential edge exposure. | `vertical_engine.measured_caption_cues/projected_caption_pages` reuse canonical `transcript_units/normalize_words`, then original AutoClip grouping. New captioned renders use versioned measured-word projection. | Preserve legacy readers and original source text; global ordering checked without sorting; opening point words retained; unsupported partial/trailing point evidence holds. Raw exposure is not proof of an audio defect. |
+| Changing caption page identities could strand saved owner text. | Existing `autoclip_project.save` transaction/version ledger and `autoclip_draft.reproject_captions` bind source/transcript/unit/media identities and map edits by measured source occurrence. | Old drafts/export snapshots remain immutable. Exact one-to-one corrections survive regrouping; removed, ambiguous or unsupported insertions hold without discarding work. Captions-disabled framing avoids this new dependency. |
+| Save keys tracked only in latest state could be reused after another save. | Existing per-key `autoclip_save_receipt` binds submitted digest/media/source before old payload validation. | A→B→changedA conflicts; identicalA returns current work without restoring older content or adding revisions. Metadata-only visual identity cannot admit rendering. |
+| Rendered candidate canonical evidence was inaccessible in normal diagnostics. | Existing doubly authenticated status GET accepts one `construction_asset`; exact current VALIDATED specification joins source/transcript/asset/bounds and exposes bounded numeric refs/acoustic evidence. | No transcripts, provider operations, worker interruption or writes. Intended, suggested and semantic ranges remain distinct; missing/invalid evidence is explicit. Short35 still requires this production evidence before any recut. |
+| Ripped supplied a burned export to AutoClip cover planning; original AutoClip selects original footage before captions/overlays. | Restore original `studio.cover_design.pick_frame`, strict original extraction and `cover_brief.plan/render/typesetting`, through existing managed source identity/preparation/lease adapters. | No upstream store/orchestrator/vision/image provider/publisher. Explicit source/export clocks and frame hashes; seek precision is not measured PTS. Original source comments remain. New cover/source/title/media contracts are fenced through upload/commit; historical artwork remains available. |
+| Clean-frame grid could appear before source restoration, while a source gate could hide retained artwork. | Reuse parent original `useSourcePreview/preparePreview`; original Cover preview/lightbox remain mounted, only source-dependent form/grid is gated. | Existing-source preparation is bounded and shared, not a second poller. Actual isolated Chromium success/failure tests verify visible retained artwork, source-ready images, preserved video/SQLite state, and no unchanged retry loop. Reusable source lease is RELEASED; versioned cover receipts remain COMPLETE. |
+
+The extracted original `cover_frame` has one documented safety adaptation: strict
+selected-frame callers fail on the initial extraction error instead of silently
+substituting framezero; historical callers retain original fallback behavior.
+The namespaced `services.cover` shim exports only that extractor and error type.
+Automatic original frame selection is explicitly local (`context=None`,
+`local_revision=0`); a direct original-function fixture prohibits vision calls.
+
+Existing thumbnail54 now delivers successfully after PR151, but independent visual
+review held confirmation because headline overlapped source/comment and burned
+caption text. The clean-input correction requires a new visually reviewed canary;
+do not claim generated or HTTP200 artwork equals acceptable composition. Short52
+and a companion highlight retain uncertain plant-name evidence; no guessed text or
+unapproved transcription is used. Scheduling, physicaliPhone, destination thumbnail
+delivery and genuinely fresh autonomous effectiveness remain separate gates.
+
+Independent verification found and tested timing, stale-key, canonical-reference,
+legacy-reader, source-clock, fencing and reusable-resource-lease defects before
+release. No native16:9 renderer, editorial framework, collaborator contract,
+ScheduleMaster payload, publication authorization or storage policy was replaced.
+No engineering-assisted recovery counts as fresh autonomous success.
+
+
+### Canonical selection, actual local evidence and operator incident
+
+Caption presentation and revised rendering now reuse the exact immutable
+specification's selected speech units, preserving original global segment/word
+references. The read-only resolver checks current source/transcript/candidate and
+the retained snapshot without treating a provisional V2 ticket as playable V1.
+Render `consume` additionally requires current ticket/review revisions and physical
+source hash. Only that trusted consumed specification enters the existing scoped
+render context. Raw neighboring ASR words cannot override validated intended speech;
+unsupported raw partial words still hold. Display-only clipping never changes
+measured word timestamps, source cuts, acoustic thresholds or canonical transcript.
+Independent focused canonical tests passed; actual Short35 evidence remains open.
+
+Two isolated Chromium cases verify original retained artwork remains visible while
+source preparation runs or fails; only new frame-selection/generation controls
+wait for source availability. Local source/lease/clock/fencing tests passed. One
+representative retained real-footage thumbnail rendered/decoded1080x1920 in2.266s,
+with zero provider calls/video encodes/uploads. That historical source and fixture
+headline do not establish Uncle Josh identity or production54 visual acceptance.
+The local actual-video gate stopped before encoding because local FFprobe is absent;
+the required Linux real-render gate supplies FFprobe. No assertion or validation was
+disabled to bypass that environment limitation.
+
+One separately authorized14second operator ASR capture used a misbound historical
+source. It consumed one provider response (14seconds;2.609seconds observed) and is
+explicitly invalid for Short52/companion/transcript/editorial conclusions. Original
+evidence/cache is preserved; no second call or production decision change occurred.
+This was an operator provenance breach of existing engineering requirements, not a
+production ASR failure. The existing standard/global entrypoint now explicitly require
+source/job/artifact/window execution-manifest checks before credentials/cache/provider
+use; thirteen installation/discovery controls passed and the exact clarification
+was independently reviewed. Behavioral preflight tests are separate and still required.
