@@ -259,15 +259,51 @@ def test_clean_frame_grid_reuses_source_preparation_before_showing_images(engine
         browser.close()
 
 
-def test_original_cover_upper_band_option_uses_existing_submission(engine_portal,monkeypatch):
+@pytest.mark.parametrize('metadata_failure',[False,True])
+def test_original_cover_upper_band_option_uses_existing_submission(engine_portal,monkeypatch,metadata_failure):
     from playwright.sync_api import sync_playwright,expect
     import time
     r,url,calls,executor=engine_portal;before=read_state(r);queue=Mock(return_value='cover_requested')
     monkeypatch.setattr(__import__('vertical_covers'),'queue',queue)
+    import threading
+    from fastapi.responses import Response
+    from PIL import Image
+    from io import BytesIO
+    photo=BytesIO();Image.new('RGB',(120,200),'green').save(photo,format='JPEG')
+    monkeypatch.setattr(r['web'],'retained_title_cover',lambda *_:Response(photo.getvalue(),media_type='image/jpeg'))
+    started=threading.Event();release=threading.Event();metadata_calls=[]
+    # Delay the real ASGI read boundary; newer FastAPI includes routers lazily,
+    # so no assumptions about private flattened route tables are needed.
+    import asyncio
+    from fastapi.responses import JSONResponse
+    app=r['client'].app;original=app.middleware_stack;assert original is not None
+    async def metadata(scope,receive,send):
+        path=scope.get('path','')
+        if scope['type']=='http' and '/engine/publish/covers/' in path and '/clips/studio-' in path and not path.endswith('/file'):
+            metadata_calls.append(path);started.set()
+            if not await asyncio.to_thread(release.wait,8):
+                return await JSONResponse({'detail':'Isolated delayed metadata deadline'},status_code=503)(scope,receive,send)
+            if metadata_failure and len(metadata_calls)==1:
+                return await JSONResponse({'detail':'Isolated metadata failure'},status_code=503)(scope,receive,send)
+        return await original(scope,receive,send)
+    monkeypatch.setattr(app,'middleware_stack',metadata)
     with sync_playwright() as pw:
         browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url)
         frame=open_engine(page);frame.get_by_role('button',name='Cover',exact=True).click()
         layout=frame.get_by_role('combobox',name='Thumbnail layout',exact=True)
+        assert started.wait(5)
+        try:
+            expect(layout).to_have_count(0)
+            expect(frame.locator('.studio-cover-actions button').first).to_be_disabled()
+            expect(frame.locator('.studio-cover-stage img')).to_have_js_property('naturalWidth',120)
+            assert queue.call_count==0
+        finally:release.set()
+        if metadata_failure:
+            retry=frame.get_by_role('button',name='Try thumbnail settings again',exact=True)
+            expect(retry).to_be_visible();expect(layout).to_have_count(0)
+            expect(frame.locator('.studio-cover-stage img')).to_have_js_property('naturalWidth',120)
+            assert queue.call_count==0
+            retry.click()
         expect(layout).to_have_value('overlay')
         expect(frame.locator('.studio-cover-chip')).to_have_count(5)
         layout.select_option('upper_title_band');expect(frame.locator('.studio-cover-chip')).to_have_count(0)

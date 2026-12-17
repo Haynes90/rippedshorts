@@ -20,8 +20,24 @@ const scopeAdapter={name:'host-editor-scope',setup(build){
   if(!text.includes(form)||!text.includes('currentTime, onCoverChanged }: Props)')||!text.includes('useState<CoverDesign>')||!text.includes(recipe))throw Error('Original cover preview/form/layout boundary changed');
   text=text.replace('type Props = {','type Props = {rippedSourceReady?:boolean;').replace('currentTime, onCoverChanged }: Props)','currentTime, onCoverChanged, rippedSourceReady = true }: Props)');
   text=text.replace('useState<CoverDesign>','useState<CoverDesign & {layout?:\'overlay\'|\'upper_title_band\'}>');
+  const hydration="  const variantId = variant?.id";
+  const apply="      if (!active) return\n      setSavedTitle";
+  const lifetime="  }, [projectId, clip, platform, variantId, version])";
+  const action="loading={pending} disabled={pending} onClick={() => void generate()}";
+  if(!text.includes(hydration)||!text.includes(apply)||!text.includes(lifetime)||!text.includes(action))throw Error('Original cover metadata hydration boundary changed');
+  text=text.replace(hydration,"  const [rippedMetadataReady,setRippedMetadataReady]=useState(false),[rippedMetadataFailed,setRippedMetadataFailed]=useState(false),[rippedMetadataEpoch,setRippedMetadataEpoch]=useState(0)\n"+hydration);
+  text=text.replace('    let active = true','    let active = true;setRippedMetadataReady(false);setRippedMetadataFailed(false)');
+  text=text.replace(apply,"      if (!active) return\n      if(!view){setRippedMetadataFailed(true);setError('Thumbnail settings could not be loaded. Your existing video and artwork are preserved.');return}\n      setRippedMetadataReady(true)\n      setSavedTitle");
+  text=text.replace(lifetime,'  }, [projectId, clip, platform, variantId, version, rippedMetadataEpoch])');
+  if(!text.includes('  const generate = async () => {'))throw Error('Original cover generation boundary changed');
+  text=text.replace('  const generate = async () => {','  const generate = async () => {\n    if(!rippedSourceReady||!rippedMetadataReady)return');
+  text=text.replace(action,"loading={pending} disabled={pending||!rippedSourceReady||!rippedMetadataReady} onClick={() => {if(rippedSourceReady&&rippedMetadataReady)void generate()}}");
+  const errors='{error && <p className="studio-error" role="alert">{error}</p>}';
+  if(!text.includes(errors))throw Error('Original cover error boundary changed');
+  text=text.replace(errors,"{rippedMetadataFailed&&<button type=\"button\" onClick={()=>{setError('');setRippedMetadataEpoch(value=>value+1)}}>Try thumbnail settings again</button>}"+errors);
+
   const choose=`<label>Thumbnail layout<select aria-label="Thumbnail layout" value={design.layout||'overlay'} onChange={event=>setDesign({...design,layout:event.target.value==='upper_title_band'?'upper_title_band':'overlay'})}><option value="overlay">Title over photo</option><option value="upper_title_band">Title above photo</option></select></label>{design.layout==='upper_title_band'&&<p>The headline sits above the footage.</p>}`;
-  text=text.replace(form,'{!pending && rippedSourceReady && (\n      <div className="studio-cover-form">'+choose);
+  text=text.replace(form,'{!pending && rippedSourceReady && rippedMetadataReady && (\n      <div className="studio-cover-form">'+choose);
   const begin=text.indexOf(recipe),finish=text.indexOf('\n        </div>',text.indexOf('{COVER_RECIPES.map',begin))+'\n        </div>'.length;
   if(begin<0||finish<=begin)throw Error('Original cover recipes changed');
   text=text.slice(0,begin)+"{(design.layout||'overlay')==='overlay'&&("+text.slice(begin,finish)+')}'+text.slice(finish);

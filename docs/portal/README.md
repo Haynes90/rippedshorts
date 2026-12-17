@@ -299,3 +299,16 @@ in-flight owner-decision guards remain intact.
 |---|---|---|
 | Clean original frame contains embedded comments beneath current overlay headline. Owner authorized pinned original upper-title-band painter as an explicit option. | Original Cover Design painter and frame focus; same queue/options/worker/lease/intent/retention/metadata path. Default and five overlay recipes stay compatible; no image provider/video rerender/native16:9 change. | Actual original Pillow output, focus/hash/size failure tests, receipt identity/idempotency, original UI payload and independent bound-footage composition review. Full-resolution production confirmation remains pending. Revert code after reconciling pending layout jobs; preserve historical receipts and artwork. |
 | Mobile inline70vh overrides existing responsive48svh rule and overlaps84px with the fixed scheduling area. | Remove only main finished-player conflicting height; existing responsive class/object-fit policy and all navigation/controls remain. | Actual geometry retained; dedicated360/390/430 browser regression fails before/passes after. Verify production geometry; physical iPhone remains separate. |
+
+
+The first upper-band CI run exposed an original Cover hydration race: owner
+controls could change default layout/frame/style before the pending metadata
+read unconditionally restored old settings. The guarded original component now
+admits edits and generation only after the required view loads; configuration
+remains optional and ok:false (no prior cover) remains valid. Existing artwork,
+lightbox and download stay outside the gate. A failed metadata read exposes
+explicit retry using a metadata-only epoch, not image-version changes or queued
+generation. The original effect cleanup fences stale replies. Actual delayed
+HTTP and503 browser faults preserve the displayed JPEG and submit nothing until
+ready; explicit retry then produces exactly one upper-band/title/frame request.
+No new polling, provider, service, source processing or video render was added.

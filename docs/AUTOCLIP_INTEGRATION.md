@@ -1079,3 +1079,16 @@ and gallery selected its verified33dcbrevision. Initial HTML still took29.83s,
 so fast coldHTML is not claimed.25previews/13reviews/collaborators preserved.
 Short34 has separate canonical terminal-point display work pending, not an
 authorization to recut, invent measured speech duration or regenerate siblings.
+
+
+The first upper-band CI run exposed an original Cover hydration race: owner
+controls could change default layout/frame/style before the pending metadata
+read unconditionally restored old settings. The guarded original component now
+admits edits and generation only after the required view loads; configuration
+remains optional and ok:false (no prior cover) remains valid. Existing artwork,
+lightbox and download stay outside the gate. A failed metadata read exposes
+explicit retry using a metadata-only epoch, not image-version changes or queued
+generation. The original effect cleanup fences stale replies. Actual delayed
+HTTP and503 browser faults preserve the displayed JPEG and submit nothing until
+ready; explicit retry then produces exactly one upper-band/title/frame request.
+No new polling, provider, service, source processing or video render was added.
