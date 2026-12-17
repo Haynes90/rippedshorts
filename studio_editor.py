@@ -30,7 +30,7 @@ def data(request_id,state,asset,token,*,readonly=False,verified_media=False):
     ready=bool(cover and cover.get('media_revision')==clip['media_revision'] and cover.get('title_revision')==identity(title))
     cfg=cover.get('cover_options') or dict(frame_time=min(.5,max(0,end-start-.05)),title_text=title,style='card')
     frozen=bool(clip['frozen'] or state.get('schedule_requested_at'))
-    return dict(version=1,asset_id=asset,media_revision=clip['media_revision'],edit_version=edit.get('version',0),title=title,
+    return dict(media_geometry=(original.get('completion_check') or {}).get('export_media') or {},version=1,asset_id=asset,media_revision=clip['media_revision'],edit_version=edit.get('version',0),title=title,
         media_receipt_id=clip.get('media_receipt_id'),duration=end-start,start=start,end=end,format='9:16',frozen=frozen,readonly=readonly,points=(clip.get('framing') or {}).get('points') or [],settings=settings,cues=cues,
         media_url=f'/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/media?rev='+quote(clip['media_revision'],safe=''),source_url=source_url,
         cover_url=f'/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/cover' if ready else None,

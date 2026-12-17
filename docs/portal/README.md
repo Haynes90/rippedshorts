@@ -251,3 +251,16 @@ converting technical evidence into approval. Direct owner review remains default
 technical tokens cannot write. Exact revision and lost-response reconciliation
 include the review basis. Native16:9 and downstream scheduling contracts remain
 protected. Production acceptance and physical iPhone evidence remain separate.
+
+## Media delivery contract corrections
+
+| Defect and responsible component | Reused dependencies and protected behavior | Verification and rollback |
+| --- | --- | --- |
+| Cold retained covers failed409 because shared Drive metadata omitted the checksum required by existing delivery validation. Request md5Checksum in audio_master_handoff.drive_metadata. | Existing Drive authorization, retention receipt, title/media binding, SHA check and private cache; AudioMaster ingress/intake/preview consumers accept the additive metadata field. No new publishing path. | Real requested-field fixture fails before/passes after;20affected tests and separate replay pass. Verify existing production cover without regeneration. Restore prior commit; no data migration. |
+| Original AutoClip rounded blur/fit scale carries non-square SAR; coded-size-only export checks missed actual display aspect. | Original manifest-checked layout graphs + portrait-only canvas adapter; independent measured SAR/DAR acceptance and workspace metadata. Native16:9, source/transcript/timing, audio correlation, media identities and approvals protected. | Six one-frame layout/source cases, independent guard/workspace/native replay, required full CI and actual owner-media verification. Existing verified siblings are not regenerated. Restore prior reviewed commit; retain old media and audit. |
+
+Independent verifier is distinct from implementation. See the existing integration
+checkpoint for actual production outcomes, not merely code presence. Corrected36
+caption/render acceptance,54retained-cover selection,35caption/boundary reconciliation,
+52uncertain wording, physicaliPhone and fresh-source effectiveness remain separate.
+

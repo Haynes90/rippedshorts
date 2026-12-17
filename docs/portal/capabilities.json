@@ -121,7 +121,9 @@
         "tests/test_autoclip_audio_contract.py",
         "tests/test_autoclip_revision_recovery.py",
         "tests/test_processing_source_lifecycle.py",
-        "tests/test_autoclip_frontend_contract.py"
+        "tests/test_autoclip_frontend_contract.py",
+        "tests/test_autoclip_engine_contract.py",
+        "tests/test_title_cover_selection.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
@@ -137,6 +139,11 @@
         "status": "independently_verified_locally_release_and_production_pending",
         "independent_verifier": "separate_from_implementer",
         "physical_iPhone_verified": false
+      },
+      "media_delivery_checkpoint": {
+        "status": "independently_verified_locally_release_pending",
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "native_16_9_unchanged": true
       }
     },
     {
@@ -640,7 +647,8 @@
         "tests/test_autoclip_delivery_contract.py",
         "tests/test_autoclip_audio_contract.py",
         "tests/test_processing_source_lifecycle.py",
-        "tests/test_autoclip_frontend_contract.py"
+        "tests/test_autoclip_frontend_contract.py",
+        "tests/test_title_cover_selection.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
       "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
@@ -663,6 +671,11 @@
         "status": "independently_verified_locally_release_and_production_pending",
         "independent_verifier": "separate_from_implementer",
         "physical_iPhone_verified": false
+      },
+      "media_delivery_checkpoint": {
+        "status": "independently_verified_locally_release_pending",
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "native_16_9_unchanged": true
       }
     },
     {
@@ -784,6 +797,11 @@
         "status": "independently_verified_locally_release_and_production_pending",
         "independent_verifier": "separate_from_implementer",
         "physical_iPhone_verified": false
+      },
+      "media_delivery_checkpoint": {
+        "status": "independently_verified_locally_release_pending",
+        "register": "docs/AUTOCLIP_INTEGRATION.md",
+        "native_16_9_unchanged": true
       }
     }
   ]
