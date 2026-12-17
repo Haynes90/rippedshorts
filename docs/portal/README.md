@@ -319,3 +319,17 @@ No new polling, provider, service, source processing or video render was added.
 | Defect/root cause | Shared correction and protected dependencies | Verification/rollback |
 |---|---|---|
 | Validated selected terminal point rejected by positive-duration display adapter; normal caption grouping could otherwise show it early. | Exact selected-unit/cut binding permits one display-only point→cut interval after measured speech; private partition barrier reuses original AutoClip grouping. Initial/revision framing proofs retain basis. Canonical timing, acoustics, manual crop, old drafts/media, owner decisions, native16:9 and distribution unchanged. | Retained and translated timing, final Draft packaging, source refs, repeated projection, invalid authority/multipoint/all-point/exclusive-cut tests; initial+revision receipt tests. Required CI and independent review precede selective34 migration/render. Revert scoped code while preserving drafts, receipts and playable revisions. |
+
+
+### Complete review-state ingress impact
+
+| Confirmed defect | Minimal correction / protected behavior | Verification / rollback |
+|---|---|---|
+| Clip-status reads replaced shared state without reconciling clean copy first, manufacturing a later false-dirty thumbnail/revision conflict. Native omitted cover fields also differed from empty read values. | Route readClipReview through existing applyReviewState, retaining request guard and existing refreshClipReview/player/save protections. Compare only native optional missing/empty thumbnail absence equivalently; nonempty selections remain strict. No server API, media, approvals, title/copy values, local-draft authority, scheduling policy or native payload change. | Actual clean/dirty browser regression at mobile/desktop plus existing copy/title/cover contracts; required CI and distinct verifier. Preserve true unsaved edits; current38 recovery is limited to the exact proven old INITIAL baseline, with its audit retained. Roll back code without data migration or new render. |
+
+Native index impact plus source-verified dynamic callers include Studio close,
+clip-save/processing status and the existing review refresh. Embedded JavaScript
+edges are not fully represented by the graph; source evidence remains necessary.
+Source25approval/copy/20vertical art acceptance is retained in the existing
+integration record. Finish submission and current downstream receipts are
+verified separately; never infer scheduling from local projected asset IDs.

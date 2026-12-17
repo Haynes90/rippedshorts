@@ -127,8 +127,8 @@
         "tests/test_mobile_review_portal.py",
         "tests/test_autoclip_caption_contract.py"
       ],
-      "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "PR151 deployed ae9e77a; actual revised Short36 owner-gallery progression/seek/pause/decoded audio and visible caption passed; independent 1080x1920/SAR1:1/DAR9:16/AAC verification. Prior mobile/desktop controls remain protected. Latest source-adapter branch requires its release gates. Physical iPhone and fresh-source remain pending. Canonical terminal-point display correction:28 deterministic contract checks pass; exact CI, independent review and live candidate34 acceptance pending. No canonical speech timing or cuts changed.",
+      "last_verified_deployment": "b595e408b9265371000b77f8666f6fa5210e2ca6",
+      "verification_status": "Nine targeted caption revisions independently passed actual media/frame/browser acceptance at unchanged cuts/crop/style, including owner-confirmed burned Buddha palm; prior media retained. Physical iPhone and fresh-source acceptance remain pending/owner-paused.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",
@@ -325,7 +325,7 @@
         "tests/test_autoclip_upper_cover.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "Studio component/browser/retained-footage evidence recorded; required CI and deployed acceptance pending. Physical iPhone remains separate.",
+      "verification_status": "25 genuine delegated clip approvals and publishing copy saved/read back. Pre-Finish guard reproduced clean-copy stale-state ingress; minimal shared fix and clean/dirty mobile/desktop tests pass, exact release/live finalization pending in existing PR/reliability records.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -824,8 +824,8 @@
         "tests/test_processing_source_lifecycle.py",
         "tests/test_autoclip_frontend_contract.py"
       ],
-      "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "Retained thumbnail54 GET200 verified after checksum correction; independent composition review held selection. Original clean-source frame/cover adapter and retained-preview recovery tested locally; production visual selection and destination delivery remain pending. Thirteen delegated approvals/copy records preserved; no scheduling or publishing yet.",
+      "last_verified_deployment": "b595e408b9265371000b77f8666f6fa5210e2ca6",
+      "verification_status": "20 vertical actual artworks independently verified, selected and read back against current title/media; five valid originals reused, six collisions replaced, no provider/video calls for image work. Native16 custom cover authoring unsupported by existing vertical-only route; destination delivery awaits real provider evidence.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"

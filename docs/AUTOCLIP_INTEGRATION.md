@@ -1129,3 +1129,44 @@ SHA d09d1287a5ccec11215916b28d1157a562a5a58b747ff77a92a4e86e34407eca.
 Root visual review confirms readable headline separate from embedded comments
 and face. Independent review and final confirmation remain pending; no video
 rerender or provider call. Destination thumbnail delivery is not yet verified.
+
+
+### Production artwork and finalization state-ingress checkpoint
+
+PR155 is deployed b595e408b9265371000b77f8666f6fa5210e2ca6. Short34 plus37/39/41/42/
+43/47/49 and the owner-confirmed52 caption correction independently passed actual
+rendered-media/browser/frame acceptance. Source cuts, crop/style, original media
+and canonical speech evidence remain preserved.52 now visibly burns 'a Buddha
+palm'; original ASR 'poem' is retained. Native H3 has no burned captions and was
+not regenerated. These are engineering-assisted recoveries, not fresh-source success.
+
+All25playable outputs have genuine disclosed delegated editorial approval and
+saved publishing copy.20vertical covers have independently verified actual art
+and selected title/media-bound receipts:5valid originals reused,14new final
+images in this preparation phase(34plus13), and previously closed54.
+Actual image bytes total3,979,828; this is not volume utilization or billing.
+Six old-image composition collisions were resolved by existing original clean
+upper-band generation. Their historical generation origin is unknown; they do
+not prove the current queue's original-source contract is defective. Native16:9
+custom cover authoring remains outside the existing vertical-only route;
+horizontal media/publishing behavior is preserved. No new provider request.
+
+Before any Finish POST, a strict preflight found one clean client copy stale
+after a clip-only status read. readClipReview replaced state through
+refreshClipReview without applying copy reconciliation first. The next normal
+refresh misclassified unchanged older thumbnail fields as unsaved edits. Exact
+production INITIAL/local-draft/DOM evidence shows no new owner edit.
+The shared ingress now delegates to existing applyReviewState, preserving its
+genuine-dirty guard, then existing clip reconciliation. No new poller or data path.
+A second shared comparison gap treated native16's intentionally omitted optional
+thumbnail field as different from the empty read projection; only that absent/
+empty case is equivalent, while actual nonempty cover changes remain unequal.
+Native request bodies remain unchanged.
+
+Real rendered-browser regression fails before/passes after at390and1365pixels
+for clean and genuinely dirty edits;18affected copy/title/cover checks pass.
+Independent code review passed. Exact CI, controlled release and actual restored
+finalization remain acceptance gates recorded in the existing PR/reliability
+records. No scheduling POST had occurred at this checkpoint;25approvals/20covers
+remain intact. Owner explicitly paused Kevin/fresh-source work after Josh;
+no fresh-source intake or reliability claim is authorized.

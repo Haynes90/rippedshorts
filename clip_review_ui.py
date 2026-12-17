@@ -112,7 +112,7 @@ async function readClipReview(){
  const r=await fetch('/api/ripped-shorts/review/'+TOKEN,{cache:'no-store'});
  if(!r.ok)throw new Error('Could not check saved review (HTTP '+r.status+').');
  const d=await r.json();if(d.request_id!==INITIAL.request_id)throw new Error('Review request mismatch.');
- refreshClipReview(d);return d;
+ if(typeof applyReviewState==='function')applyReviewState(d);else refreshClipReview(d);return d;
 }
 function refreshClipReview(d){
  state=d;updateProgress(d);
