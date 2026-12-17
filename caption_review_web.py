@@ -630,8 +630,10 @@ function applyReviewState(data) {{
       document.getElementById('saved-'+item.index).textContent='Saved copy changed elsewhere. Your unsaved text is retained; reconcile before saving.';
     }}
   }}
-  state=data;
-  updateProgress();
+  // One authoritative state application also reconciles existing player cards.
+  // Reuse the normal refresh cadence; no second poller or render admission.
+  if(typeof refreshClipReview==='function')refreshClipReview(data);
+  else{{state=data;updateProgress();}}
 }}
 async function refreshReviewState() {{
   const data=await reviewJson(await fetch('/api/ripped-shorts/review/'+TOKEN,{{cache:'no-store'}}));

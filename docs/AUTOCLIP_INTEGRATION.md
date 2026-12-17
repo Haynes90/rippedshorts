@@ -1014,3 +1014,20 @@ independent14scope and5retirement cases pass. Original evidence is preserved.
 No second ASR request was made. Physical iPhone, remaining Josh dispositions,
 ScheduleMaster receipts, destination thumbnail delivery and fresh autonomous
 acceptance remain outstanding; no90percent reliability claim is made.
+
+
+Short35's one caption-only production export completed (job b84d968c110fe1959aca2198cd4c4196,
+media33dcb6656eebaa2dcbaed2be05e63a25c4485d8cf1cf207972610a4a6cad8574).
+Independent captured-frame review confirms Kevin at Epic and the intended sense
+ending; original-editor progression/seek/pause/decoded audio passed. Parent state
+already observed completion but its existing card remained on the old revision.
+Correct normal applyReviewState to reuse refreshClipReview after dirty-copy
+preservation. Actual normal-entrypoint regression reproduces then passes; no new
+poller or export bridge is needed. Parent production acceptance remains pending.
+
+Clean-source cover54 removes burned captions, but its headline still overlaps
+an embedded source comment. All five visible frames retain that comment; no
+blind second generation or confirmation. Owner explicitly authorized adding
+pinned AutoClip's original studio.cover_design.design upper-title-band option,
+preserving the current five overlay recipes and one queue. This authorized
+follow-up is not yet implemented or accepted.

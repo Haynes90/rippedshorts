@@ -283,3 +283,11 @@ verifier evidence, implementation-versus-production status and unresolved gates.
 | Defect/root cause | Change and protected dependencies | Verification and rollback |
 |---|---|---|
 | Production cold gallery emitted every finished-video source plus duplicate publishing players before navigation hid/removed them. Revision refresh also loaded inactive media. Logs showed 57–72s gallery reads alongside 86–91s media requests; exact thread-pool exhaustion was not measured. | Keep finished-player URLs inert until their card is selected; omit duplicate copy players; defer inactive verified revisions. Preserve paused visited players and unchanged refresh positions. Both formats retain their existing authenticated range/checksum/receipt delivery; no backend lock, renderer, approval, native16:9 production or scheduling policy changes. | Isolated request-count regression fails before/passes after; maximum40 mixed clips emit40 inert players; navigation, restored active clip, inactive revision and unchanged refresh are checked. Existing Chromium/WebKit and full release gates required. Revert this scoped UI change without data migration; all saved media and owner work remain intact. |
+
+
+Normal state application now delegates to the existing finished-player reconciler
+after preserving dirty publishing copy. The observed background export had NEW
+authoritative state but OLD DOM because only missing cards were reconciled.
+The normal-refresh regression fails before/passes after, with no added poller,
+iframe bridge, bundle rebuild, provider call or media regeneration. Existing
+in-flight owner-decision guards remain intact.
