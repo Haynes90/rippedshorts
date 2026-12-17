@@ -124,10 +124,11 @@
         "tests/test_autoclip_frontend_contract.py",
         "tests/test_autoclip_engine_contract.py",
         "tests/test_title_cover_selection.py",
-        "tests/test_mobile_review_portal.py"
+        "tests/test_mobile_review_portal.py",
+        "tests/test_autoclip_caption_contract.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "PR151 deployed ae9e77a; actual revised Short36 owner-gallery progression/seek/pause/decoded audio and visible caption passed; independent 1080x1920/SAR1:1/DAR9:16/AAC verification. Prior mobile/desktop controls remain protected. Latest source-adapter branch requires its release gates. Physical iPhone and fresh-source remain pending.",
+      "verification_status": "PR151 deployed ae9e77a; actual revised Short36 owner-gallery progression/seek/pause/decoded audio and visible caption passed; independent 1080x1920/SAR1:1/DAR9:16/AAC verification. Prior mobile/desktop controls remain protected. Latest source-adapter branch requires its release gates. Physical iPhone and fresh-source remain pending. Canonical terminal-point display correction:28 deterministic contract checks pass; exact CI, independent review and live candidate34 acceptance pending. No canonical speech timing or cuts changed.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",
