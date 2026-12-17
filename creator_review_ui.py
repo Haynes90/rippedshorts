@@ -44,8 +44,10 @@ async function saveCreators() {
 if(state.creator_required){
  document.getElementById('creatorGuestNotice').textContent='Review episode guests as well as recurring hosts. Names without a verified handle must be added explicitly; they are never guessed. Episode: '+(state.title||'Untitled import');
  const saved=state.creator_approval;
- (saved?saved.creators.map(p=>({...p,selected:true})):(state.creator_suggestions||[]).map(p=>({...p,selected:state.creator_brand==='TDOG'&&!!p.recurring_host}))).forEach(addCreator);
- if(saved){document.getElementById('creatorConfirmed').checked=true;document.getElementById('creatorStatus').textContent='Batch creators confirmed.';}
+ const savedHandles=new Set((saved?.creators||[]).map(p=>normalizeCreatorHandle(p.instagram_handle)));
+ const pendingGuests=saved&&!state.schedule_requested&&!state.review_read_only?(state.creator_suggestions||[]).filter(p=>p.source_title_suggestion&&!savedHandles.has(normalizeCreatorHandle(p.instagram_handle))):[];
+ (saved?[...saved.creators.map(p=>({...p,selected:true})),...pendingGuests.map(p=>({...p,selected:false}))]:(state.creator_suggestions||[]).map(p=>({...p,selected:state.creator_brand==='TDOG'&&!!p.recurring_host}))).forEach(addCreator);
+ if(saved){document.getElementById('creatorConfirmed').checked=pendingGuests.length===0;document.getElementById('creatorStatus').textContent=pendingGuests.length?'Review the episode guest choices before scheduling. Your saved host choices are preserved.':'Batch creators confirmed.';}
 }else{document.getElementById('creatorReview').textContent='Collaborators are unavailable for this brand.';}
 if(state.schedule_requested||state.review_read_only)document.querySelectorAll('#creatorReview input,#creatorReview select,#creatorReview button').forEach(control=>control.disabled=true);
 // UI drafts are not creator approval. Only the existing explicit save can confirm them.

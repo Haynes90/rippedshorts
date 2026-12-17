@@ -313,10 +313,16 @@ def test_manual_collaborator_at_handle_defaults_to_invite_and_survives_refresh(p
         assert read_state(r)['copy_drafts']==before and calls==[];browser.close()
 
 
-def test_source_guest_is_visible_and_cannot_be_silently_omitted(portal_server,monkeypatch):
+@pytest.mark.parametrize("saved_hosts",[False,True])
+def test_source_guest_is_visible_and_cannot_be_silently_omitted(portal_server,monkeypatch,saved_hosts):
     from playwright.sync_api import sync_playwright,expect
     r,url,calls=portal_server;state=read_state(r);state.update(show_id='TDOG',vid_title='Propagation w/ Felicia of @pothosiblyaboutplants');save_state(r,state)
-    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',r['creator_batch_reader'])
+    import creator_approval as creators
+    monkeypatch.setattr(creators,'approved_batch',r['creator_batch_reader'])
+    if saved_hosts:
+        hosts=[dict(display_name='Andre',instagram_handle='andrethefarmer',intent='invite'),dict(display_name='Gray',instagram_handle='urbangardeningwithgray',intent='invite')]
+        creators.confirm_batch('existing','TDOG','source','channel',hosts,'fixture owner',confirmed=True)
+    before=r['creator_batch_reader']('existing')
     with sync_playwright() as pw:
         browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':390,'height':900});page.goto(url)
         expect(page.locator('#creatorGuestNotice')).to_contain_text('episode guests')
@@ -324,7 +330,8 @@ def test_source_guest_is_visible_and_cannot_be_silently_omitted(portal_server,mo
         expect(guest.locator('.creator-selected')).not_to_be_checked()
         page.locator('#creatorConfirmed').check();page.get_by_role('button',name='Confirm batch creators',exact=True).click()
         expect(page.locator('#creatorStatus')).to_contain_text('pothosiblyaboutplants')
-        assert r['creator_batch_reader']('existing') is None
+        assert r['creator_batch_reader']('existing')==before
+        if saved_hosts:expect(page.locator('.creator-choice').first.locator('.creator-selected')).to_be_checked()
         guest.locator('.creator-selected').check();page.get_by_role('button',name='Confirm batch creators',exact=True).click()
         expect(page.locator('#creatorStatus')).to_have_text('Batch creators confirmed.')
         approved=r['creator_batch_reader']('existing');assert len(approved['creators'])==3 and approved['creators'][-1]['intent']=='invite'

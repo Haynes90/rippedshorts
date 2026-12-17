@@ -82,7 +82,7 @@ def test_legacy_hashtags_combined_once_and_submitted_post_is_frozen(editor):
 
 def test_final_approval_requires_nonempty_copy_without_changing_saved_selection(editor,monkeypatch):
     r=editor;s=read_state(r);s['copy_drafts'][0].update(social_caption='',hashtags='',copy_status='approved');save_state(r,s)
-    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1))
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1,creators=[]))
     notify=Mock();monkeypatch.setattr(r['tg'],'_notify_render_queue_complete',notify)
     result=r['client'].post('/api/ripped-shorts/review/'+r['token']+'/finish')
     assert result.status_code==409 and 'complete caption' in result.json()['detail']

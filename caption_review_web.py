@@ -320,6 +320,7 @@ def _payload_for_session(token: str) -> dict[str, Any]:
         "creator_brand": creator_brand,
         "creator_required": creator_required,
         "creator_suggestions": creator_suggestions,
+        "publishing_metadata_corrections": state.get("publishing_metadata_corrections") or [],
         "creator_approval": creator_approval,
         "title": title,
         "video_id": video_id,
@@ -1337,9 +1338,9 @@ async def confirm_review_creators(token: str, request: Request):
     if (state.get("schedule_master") or {}).get("shorts_status") in {"sending", "accepted"}:
         raise HTTPException(status_code=409, detail="This batch is already submitted; its approval is preserved")
     body = await request.json()
-    from creator_approval import confirm_batch, validate_source_choices
+    from creator_approval import confirm_batch, validate_source_choices, suggestions
     try:
-        validate_source_choices(state.get('vid_title'), body.get('entries'))
+        validate_source_choices(state.get('vid_title'), body.get('entries'), suggestions(str(state.get('show_id') or '').upper(),str(state.get('youtube_channel_id') or '')))
         approved = confirm_batch(str(session["request_id"]), str(state.get("show_id") or ""),
             str((state.get("parsed") or {}).get("video_id") or ""),
             str(state.get("youtube_channel_id") or ""), body.get("entries"),
@@ -1441,9 +1442,15 @@ def finish_review(token: str):
     drafts = list(state.get("copy_drafts") or [])
     if not drafts:
         raise HTTPException(status_code=409, detail="No copy drafts are available")
-    from creator_approval import approved_batch
-    if str(state.get("show_id") or "").upper() in {"TCB", "TDOG"} and not approved_batch(request_id):
-        raise HTTPException(status_code=409, detail="Confirm the featured creators once at the top of this page")
+    from creator_approval import approved_batch, validate_source_choices, suggestions
+    if str(state.get("show_id") or "").upper() in {"TCB", "TDOG"}:
+        approved=approved_batch(request_id)
+        if not approved:
+            raise HTTPException(status_code=409, detail="Confirm the featured creators once at the top of this page")
+        try:
+            validate_source_choices(state.get('vid_title'),approved.get('creators'),suggestions(str(state.get('show_id') or '').upper(),str(state.get('youtube_channel_id') or '')))
+        except ValueError as exc:
+            raise HTTPException(status_code=409,detail=str(exc)) from None
 
     from caption_checkpoints import missing_copy_fields
     for draft in drafts:
@@ -1595,6 +1602,81 @@ def workflow_status_by_request(request_id: str, x_schedule_master_secret: str = 
                 result['storage']=[dict(record_id=r['record_id'],payload=json.loads(r['payload'])) for r in rows
                     if identity(json.loads(r['payload']))==r['digest']]
         return result
+
+
+
+
+def _metadata_operator(schedule_secret,operator_secret):
+    import secrets
+    expected=os.getenv('SCHEDULE_MASTER_SHARED_SECRET','').strip()
+    operator=os.getenv('RIPPED_SHORTS_SHARED_SECRET','').strip()
+    if not expected or not secrets.compare_digest(expected,schedule_secret):
+        raise HTTPException(401,'Invalid workflow service secret')
+    if not operator or not secrets.compare_digest(operator,operator_secret):
+        raise HTTPException(401,'Invalid operator service secret')
+
+
+@router.get('/api/ripped-shorts/metadata-corrections/{request_id}')
+def metadata_correction_preflight(request_id: str,x_schedule_master_secret: str=Header(default=''),
+                                  x_ripped_shorts_secret: str=Header(default='')):
+    _metadata_operator(x_schedule_master_secret,x_ripped_shorts_secret)
+    import publishing_metadata as metadata
+    row=_request_row(request_id);state=json.loads(row['state_json'])
+    creators,assets=metadata.source_context(request_id,state)
+    return metadata.preflight(request_id,state,creators,assets)
+
+
+@router.post('/api/ripped-shorts/metadata-corrections/{request_id}')
+async def record_metadata_correction(request_id: str,request: Request,
+        x_schedule_master_secret: str=Header(default=''),x_ripped_shorts_secret: str=Header(default='')):
+    """Record current delegated metadata only; never change media or old approvals."""
+    _metadata_operator(x_schedule_master_secret,x_ripped_shorts_secret)
+    import publishing_metadata as metadata
+    body=await request.json()
+    row=_request_row(request_id);state=json.loads(row['state_json'])
+    creators,assets=metadata.source_context(request_id,state)
+    baseline=metadata.original_revision(state)
+    supplied=body.get('source_revision') if isinstance(body,dict) else None
+    if not isinstance(supplied,str) or not re.fullmatch('[a-f0-9]{64}',supplied):
+        raise HTTPException(422,'Bind the original accepted handoff revision')
+    if baseline and supplied!=baseline:
+        raise HTTPException(409,'Original handoff revision changed')
+    # A legacy source may retain only a bare ACK. The consumer must independently
+    # match this reference to its immutable original handoff, never infer history.
+    try:
+        prepared=metadata.prepare(request_id,state,creators,assets,baseline or supplied,body)
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from None
+    prepared['record'].setdefault('source_revision_origin','source_original_handoff' if baseline else 'consumer_original_handoff')
+    prepared['signature']=metadata.sign(prepared['record'],os.getenv('SCHEDULE_MASTER_SHARED_SECRET','').strip())
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        latest=db.execute('SELECT state_json FROM telegram_requests WHERE request_id=?',(request_id,)).fetchone()
+        if not latest:raise HTTPException(404,'Request not found')
+        current=json.loads(latest['state_json'])
+        if creators is not None:
+            old=db.execute('SELECT approval_json FROM batch_creator_approvals WHERE request_id=?',(request_id,)).fetchone()
+            if not old or json.loads(old[0])!=creators:
+                raise HTTPException(409,'Creator approval changed; reconcile before correction')
+        history=current.get('publishing_metadata_corrections') or []
+        existing=next((v for v in history if v['record']['operation_id']==prepared['record']['operation_id']),None)
+        if existing:
+            if existing['request_hash']!=prepared['request_hash']:raise HTTPException(409,'Metadata operation identity conflict')
+            prepared=existing
+        else:
+            if metadata.state_revision(current)!=metadata.state_revision(state):
+                raise HTTPException(409,'Source metadata changed; reconcile before correction')
+            current['publishing_metadata_corrections']=[*history,prepared]
+            db.execute('UPDATE telegram_requests SET state_json=?, updated_at=? WHERE request_id=?',
+                (json.dumps(current),_iso(_now()),request_id))
+    # Directory registration has its own durable transaction. An interrupted
+    # projection is explicit and cannot create an invitation or owner clip review.
+    try:
+        metadata.register_confirmed_creators(prepared['record'])
+    except Exception:
+        __import__('logging').getLogger(__name__).exception('Verified creator directory projection pending request=%s',request_id)
+        return {**prepared,'directory_projection':'PENDING'}
+    return prepared
 
 
 # Same application/authentication; no independent AutoClip service.

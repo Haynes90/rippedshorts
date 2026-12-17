@@ -152,7 +152,8 @@ def test_complete_source_validation_is_reusable_and_rejects_partial_video(tmp_pa
     with pytest.raises(ValueError,match='incomplete'):source.verify_youtube_source(path,'source','https://fixture.test')
 
 
-def test_actual_handoff_preserves_approved_creator_snapshot_and_copy(directory,monkeypatch):
+@pytest.mark.parametrize("guest_title", ["", "Guest @fixture_guest", "Houseplants with Fixture_Guest"])
+def test_actual_handoff_preserves_approved_creator_snapshot_and_copy(directory,monkeypatch,guest_title):
     approved=creators.confirm_batch('fixture-request','TCB','fixture-video','fixture-channel',[entry()], 'human',True)
     state=dict(show_id='TCB',youtube_channel_id='fixture-channel',parsed=dict(video_id='fixture-video',source_value='https://example.test/source'),
         result=dict(segments=[dict(candidate_number=1,transcript='Complete thought.',duration=30)]),
@@ -165,6 +166,10 @@ def test_actual_handoff_preserves_approved_creator_snapshot_and_copy(directory,m
             if sql.startswith('UPDATE'):state.clear();state.update(json.loads(args[0]))
             return self
         def fetchone(self):return {'state_json':json.dumps(state)}
+    if guest_title:
+        creators.confirm_batch('known-guest','TCB','other-video','fixture-channel',
+            [{**entry(),'instagram_handle':'fixture_guest','confirm_source_association':True}],'owner',True)
+        state['vid_title']=guest_title
     post=Mock(return_value=SimpleNamespace(status_code=200,json=lambda:{'accepted_assets':3}))
     persist=Mock()
     env=dict(os=os,json=json,logger=logging.getLogger('fixture'),_LOCK=threading.RLock(),_telegram_db=DB,
@@ -175,6 +180,13 @@ def test_actual_handoff_preserves_approved_creator_snapshot_and_copy(directory,m
     tree=ast.parse((Path(__file__).resolve().parents[1]/'telegram_intake.py').read_text(encoding='utf-8'))
     fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_handoff_shorts_to_schedule_master')
     fn.decorator_list=[];exec(compile(ast.Module(body=[fn],type_ignores=[]),'handoff','exec'),env)
+    if guest_title:
+        before=json.loads(json.dumps(state))
+        assert env[fn.name]('fixture-request','chat') is False
+        post.assert_not_called();persist.assert_not_called()
+        assert state==before and creators.approved_batch('fixture-request')==approved
+        assert 'fixture_guest' in env['send'].call_args.args[1]
+        return
     assert env[fn.name]('fixture-request','chat')
     payload=post.call_args.kwargs['json']
     assert payload['creator_approval']==approved
@@ -321,7 +333,10 @@ def test_source_handles_are_unconfirmed_suggestions_not_automatic_approvals(dire
     assert creators.source_suggestions('Richie of GrowFolds',[])==[]  # never invent a handle
     assert creators.source_suggestions('Email person@example.com',[])==[]
     known=[dict(display_name='Known',instagram_handle='pothosiblyaboutplants')]
-    assert creators.source_suggestions(title,known)==known
+    surfaced=creators.source_suggestions(title,known)
+    assert surfaced[0]['instagram_handle']==known[0]['instagram_handle']
+    assert surfaced[0]['source_title_suggestion'] is True
+    assert 'source_title_suggestion' not in known[0]  # Directory records remain unchanged.
 
 
 def test_explicit_source_handle_requires_a_recorded_guest_choice():
@@ -331,3 +346,21 @@ def test_explicit_source_handle_requires_a_recorded_guest_choice():
     for intent in ['invite','none','mention']:
         creators.validate_source_choices(title,[dict(instagram_handle=' @PothosiblyAboutPlants ',intent=intent)])
     creators.validate_source_choices('Richie of GrowFolds',[])  # no fabricated identity or rule
+
+
+@pytest.mark.parametrize("title", ["Houseplants with Richie of GrowFolds", "Guest @GROWFOLDS"])
+def test_verified_source_guest_cannot_disappear_from_cached_host_approval(directory, title):
+    guest = dict(display_name="Richie", instagram_handle="growfolds", intent="invite")
+    creators.confirm_batch("known-guest", "TDOG", "other", "channel", [guest], "owner", True)
+    known = creators.suggestions("TDOG", "channel")
+    hinted = creators.source_suggestions(title, known)
+    assert hinted[0].get("source_title_suggestion") is True
+    with pytest.raises(ValueError, match="growfolds"):
+        creators.validate_source_choices(title, [], known=known)
+    for intent in ("invite", "none", "mention"):
+        creators.validate_source_choices(title, [{**guest, "intent": intent}], known=known)
+    assert creators.approved_batch("known-guest")["creators"][0]["intent"] == "invite"
+    # Neither a different episode nor an unverified display name invents a guest.
+    creators.validate_source_choices("A different episode", [], known=known)
+    creators.validate_source_choices("Guest Richie", [], known=[])
+    assert not creators.source_suggestions("GrowFoldsExtra", known)[0].get("source_title_suggestion")
