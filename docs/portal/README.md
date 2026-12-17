@@ -333,3 +333,37 @@ edges are not fully represented by the graph; source evidence remains necessary.
 Source25approval/copy/20vertical art acceptance is retained in the existing
 integration record. Finish submission and current downstream receipts are
 verified separately; never infer scheduling from local projected asset IDs.
+
+
+## Guest omission prevention and delegated metadata correction
+
+A saved host-only batch must not hide a later episode guest suggestion. Existing
+verified directory handles may match the source title with or without `@`.
+Unverified names are never converted to guessed handles. Require an explicit
+choice at creator Save, Finish, and admission of a new ScheduleMaster handoff.
+Keep accepted receipts and submitted batches immutable; do not replay intake.
+
+The existing two-secret operator boundary exposes bounded metadata preflight
+and correction at `/api/ripped-shorts/metadata-corrections/{request_id}`. A current
+delegated-owner correction appends a signed, source-state/transcript-bound record
+to the existing request state. It does not change the original approved copy,
+creator batch, clip review, media, or scheduling receipt. Legacy bare-ACK sources
+must label the original revision as a consumer handoff reference; never claim it
+is a newly recovered historical source approval. ScheduleMaster must independently
+match that reference to its immutable accepted context before local application.
+
+The consumer retains the proof beside its existing validation evidence, applies
+only the authorized title or unstarted Instagram creator fields, and reads the
+result back. `SOURCE_APPROVED` and `LOCAL_APPLIED` do not mean the destination
+metadata or invitation was confirmed. Existing published Instagram invitations
+are not resent. Provider acceptance is distinct from collaborator acceptance.
+YouTube metadata updates require a compatible grant or an authorized signed-in
+Studio session; the existing upload configuration must not change silently.
+Shared-secret rotation requires reconciliation of previously signed amendments;
+there is no new key service or automatic historical proof rewrite.
+
+Tests: `test_publishing_metadata.py`, `test_creator_media_workflow.py`, and the
+fresh/saved-host cases in `test_portal_browser.py`. Use the existing CI gates.
+Rollback uses the previous reviewed application revision; preserve amendment
+history and reconcile affected queued metadata before reverting consumer support.
+Do not delete proofs or restore old operational fields without an audited plan.

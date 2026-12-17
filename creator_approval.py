@@ -17,10 +17,20 @@ def normalize_handle(value):
 
 def source_suggestions(title, known):
     """Surface explicit source-title handles only; never infer identities from names."""
-    result=list(known);seen={normalize_handle(p.get('instagram_handle')) for p in known}
+    result=[dict(p) for p in known];seen={normalize_handle(p.get('instagram_handle')) for p in known}
+    # A directory-verified handle may appear without @ in an episode title.
+    # This marks a required decision, never an automatic invitation.
+    for person in result:
+        handle=normalize_handle(person.get('instagram_handle'))
+        verified=person.get('verified_by') or person.get('verification_status')=='human_confirmed'
+        if handle and verified and re.search(r'(?<![\w@.])@?'+re.escape(handle)+r'(?![\w.])',str(title or ''),re.I):
+            person['source_title_suggestion']=True
     for match in re.finditer(r'(?<![\w@])@([a-z0-9_](?:[a-z0-9._]{0,28}[a-z0-9_])?)(?![a-z0-9._])',str(title or ''),re.I):
         handle=normalize_handle(match.group(1))
-        if '..' in handle or handle in seen:continue
+        if '..' in handle:continue
+        if handle in seen:
+            next(p for p in result if normalize_handle(p.get('instagram_handle'))==handle)['source_title_suggestion']=True
+            continue
         seen.add(handle)
         result.append(dict(display_name='@'+handle,instagram_handle=handle,intent='invite',selected=False,
             verification_status='source_metadata_unconfirmed',source_title_suggestion=True,
@@ -28,12 +38,12 @@ def source_suggestions(title, known):
     return result
 
 
-def validate_source_choices(title, entries):
+def validate_source_choices(title, entries, known=None):
     """Require an explicit choice, including credit-only, for visible title handles."""
     if not isinstance(entries,list) or any(not isinstance(e,dict) for e in entries):
         raise ValueError('Invalid creator selection')
     chosen={normalize_handle(e.get('instagram_handle')) for e in entries}
-    missing=[p['instagram_handle'] for p in source_suggestions(title,[]) if p['instagram_handle'] not in chosen]
+    missing=[p['instagram_handle'] for p in source_suggestions(title,known or []) if p.get('source_title_suggestion') and p['instagram_handle'] not in chosen]
     if missing:
         raise ValueError('Review the source guest handle(s): '+', '.join('@'+h for h in missing)+
             '. Include each person and choose a Collab invitation or explicitly choose Credit only; no invitation is automatic.')
