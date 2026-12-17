@@ -25,7 +25,17 @@ def test_caption_and_primary_cards_resolve_same_verified_media(previews):
     with TestClient(p['app']) as client:
         page=client.get('/review/'+p['token'])
         assert page.status_code==200 and page.headers['cache-control']=='private, no-store'
-        assert page.text.count('<video controls playsinline')>=2
+        # Primary and publishing metadata resolve the same verified asset, but
+        # the normalized gallery must not emit a duplicate downloading player.
+        assert page.text.count('<video controls playsinline')==1
+        from html.parser import HTMLParser
+        class Players(HTMLParser):
+            def __init__(self):super().__init__();self.rows=[]
+            def handle_starttag(self,tag,attrs):
+                if tag=='video':self.rows.append(dict(attrs))
+        players=Players();players.feed(page.text)
+        assert len(players.rows)==1 and 'src' not in players.rows[0]
+        assert players.rows[0]['data-preview-src'].startswith(payload['items'][0]['preview_url'])
         assert 'Selection evidence' not in page.text and 'Why this clip?' in page.text
         media=payload['items'][0]['preview_url']
         assert client.get(media,headers={'Range':'bytes=0-127'}).status_code==206

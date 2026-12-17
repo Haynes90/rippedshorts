@@ -56,10 +56,22 @@ function navigateReview(delta){
  const card=cards[Math.max(0,Math.min(cards.length-1,(index<0?0:index)+delta))];
  if(card)showReviewCard(card,true);
 }
+function retainReviewPosition(card,video){
+ if(!video||video.readyState<1||video.dataset?.positionRevision!==card.dataset.mediaRevision)return;
+ const t=video.currentTime;if(!Number.isFinite(t)||t<0)return;
+ try{localStorage.setItem(previewPositionKey(card),String(t));}catch(_){}
+}
+function admitReviewMedia(card){
+ const video=card?.querySelector(':scope > video');
+ if(!video?.dataset?.previewSrc||video.getAttribute('src')===video.dataset.previewSrc)return;
+ // URLs stay inert until navigation selects this verified owner-session asset.
+ // Visited paused players retain their position; unchanged refresh never reloads.
+ delete video.dataset.positionRevision;video.preload='metadata';video.src=video.dataset.previewSrc;video.load();
+}
 function showReviewCard(card,scroll=false){
  if(!card)return;
  document.querySelectorAll('.clip-card').forEach(other=>{other.hidden=other!==card;if(other!==card)other.querySelectorAll('video').forEach(v=>v.pause());});
- rememberReview(card);
+ rememberReview(card);admitReviewMedia(card);
  const cards=[...document.querySelectorAll('.clip-card')],index=cards.indexOf(card);
  const position=document.querySelector('[data-review-position]');if(position)position.textContent='Clip '+(index+1)+' of '+cards.length+' · '+(card.querySelector('.pill')?.textContent||'');
  const previous=document.querySelector('[data-review-previous]'),next=document.querySelector('[data-review-next]');
@@ -129,15 +141,17 @@ function initializeMobileReview(){
   }
   installReviewSwipe(card);card.addEventListener('focusin',()=>rememberReview(card));card.addEventListener('pointerdown',()=>rememberReview(card));
   card.querySelectorAll('video').forEach(video=>{
-   const key=previewPositionKey(card);let lastSaved=0;
+   let lastSaved=0;
    video.addEventListener('play',()=>{rememberReview(card);document.querySelectorAll('video').forEach(other=>{if(other!==video)other.pause();});});
-   const retain=()=>{try{localStorage.setItem(key,String(video.currentTime));}catch(_){} };
+   const retain=()=>retainReviewPosition(card,video);
    video.addEventListener('pause',retain);video.addEventListener('timeupdate',()=>{if(Date.now()-lastSaved>5000){lastSaved=Date.now();retain();}});
    // Metadata is not proof of a seekable range, especially on iOS. Retain the
    // old position but seek only through an explicit owner gesture after loading.
-   const restore=()=>{const t=savedPreviewPosition(card),button=card.querySelector('[data-resume-preview]');
+   const restore=()=>{
+    if(video.dataset&&video.readyState>=1&&video.getAttribute('src')===video.dataset.previewSrc)video.dataset.positionRevision=card.dataset.mediaRevision;
+    const t=savedPreviewPosition(card),button=card.querySelector('[data-resume-preview]');
     if(button){button.hidden=!(Number.isFinite(t)&&t>0&&t<video.duration);if(!button.hidden)button.textContent='Resume saved position ('+Math.floor(t)+'s)';}};
-   if(video.readyState>=1)restore();else video.addEventListener('loadedmetadata',restore,{once:true});
+   if(video.readyState>=1)restore();video.addEventListener('loadedmetadata',restore);
   });
  });
  document.querySelectorAll('.clip-card').forEach(card=>{

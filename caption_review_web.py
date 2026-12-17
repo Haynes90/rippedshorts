@@ -338,7 +338,7 @@ def _payload_for_session(token: str) -> dict[str, Any]:
     }
 
 
-def _card_html(item: dict[str, Any], token: str) -> str:
+def _card_html(item: dict[str, Any], token: str, *, include_preview: bool = True) -> str:
     index = int(item["index"])
     kind = item["asset_type"]
     number = item["candidate_number"]
@@ -347,6 +347,7 @@ def _card_html(item: dict[str, Any], token: str) -> str:
     )
     preview = (f'<video controls playsinline preload="metadata" style="width:100%;max-height:70vh" src="{html.escape(item["preview_url"],quote=True)}"></video>'
                if item.get('preview_url') else '<p role="status">Verified preview unavailable. Review its pending or held status above.</p>')
+    if not include_preview:preview=''
 
     if kind == "9:16_SHORT":
         fields = f"""
@@ -399,7 +400,8 @@ def _page(payload: dict[str, Any], token: str) -> str:
     from creator_review_ui import section, SCRIPT
     creator_section = section()
     creator_script = SCRIPT
-    cards = "".join(_card_html(item, token) for item in payload["items"])
+    playable={c["asset_id"] for c in payload.get("clips",[]) if c.get("finished")}
+    cards = "".join(_card_html(item, token, include_preview=item["asset_id"] not in playable) for item in payload["items"])
     # Technical failures/provenance stay in durable evidence, not the copy editor.
     expires = html.escape(payload["expires_at"][:10])
     thumb = (
@@ -628,8 +630,10 @@ function applyReviewState(data) {{
       document.getElementById('saved-'+item.index).textContent='Saved copy changed elsewhere. Your unsaved text is retained; reconcile before saving.';
     }}
   }}
-  state=data;
-  updateProgress();
+  // One authoritative state application also reconciles existing player cards.
+  // Reuse the normal refresh cadence; no second poller or render admission.
+  if(typeof refreshClipReview==='function')refreshClipReview(data);
+  else{{state=data;updateProgress();}}
 }}
 async function refreshReviewState() {{
   const data=await reviewJson(await fetch('/api/ripped-shorts/review/'+TOKEN,{{cache:'no-store'}}));
@@ -807,7 +811,7 @@ def review_data(token: str, asset_id: str | None = None):
     item = next((i for i in payload['items'] if i['asset_id']==asset_id),None)
     return {'request_id':payload['request_id'],'asset_id':asset_id,
             'clip_html':__import__('clip_review_ui').finished_cards([clip],token).split('<script>')[0],
-            'copy_html':_card_html(item,token) if item else ''}
+            'copy_html':_card_html(item,token,include_preview=not clip.get('finished')) if item else ''}
 
 
 # Range requests for seven cards must not rehash the same unchanged source.
