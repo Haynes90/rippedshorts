@@ -373,6 +373,25 @@ def verify_render(output, selected, start, end):
             raise CompletionReviewRequired("Export ends too close to the final spoken word")
 
 
+def validate_export_streams(streams,aspect,*,autoclip=False):
+    """Verify actual stream geometry, not the renderer's requested canvas label."""
+    from fractions import Fraction
+    videos=[v for v in streams if v.get('codec_type')=='video']
+    if not videos or not any(v.get('codec_type')=='audio' for v in streams):raise CompletionReviewRequired('Export must have video and audio streams')
+    video=videos[0];width,height=float(video.get('width') or 0),float(video.get('height') or 0)
+    ratio=9/16 if aspect=='9:16' else 16/9
+    if not math.isfinite(width+height) or height<=0 or abs(width/height-ratio)>ratio*.05:raise CompletionReviewRequired('Export aspect ratio differs from approved format')
+    result=dict(width=int(width),height=int(height),sample_aspect_ratio=video.get('sample_aspect_ratio'),display_aspect_ratio=video.get('display_aspect_ratio'))
+    if autoclip and aspect=='9:16':
+        try:
+            sar=Fraction(str(video['sample_aspect_ratio']).replace(':','/'))
+            dar=Fraction(str(video['display_aspect_ratio']).replace(':','/'))
+            if (width,height)!=(1080,1920) or sar!=1 or dar!=Fraction(9,16):raise ValueError('Noncanonical portrait display')
+        except (KeyError,ValueError,ZeroDivisionError):
+            raise CompletionReviewRequired('AutoClip output display aspect is not the verified square-pixel portrait canvas',diagnostics=dict(category='EXPORT_DISPLAY_ASPECT_INVALID',stage='export_media_geometry',**result)) from None
+    return result
+
+
 def render_complete_clip(video, segment, output, renderer, aspect):
     """Render stored transcript bounds without repeating speech transcription."""
     specification = None
@@ -459,15 +478,12 @@ def render_complete_clip(video, segment, output, renderer, aspect):
         if abs(actual_duration - (end - start)) > .25:
             raise CompletionReviewRequired("Export duration differs from selected bounds")
         probe = _run([os.getenv("FFPROBE_BINARY", "ffprobe"), "-v", "error",
-                      "-show_entries", "stream=codec_type,width,height", "-of", "json", str(output)])
+                      "-show_entries", "stream=codec_type,width,height,sample_aspect_ratio,display_aspect_ratio", "-of", "json", str(output)])
         streams=json.loads(probe.stdout).get('streams',[])
-        videos=[s for s in streams if s.get('codec_type')=='video']
-        if not videos or not any(s.get('codec_type')=='audio' for s in streams):
-            raise CompletionReviewRequired('Export must have video and audio streams')
-        width,height=float(videos[0].get('width') or 0),float(videos[0].get('height') or 0)
-        ratio=9/16 if aspect=='9:16' else 16/9
-        if height<=0 or abs(width/height-ratio)>ratio*.05:
-            raise CompletionReviewRequired('Export aspect ratio differs from approved format')
+        metadata=Path(output).with_suffix('.framing.json')
+        rendered_plan=json.loads(metadata.read_text(encoding='utf-8')) if metadata.is_file() else {}
+        geometry=validate_export_streams(streams,aspect,autoclip=rendered_plan.get('render_engine')=='autoclip-original-45eea05')
+        geometry['duration']=actual_duration
     except Exception:
         Path(output).unlink(missing_ok=True)
         raise
@@ -476,7 +492,7 @@ def render_complete_clip(video, segment, output, renderer, aspect):
     return {**segment, "start": start, "end": end, "duration": end - start,
             "framing_plan": framing,
             **({'boundary_export_evidence':export_audio} if specification else {}),
-            "completion_check": {"status": "verified", "version": 3,
+            "completion_check": {"status": "verified", "version": 4, "export_media":geometry,
                 "basis": "immutable_specification_and_source_export_audio" if specification else "approved_transcript_and_measured_export_speech",
                 "transcript_sentence_end": True, "media_duration": True,
                 "video_stream": True, "audio_stream": True, "format_valid": True, "word_alignment": False,

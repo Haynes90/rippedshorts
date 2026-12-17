@@ -243,3 +243,13 @@ def test_caption_evidence_bounds_nested_values_before_copy_and_marks_invalid(stu
     assert len(proof['text'])==8000 and proof['words_truncated'] and len(proof['words'])==250
     assert 'speaker' in proof['invalid_fields'] and 'speaker' not in proof
     assert proof['words'][0]['word']=='selected' and proof['words'][0]['invalid_fields']==['speaker']
+
+
+def test_workspace_reports_measured_export_geometry_not_nominal_canvas(studio,monkeypatch):
+    import studio_editor
+    r=studio;original=studio_editor.data
+    actual=dict(width=1080,height=1920,duration=20.033333,sample_aspect_ratio='1:1',display_aspect_ratio='9:16')
+    monkeypatch.setattr(studio_editor,'data',lambda *a,**kw:{**original(*a,**kw),'media_geometry':actual})
+    job=r['client'].get(r['engine']+'/studio/asset').json()['jobs'][-1]
+    assert job['result']['duration']==actual['duration'] and job['result']['canonical_duration']==20.
+    assert job['result']['sample_aspect_ratio']=='1:1' and job['result']['geometry_basis']=='verified_export'

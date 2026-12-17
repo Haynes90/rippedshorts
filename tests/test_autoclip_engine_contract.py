@@ -126,3 +126,41 @@ def test_original_priority_wrapper_preserves_ffmpeg_diagnostics(tmp_path,monkeyp
     try:cancel.run(prefix+['configured-ffmpeg','-i','retained.mp4'])
     finally:CURRENT.reset(token)
     assert context.diagnostics==dict(code=7,stderr='isolated codec failure')
+
+
+@pytest.mark.parametrize('layout',['blur','fit','crop'])
+@pytest.mark.parametrize('source_size',[(640,360),(854,480)])
+def test_original_vertical_canvas_emits_square_pixel_media(tmp_path,layout,source_size):
+    import importlib,subprocess,imageio_ffmpeg,re
+    from autoclip_components.engine_imports import install,PREFIX
+    install();export=importlib.import_module(PREFIX+'.services.publish_export')
+    ffmpeg=imageio_ffmpeg.get_ffmpeg_exe();output=tmp_path/'canvas.mp4';w,h=source_size
+    graph=';'.join(export._layout_filters(layout,1080,1920))
+    subprocess.run([ffmpeg,'-v','error','-y','-f','lavfi','-i',f'testsrc2=size={w}x{h}:rate=1:duration=1','-filter_complex_threads','1','-filter_complex',graph,'-map','[base]','-frames:v','1','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p',str(output)],check=True,capture_output=True,timeout=30)
+    observed=subprocess.run([ffmpeg,'-hide_banner','-i',str(output),'-frames:v','1','-f','null','-'],capture_output=True,text=True,check=True,timeout=15)
+    line=next(v for v in observed.stderr.splitlines() if 'Stream #0:0' in v and 'Video:' in v)
+    assert re.search(r'1080x1920.*SAR 1:1 DAR 9:16',line),line
+
+
+def test_horizontal_layout_filter_contract_remains_original():
+    import importlib
+    from autoclip_components.engine_imports import install,PREFIX
+    install();export=importlib.import_module(PREFIX+'.services.publish_export')
+    assert hasattr(export,'_original')
+    for layout in ('blur','fit','crop'):assert export._layout_filters(layout,1920,1080)==export._original._layout_filters(layout,1920,1080)
+
+
+@pytest.mark.parametrize('metadata',[{'sample_aspect_ratio':'34304:34587','display_aspect_ratio':'2144:3843'},{'sample_aspect_ratio':'N/A','display_aspect_ratio':'9:16'},{'sample_aspect_ratio':'0:0','display_aspect_ratio':'9:16'},{}])
+def test_independent_vertical_guard_rejects_nominal_canvas_with_bad_display(metadata):
+    from clip_completion import validate_export_streams,CompletionReviewRequired
+    streams=[dict(codec_type='video',width=1080,height=1920,**metadata),dict(codec_type='audio')]
+    with pytest.raises(CompletionReviewRequired) as error:validate_export_streams(streams,'9:16',autoclip=True)
+    assert error.value.diagnostics['category']=='EXPORT_DISPLAY_ASPECT_INVALID'
+
+
+def test_verified_square_pixels_and_native_horizontal_contract():
+    from clip_completion import validate_export_streams
+    square=[dict(codec_type='video',width=1080,height=1920,sample_aspect_ratio='1:1',display_aspect_ratio='9:16'),dict(codec_type='audio')]
+    assert validate_export_streams(square,'9:16',autoclip=True)['width']==1080
+    native=[dict(codec_type='video',width=1920,height=1080),dict(codec_type='audio')]
+    assert validate_export_streams(native,'16:9')['height']==1080

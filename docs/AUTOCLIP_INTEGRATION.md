@@ -837,3 +837,66 @@ word timing with exact media/source identities, explicit truncation/invalid fiel
 private no-store headers and128KiB ceiling. It performs no write, model call,
 download or render; avoids a diagnostic worker interruption. Do not reconstruct
 missing timing or infer the specific root cause before retrieving this evidence.
+
+## Live canary and cold-cover metadata correction
+
+PR150 deployed6983bd65385ce43cf293d4504594a27dc66e5973 after all6checks:
+1347passed,38skips,60subtests; strictTypeScript/Chromium/WebKit passed. Normal
+singleworker,/data,autodeployfalse and configuration are preserved.94existing
+previews survived release. Live Cover grid passes360/390/430/desktop with actual
+images. One corrected36export completed in background; actual new revision
+promoted without reload, plays/seeks/pauses with decoded audio at threepositions,
+previousV1 still serves206. Browser dimensions differ from nominal jobmetadata;
+independent media probing is pending, so no36editorialapproval yet.
+
+One explicitly delegated54approval and publishing-copy save persisted with truthful
+provenance. One visual-cover generation completed, but cold image retrieval returned
+409`Cover retention identity changed`. The original cover worker independently
+verified Drive MD5; the shared `audio_master_handoff.drive_metadata` requested
+id/name/size/mimeType/trashed and omitted md5Checksum. The cold delivery guard
+correctly rejected that incomplete metadata. Add the missing authoritative field;
+do not bypass validation, regenerate the retained cover or change receipt identity.
+
+A new real-field-filtering Drive fixture reproduces409 before correction and200
+afterward through the actual authenticated cover route, private cache, SHA check,
+readback and no state changes.20affected cover/handoff tests pass; separate verifier
+replayed the new cold-cache case. Existing title/media/collaborator/approval binding
+and native16:9 remain protected. Publishing metadata and generated artwork are
+preserved; selection and ScheduleMaster handoff remain pending live verification.
+
+Short35 raw retained nested words prove the whole-segment caption projection defect;
+versioned caption correction and intended-ending reconciliation are separate active
+work, preserving saved revision4. Short52 remains unresolved. No scheduling,
+publication, autonomous reliability success or physicaliPhone acceptance is inferred.
+
+### Actual display geometry — shared prevention and independent export guard
+
+The36canary independently decoded as coded1080x1920 with non-square pixels:
+H264 SAR1697:1711 and container/effectiveSAR34304:34587/DAR2144:3843. This explains
+Chromium's1080x1936 display; it is not an encoder-height error. The original blur
+background graph scales down/up through rounded dimensions and passes compensated
+SAR into overlay/encode; fit can do likewise. Original crop paths generally reset
+SAR. Existing completion acceptance checked coded width/height and did not request
+SAR/DAR, so this display mismatch passed. Nominal workspace dimensions obscured it.
+
+Reuse the exact original `_layout_filters` through a manifest-checked alias. The
+namespaced host adapter adds `setsar=1` at the completed portrait canvas boundary,
+before caption/export consumers. Original background/framing/caption code is not
+replaced. Landscape and native16:9 remain unchanged. Six one-frame real encodes
+across blur/fit/crop and640x360/854x480 reproduced three failures before correction
+and pass after it; no whole clip repeated for this deterministic defect.
+
+Independent post-render validation now requests actual sample/display aspect and
+requires1080x1920,SAR1:1,DAR9:16 for original AutoClip vertical outputs. It preserves
+existing native horizontal requirements, audio/source/timing/retention checks and
+records measured geometry/container duration in completion evidence. Workspace
+reports that measured evidence when available, separately from canonical speech
+duration; historical nominal canvas metadata is explicitly identified as such.
+Missing or invalid portrait aspect metadata becomes an actionable technical hold.
+
+62affected media/cover/audio tests and61editor/revision/completion tests passed
+locally. Independent SAR review and exact-head CI remain release gates. Current36
+approval stays held despite working playback. Existing25clips/media and saved54
+approval/copy are preserved; do not regenerate siblings or infer all are affected.
+The existing54cover must be read/reconciled after the metadata fix, not regenerated.
+

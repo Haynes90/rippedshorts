@@ -74,7 +74,7 @@ def save_job(source_job_id: str, status: str, manifest: dict, state: dict) -> No
 
 
 def drive_metadata(file_id: str) -> dict:
-    return drive_service().files().get(fileId=file_id, fields="id,name,size,mimeType,trashed", supportsAllDrives=True).execute()
+    return drive_service().files().get(fileId=file_id, fields="id,name,size,mimeType,trashed,md5Checksum", supportsAllDrives=True).execute()
 
 
 def download_drive(file_id: str, destination: Path, metadata: dict) -> Path:

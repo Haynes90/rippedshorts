@@ -91,3 +91,23 @@ def test_untitled_import_reuses_clip_text_for_independent_short_title(monkeypatc
  assert result[0]['video_title']=='Compost supports healthy soil.'
  assert result[0]['social_caption'].startswith('Compost supports healthy soil.')
  assert result[0]['copy_source']=='fallback'
+
+
+def test_cold_cover_delivery_uses_authoritative_requested_checksum(selectable,monkeypatch,tmp_path):
+ from types import SimpleNamespace
+ from unittest.mock import Mock
+ import audio_master_handoff as storage
+ r,rid=selectable;state=read_state(r);asset=state['copy_drafts'][0]['asset_id'];cover=state['vertical_covers'][asset]
+ raw=b'cover';cover['md5']=hashlib.md5(raw).hexdigest();save_state(r,state);before=deepcopy(state)
+ actual=dict(id=cover['file_id'],name='cover.jpg',size='5',mimeType='image/jpeg',trashed=False,md5Checksum=cover['md5'])
+ calls=[]
+ def metadata(**kw):
+  calls.append(kw);return SimpleNamespace(execute=lambda:{key:actual[key] for key in kw['fields'].split(',')})
+ service=Mock();service.files.return_value.get.side_effect=metadata
+ monkeypatch.setattr(storage,'drive_service',lambda:service);monkeypatch.setattr(storage,'DATA_DIR',tmp_path)
+ download=Mock(side_effect=lambda fid,path,meta:path.write_bytes(raw));monkeypatch.setattr(storage,'download_drive',download)
+ url='/api/ripped-shorts/review/'+r['token']+'/clip/'+asset+'/cover'
+ response=r['client'].get(url);assert response.status_code==200,response.text
+ assert response.content==raw and 'md5Checksum' in calls[0]['fields']
+ assert response.headers['cache-control']=='private, no-store' and read_state(r)==before
+ assert r['client'].get(url).status_code==200 and len(calls)==1 and download.call_count==1
