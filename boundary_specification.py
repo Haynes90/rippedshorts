@@ -595,41 +595,66 @@ def prepare_for_render(request_id, identity, candidate, source, state, aspect, a
             "boundary_specification_fingerprint":digest(spec), "requires_boundary_specification":True}
 
 
-def consume(source, candidate, aspect):
-    """Refuse stale/tampered/source-changed inputs immediately before rendering."""
-    spec_id = candidate.get("boundary_specification_id")
+def retained_specification(candidate, aspect, *, request_id=None, asset_id=None):
+    """Read exact immutable presentation evidence; never grants render admission."""
+    spec_id=candidate.get('boundary_specification_id')
     with evidence.database() as db:
-        spec = _get(db, spec_id, "boundary_specification") if spec_id else None
-        if not spec or spec["status"] != "VALIDATED" or digest(spec) != candidate.get("boundary_specification_fingerprint"):
-            raise BoundaryReviewRequired("VALIDATED_SPECIFICATION_REQUIRED")
-        binding = spec["binding"]
-        row = db.execute("SELECT state_json FROM telegram_requests WHERE request_id=?", (binding["request_id"],)).fetchone()
-    if not row:
-        raise BoundaryReviewRequired("REQUEST_IDENTITY_MISSING")
+        spec=_get(db,spec_id,'boundary_specification') if spec_id else None
+        if not spec or spec.get('status')!='VALIDATED' or digest(spec)!=candidate.get('boundary_specification_fingerprint'):
+            raise BoundaryReviewRequired('VALIDATED_SPECIFICATION_REQUIRED')
+        binding=spec['binding']
+        row=db.execute('SELECT state_json FROM telegram_requests WHERE request_id=?',(binding['request_id'],)).fetchone()
+    if not row:raise BoundaryReviewRequired('REQUEST_IDENTITY_MISSING')
     import json
-    state = json.loads(row["state_json"])
-    from render_recovery import preview_ticket
-    current = (preview_ticket(binding['request_id'], state, binding['asset_id'])
-               if binding.get('purpose')=='preview' else _selected_ticket(binding["request_id"], state, binding["asset_id"]))
-    if (candidate.get("boundary_request_id") != binding["request_id"] or candidate.get("boundary_asset_id") != binding["asset_id"]
-            or current["candidate_id"] != binding["candidate_id"] or current["revision"] != binding["approved_input_revision"]
-            or current["approval_revisions"] != binding["approved_revisions"]
-            or digest(state.get("topic_source_segments") or []) != binding["transcript_revision"]
-            or (state.get("parsed") or {}).get("video_id") != binding["source_video_id"]):
-        raise BoundaryReviewRequired("SPECIFICATION_REVISION_CHANGED")
-    if (aspect != binding["aspect"] or candidate.get("start") != binding["start"] or candidate.get("end") != binding["end"]
-            or candidate.get("transcript") != binding["transcript"] or digest(candidate.get("words")) != binding["words_digest"]
-            or configuration(candidate, aspect) != binding["configuration"]):
-        raise BoundaryReviewRequired("RENDER_INPUT_DIFFERS_FROM_SPECIFICATION")
-    if binding.get('intended_unit_range') != (candidate.get('construction_provenance') or {}).get('intended_unit_range'):
+    state=json.loads(row['state_json'])
+    if (candidate.get('boundary_request_id')!=binding['request_id'] or candidate.get('boundary_asset_id')!=binding['asset_id']
+        or (candidate.get('candidate_id') or binding['asset_id'])!=binding['candidate_id']
+        or request_id is not None and request_id!=binding['request_id'] or asset_id is not None and asset_id!=binding['asset_id']
+        or digest(state.get('topic_source_segments') or [])!=binding['transcript_revision']
+        or (state.get('parsed') or {}).get('video_id')!=binding['source_video_id']
+        or (state.get('source_validation') or {}).get('source_sha256')!=binding['source_sha256']):
+        raise BoundaryReviewRequired('SPECIFICATION_REVISION_CHANGED')
+    if (aspect!=binding['aspect'] or candidate.get('start')!=binding['start'] or candidate.get('end')!=binding['end']
+        or candidate.get('transcript')!=binding['transcript'] or digest(candidate.get('words'))!=binding['words_digest']
+        or configuration(candidate,aspect)!=binding['configuration']):
+        raise BoundaryReviewRequired('RENDER_INPUT_DIFFERS_FROM_SPECIFICATION')
+    if binding.get('intended_unit_range')!=(candidate.get('construction_provenance') or {}).get('intended_unit_range'):
         raise BoundaryReviewRequired('INTENDED_SPEECH_REVISION_CHANGED')
     if binding.get('editorial_revision'):
         editorial=spec['semantic']['editorial']
-        if (candidate.get('editorial_revision')!=binding['editorial_revision']
-                or candidate.get('score')!=editorial['score'] or candidate.get('reason')!=editorial['reason']):
+        if candidate.get('editorial_revision')!=binding['editorial_revision'] or candidate.get('score')!=editorial['score'] or candidate.get('reason')!=editorial['reason']:
             raise BoundaryReviewRequired('EDITORIAL_REVISION_CHANGED')
-    if _hash_file(source) != binding["source_sha256"]:
-        raise BoundaryReviewRequired("SOURCE_IDENTITY_CHANGED")
+    return spec,state
+
+
+def caption_selection(candidate, *, request_id, asset_id):
+    """Verify selected units against the unchanged authoritative source table."""
+    spec,state=retained_specification(candidate,'9:16',request_id=request_id,asset_id=asset_id)
+    source=state.get('topic_source_segments') or []
+    units=transcript_units(source,max(float(s['end']) for s in source))
+    table={(u['segment_index'],u['word_index']):(i,u) for i,u in enumerate(units)}
+    selected=spec.get('speech_units');previous=-1
+    if not isinstance(selected,list) or not selected:raise BoundaryReviewRequired('CAPTION_CANONICAL_SELECTION_MISSING')
+    for unit in selected:
+        if not isinstance(unit,dict) or type(unit.get('segment_index')) is not int or unit.get('word_index') is not None and type(unit.get('word_index')) is not int:
+            raise BoundaryReviewRequired('CAPTION_CANONICAL_REFERENCE_INVALID')
+        index,current=table.get((unit['segment_index'],unit.get('word_index')),(-1,{}))
+        if index<=previous or any(unit.get(k)!=current.get(k) for k in ('start','end','word','speaker')):
+            raise BoundaryReviewRequired('CAPTION_CANONICAL_REFERENCE_INVALID')
+        previous=index
+    return spec
+
+
+def consume(source, candidate, aspect):
+    """Render authority additionally requires CURRENT admission and physical hash."""
+    spec,state=retained_specification(candidate,aspect)
+    binding=spec['binding']
+    from render_recovery import preview_ticket
+    current=(preview_ticket(binding['request_id'],state,binding['asset_id']) if binding.get('purpose')=='preview'
+             else _selected_ticket(binding['request_id'],state,binding['asset_id']))
+    if (current['candidate_id']!=binding['candidate_id'] or current['revision']!=binding['approved_input_revision']
+        or current['approval_revisions']!=binding['approved_revisions']):raise BoundaryReviewRequired('SPECIFICATION_REVISION_CHANGED')
+    if _hash_file(source)!=binding['source_sha256']:raise BoundaryReviewRequired('SOURCE_IDENTITY_CHANGED')
     return spec
 
 

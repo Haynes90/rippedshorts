@@ -14,7 +14,7 @@ MODES={'auto','single','active','blurred'}
 
 def settings(value=None):
     value={} if value is None else value
-    if not isinstance(value,dict) or set(value)-{'mode','speaker','captions','style','engine','manual_crop','caption_overrides'}:
+    if not isinstance(value,dict) or set(value)-{'mode','speaker','captions','style','engine','manual_crop','caption_overrides','caption_projection'}:
         raise ValueError('Unsupported vertical settings')
     if value.get('engine',VERSION)!=VERSION:raise ValueError('Video settings version requires reconciliation')
     mode=value.get('mode','auto');speaker=value.get('speaker','left')
@@ -33,6 +33,9 @@ def settings(value=None):
     if corrections:
         if any(not isinstance(k,str) or len(k)!=24 or not isinstance(v,str) or not v.strip() or len(v)>500 for k,v in corrections.items()):raise ValueError('Invalid caption correction identity or text')
         result['caption_overrides']={k:v.strip() for k,v in sorted(corrections.items())}
+    if 'caption_projection' in value:
+        if value['caption_projection']!=CAPTION_PROJECTION_VERSION:raise ValueError('Unknown caption projection contract')
+        result['caption_projection']=value['caption_projection']
     return result
 
 
@@ -112,6 +115,60 @@ def caption_cues(units,start,end):
     return cues
 
 
+CAPTION_PROJECTION_VERSION='measured-words-v2'
+
+
+def measured_caption_cues(units,start,end,*,canonical_spec=None):
+    """Normalize retained measured words before the original AutoClip grouping.
+
+    Historical whole-segment projection remains a reader compatibility contract.
+    This boundary never guesses where words in a partial untimed segment occur.
+    """
+    from boundary_specification import transcript_units,BoundaryReviewRequired
+    from transcript_timing import normalize_words
+    if any(type(v) not in (int,float) or not math.isfinite(v) for v in (start,end)) or not 0<=start<end:raise ValueError('Invalid caption interval')
+    source_end=max([end]+[float(u['end']) for u in units if isinstance(u,dict) and type(u.get('end')) in (int,float) and math.isfinite(u['end'])])
+    canonical=bool(canonical_spec and canonical_spec.get('status')=='VALIDATED' and __import__('render_recovery').digest(units)==__import__('render_recovery').digest(canonical_spec.get('speech_units')) and (start,end)==(canonical_spec['binding']['start'],canonical_spec['binding']['end']))
+    measured=[];all_rows=[]
+    for index,item in enumerate(units):
+        if not isinstance(item,dict):raise BoundaryReviewRequired('CAPTION_WORD_TIMING_REQUIRED',segment_index=index)
+        if item.get('words'):rows=transcript_units([item],source_end)
+        elif 'word' in item:rows=normalize_words([item],source_end)[0]
+        else:rows=transcript_units([item],source_end)
+        all_rows.extend({**row,'caption_source_index':index,'caption_word_index':wi,
+            'caption_measured_word':bool(item.get('words') or 'word' in item)} for wi,row in enumerate(rows))
+    for row in all_rows:
+        a,b=row['start'],row['end']
+        if b==a:
+            if not start<=a<end:continue
+        elif b<=start or a>=end:continue
+        if a<start<b or a<end<b:
+            category='CAPTION_BOUNDARY_RECONCILIATION_REQUIRED' if row['caption_measured_word'] else 'CAPTION_WORD_TIMING_REQUIRED'
+            if not canonical:
+                raise BoundaryReviewRequired(category,edge='start' if a<start<b else 'end',
+                    segment_index=row['caption_source_index'],word_index=row['caption_word_index'],
+                    unit_start=a,unit_end=b,cut_start=start,cut_end=end)
+            row={**row,'start':max(a,start),'end':min(b,end)}  # Display only; immutable measured speech and source cuts are unchanged.
+        measured.append(row)
+    if measured:measured,_=normalize_words(measured,source_end)  # Validate selected chronology only; no sorting of source evidence.
+    # Keep point words at the inclusive opening without inventing their duration.
+    # A point at the exclusive end belongs to the following passage unless an
+    # independent canonical speech contract establishes a different selection.
+    cues=[];pending=[]
+    for row in measured:
+        a,b,text=row['start'],row['end'],row['word'].strip()
+        if a==b:
+            pending.append((a,text));continue
+        cues.append((min([a]+[t for t,_ in pending])-start,b-start,
+            ' '.join([t for _,t in pending]+[text])))
+        pending=[]
+    if pending:
+        if not cues or any(at>start+cues[-1][1] for at,_ in pending):raise BoundaryReviewRequired('CAPTION_POSITIVE_TIMING_REQUIRED')
+        a,b,text=cues[-1];cues[-1]=(a,b,text+' '+' '.join(t for _,t in pending))
+    if any(a[0]>b[0] for a,b in zip(cues,cues[1:])):raise BoundaryReviewRequired('CAPTION_TIMING_UNORDERED')
+    return cues
+
+
 def caption_pages(cues,overrides=None):
     from autoclip_components.caption_chunks import _chunks
     pages=[]
@@ -123,6 +180,47 @@ def caption_pages(cues,overrides=None):
     corrections=overrides or {}
     if set(corrections)-{p['id'] for p in pages}:raise ValueError('Caption correction does not match the retained measured caption revision')
     return [{**p,'text':corrections.get(p['id'],p['text']),'original':p['text']} for p in pages]
+
+
+def projected_caption_pages(units,start,end,version,overrides=None,*,canonical_spec=None):
+    """Attach measured source occurrences to original AutoClip caption grouping.
+
+    References are migration evidence, not an alternative transcript authority.
+    A legacy segment/word text mismatch remains readable but is not guessed.
+    """
+    import re
+    from boundary_specification import transcript_units
+    from transcript_timing import normalize_words
+    legacy=version=='legacy-segments-v1'
+    if not legacy and version!=CAPTION_PROJECTION_VERSION:raise ValueError('Unknown caption projection contract')
+    pages=caption_pages(caption_cues(units,start,end) if legacy else measured_caption_cues(units,start,end,canonical_spec=canonical_spec),overrides)
+    tokens=[];refs=[]
+    source_end=max([end]+[float(u['end']) for u in units if isinstance(u,dict) and type(u.get('end')) in (int,float) and math.isfinite(u['end'])])
+    from boundary_specification import BoundaryReviewRequired
+    from transcript_timing import TranscriptTimingError
+    try:
+        for index,item in enumerate(units):
+            a,b=item['start'],item['end']
+            if legacy and (b<=start or a>=end):continue
+            rows=transcript_units([item],source_end) if 'word' not in item else normalize_words([item],source_end)[0]
+            for wi,row in enumerate(rows):
+                a,b=row['start'],row['end']
+                if not legacy and not (start<=a<end if a==b else (b>start and a<end if canonical_spec else start<=a<b<=end)):continue
+                for ti,word in enumerate(row['word'].split()):
+                    source_index=item.get('segment_index',index) if 'word' in item else index
+                    word_index=item.get('word_index',wi) if 'word' in item else row.get('word_index')
+                    tokens.append(word);refs.append([source_index,word_index,ti])
+    except (BoundaryReviewRequired,TranscriptTimingError,KeyError,TypeError,ValueError):
+        if legacy:return [{**p,'token_refs':None} for p in pages]
+        raise
+    normalize=lambda word:''.join(re.findall(r'\w+',word.casefold()))
+    page_tokens=[p['original'].split() for p in pages]
+    if [normalize(t) for t in tokens]!=[normalize(t) for row in page_tokens for t in row]:
+        return [{**p,'token_refs':None} for p in pages]
+    cursor=0;out=[]
+    for page,row in zip(pages,page_tokens):
+        out.append({**page,'token_refs':refs[cursor:cursor+len(row)]});cursor+=len(row)
+    return out
 
 
 def caption_margin(style):
@@ -194,7 +292,9 @@ def render(video,start,duration,output,*,options=None,units=(),framing_plan=None
         at=float(point['start'])
         if not 0<=at<duration or at<=previous:raise ValueError('Crop trajectory exceeds approved interval')
         previous=at
-    pages=caption_pages(caption_cues(units,start,start+duration),options.get('caption_overrides')) if options['captions'] else []
+    canonical_spec=(_CONTEXT.get() or {}).get('caption_boundary_specification')
+    pages=projected_caption_pages(units,start,start+duration,CAPTION_PROJECTION_VERSION,options.get('caption_overrides'),canonical_spec=canonical_spec) if options['captions'] else []
+    if options['captions']:options['caption_projection']=CAPTION_PROJECTION_VERSION
     if options['captions'] and not pages:raise ValueError('Timed caption evidence required; no retranscription started')
     import autoclip_draft,autoclip_engine
     data=dict(start=start,end=start+duration,title='Verified clip',settings=options,points=points,cues=pages)
@@ -205,7 +305,7 @@ def render(video,start,duration,output,*,options=None,units=(),framing_plan=None
         token=recovery._PREVIEW_LEASE.get()
         if token:autoclip_engine.check_authority(token['request_id'])
     result=autoclip_engine.render(video,draft,output,ffmpeg=get_ffmpeg_path(),ffprobe=__import__('os').getenv('FFPROBE_BINARY','ffprobe'),checkpoint=checkpoint,words=units,source_region=region)
-    proof={**proof,'render_engine':'autoclip-original-45eea05','settings':options,'settings_revision':fingerprint(options),'caption_events':len(pages),'render_result':result}
+    proof={**proof,'caption_projection':CAPTION_PROJECTION_VERSION if options['captions'] else None,'render_engine':'autoclip-original-45eea05','settings':options,'settings_revision':fingerprint(options),'caption_events':len(pages),'render_result':result}
     output.with_suffix('.framing.json').write_text(json.dumps(proof),encoding='utf-8')
     return proof
 
@@ -222,9 +322,9 @@ def cover_options(value,title,duration):
     return dict(frame_time=float(at),title_text=text.strip(),style=style,**({'recipe':recipe} if recipe is not None else {}))
 
 
-def cover(video,title,destination,*,options=None):
+def cover(video,title,destination,*,options=None,**source_context):
     """Original local AutoClip cover engine, including historical option adaptation."""
     from autoclip_cover import render as original_cover
     configured=dict(options or {});configured.setdefault('frame_time',.5);configured.setdefault('title_text',title)
     configured.setdefault('recipe',{'plain':'photo_focus','impact':'bold_statement','card':'culture_editorial'}.get(configured.get('style'),'auto'))
-    return original_cover(video,title,destination,configured)
+    return original_cover(video,title,destination,configured,**source_context)

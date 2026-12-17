@@ -5,7 +5,7 @@
     {
       "id": "P01",
       "capability": "Source identity and duplicate prevention",
-      "intended_behavior": "Existing intake \u2192 request identity; no source resubmission in this repair.",
+      "intended_behavior": "Existing intake → request identity; no source resubmission in this repair.",
       "implementation": [
         "source_ingestion.py",
         "telegram_intake.py"
@@ -126,7 +126,7 @@
         "tests/test_title_cover_selection.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
+      "verification_status": "PR151 deployed ae9e77a; actual revised Short36 owner-gallery progression/seek/pause/decoded audio and visible caption passed; independent 1080x1920/SAR1:1/DAR9:16/AAC verification. Prior mobile/desktop controls remain protected. Latest source-adapter branch requires its release gates. Physical iPhone and fresh-source remain pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",
@@ -265,7 +265,7 @@
     {
       "id": "P09",
       "capability": "Rejection flags and website feedback",
-      "intended_behavior": "Technical choices were excluded and adjustment reporting competed with rejection. Reject \u2192 Reason \u2192 Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
+      "intended_behavior": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
       "implementation": [
         "clip_review_ui.py"
       ],
@@ -277,7 +277,7 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Technical choices were excluded and adjustment reporting competed with rejection. Reject \u2192 Reason \u2192 Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
+      "acceptance_criteria": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
       "tests": [
         "tests/test_mobile_review_portal.py",
         "tests/test_portal_mobile_focus.py",
@@ -290,7 +290,7 @@
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
       ],
-      "change_impact": "Technical choices were excluded and adjustment reporting competed with rejection. Reject \u2192 Reason \u2192 Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only."
+      "change_impact": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only."
     },
     {
       "id": "P10",
@@ -540,7 +540,7 @@
         "tests/test_autoclip_frontend_contract.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
+      "verification_status": "PR151 deployed ae9e77a; actual revised Short36 owner-gallery progression/seek/pause/decoded audio and visible caption passed; independent 1080x1920/SAR1:1/DAR9:16/AAC verification. Prior mobile/desktop controls remain protected. Latest source-adapter branch requires its release gates. Physical iPhone and fresh-source remain pending.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -651,7 +651,7 @@
         "tests/test_title_cover_selection.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
+      "verification_status": "PR151 deployed ae9e77a; actual revised Short36 owner-gallery progression/seek/pause/decoded audio and visible caption passed; independent 1080x1920/SAR1:1/DAR9:16/AAC verification. Prior mobile/desktop controls remain protected. Latest source-adapter branch requires its release gates. Physical iPhone and fresh-source remain pending.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -719,7 +719,7 @@
         "tests/test_autoclip_frontend_contract.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
+      "verification_status": "Actual Short36 spelling/style revision verified in production. Measured-word caption projection and audited legacy edit migration implemented/tested locally; canonical Short35 reconciliation and deployed effectiveness remain pending. Ten raw edge exposures are not classified as audio failures.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"
@@ -785,7 +785,7 @@
         "tests/test_autoclip_frontend_contract.py"
       ],
       "last_verified_deployment": "e4089ef874e8e0c537dbc395ed4a9150c47c3d55",
-      "verification_status": "PR149 deployed; actual34/35 owner-URL Chromium/WebKit playback/layout verified. Single36 edit canary held at audio/boundary export verification; previous media and draft preserved. Engine acceptance remains incomplete. See latest AUTOCLIP_INTEGRATION checkpoint; physical iPhone and fresh-source remain pending.",
+      "verification_status": "Retained thumbnail54 GET200 verified after checksum correction; independent composition review held selection. Original clean-source frame/cover adapter and retained-preview recovery tested locally; production visual selection and destination delivery remain pending. Thirteen delegated approvals/copy records preserved; no scheduling or publishing yet.",
       "limitations": [
         "Physical iOS not verified",
         "Provider thumbnail upload capability not established by rendering a cover"

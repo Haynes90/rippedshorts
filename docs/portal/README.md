@@ -264,3 +264,15 @@ checkpoint for actual production outcomes, not merely code presence. Corrected36
 caption/render acceptance,54retained-cover selection,35caption/boundary reconciliation,
 52uncertain wording, physicaliPhone and fresh-source effectiveness remain separate.
 
+
+
+### Source-authority adapter impact record
+
+| Change | Dependencies/protected behavior | Verification/rollback |
+|---|---|---|
+| Versioned measured caption projection and audited occurrence migration | Canonical transcript → original AutoClip captions/draft/export; current media, owner edits, legacy snapshots and native16:9 protected | Nested/point/global-order/partial-word fixtures, migration/source-binding/stale-save tests; no automatic render. Revert code only with pending v2 operations reconciled; preserve all draft/audit/media records. |
+| Clean original thumbnail frames | Existing source preparation/cache/leases → original AutoClip local frame picker/cover planner/typesetter → retained cover and existing metadata handoff | Strict extraction, source/export clock, source-change fencing, released reusable lease and browser cleanup/failure/retained-image tests. Historical cover receipts remain valid; no forced regeneration or selected-thumbnail reset. |
+| One rendered candidate's canonical operator evidence | Existing two-secret read-only status projection and checksum ledger | Exact identity/bounds/status, numeric reference bounds and no-write tests; no worker restart, transcript export or provider call. |
+
+See the latest `AUTOCLIP_INTEGRATION.md` checkpoint for exact deployment, independent
+verifier evidence, implementation-versus-production status and unresolved gates.

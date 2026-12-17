@@ -29,7 +29,7 @@
     },
     "cover_frame": {
       "path": "backend/services/cover.py::extract_frame_jpeg",
-      "adaptations": "host FFmpeg import only",
+      "adaptations": "host FFmpeg import; optional strict selected-frame mode fails closed on first extraction failure instead of frame-zero fallback; historical default unchanged",
       "upstream_sha256": "8389cd9ea9ceb64f55f376b00037f9bfde2ce077a49b01d05d88c4836ef0d0cf"
     },
     "caption_layout": {

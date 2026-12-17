@@ -331,3 +331,22 @@ def test_persisted_contract_through_actual_ffmpeg_export_in_both_formats(passage
         pytest.fail(str(exc)+" "+json.dumps(exc.diagnostics))
     assert result["boundary_export_evidence"]["full_decode"] and result["completion_check"]["export_edges"]
     assert result["boundary_specification_id"]==prepared["boundary_specification_id"] and p["reviewer"].call_count==1
+
+
+
+def test_retained_caption_read_preserves_v1_during_working_v2_but_cannot_admit_render(passage):
+    p=passage;original=p['prepare']();state=p['read']()
+    # A new working revision must not erase the immutable playable V1 selection.
+    state['result']['segments'][0]['start']+=.1;p['write'](state)
+    before=p['read']();calls=p['reviewer'].call_count
+    spec=boundary.caption_selection(original,request_id='request',asset_id='request:short:12')
+    assert spec['status']=='VALIDATED' and spec['speech_units'][0]['segment_index']==1
+    assert p['read']()==before and p['reviewer'].call_count==calls
+    with pytest.raises(boundary.BoundaryReviewRequired,match='SPECIFICATION_REVISION_CHANGED'):
+        boundary.consume(p['source'],original,'9:16')
+
+
+def test_retained_caption_read_rejects_changed_candidate_identity(passage):
+    p=passage;original=p['prepare']();original['candidate_id']='unrelated-candidate'
+    with pytest.raises(boundary.BoundaryReviewRequired,match='SPECIFICATION_REVISION_CHANGED'):
+        boundary.caption_selection(original,request_id='request',asset_id='request:short:12')

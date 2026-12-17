@@ -97,3 +97,39 @@ def test_actual_validated_construction_schema_is_joined(passage,monkeypatch,lane
     if not changed:
         assert result['status']=='VALIDATED'
         assert result['semantic']['complete_thought'] is True
+
+
+
+@pytest.mark.parametrize('changed',[None,'start','end','candidate_id','source','transcript'])
+def test_exact_rendered_spec_diagnostics_are_bounded_read_only(passage,monkeypatch,changed):
+    import boundary_specification as boundary,production_intelligence as evidence
+    from test_construction_timing import draft_fixture
+    from workflow_test_status import _construction_diagnostics
+    p=passage;draft_fixture(p,monkeypatch,start=10.,end=38.,speech_end=37.8)
+    boundary.construct_preview_candidate('request','short',0,p['source'])
+    state=p['read']();clip=state['result']['segments'][0]
+    if changed in {'start','end'}:clip[changed]+=.001
+    elif changed=='candidate_id':clip[changed]='different'
+    elif changed=='source':state['source_validation']['source_sha256']='other'
+    elif changed=='transcript':state['topic_source_segments'][0]['text']+=' changed'
+    with evidence.database() as db:
+        before=db.total_changes
+        result=_construction_diagnostics(db,'request','request:short:1',clip,state,detail=True)
+        assert db.total_changes==before
+    assert result['assessment_available'] is (changed is None)
+    if changed is None:
+        assert result['canonical']['specification_id']==clip['boundary_specification_id']
+        assert result['canonical']['start']==10. and result['canonical']['end']==38.
+        assert result['context_references'] and not result['context_references_truncated']
+        assert result['speech_edges']
+        assert result['acoustic']['end']['quiet_intervals']
+        assert len(json.dumps(result).encode())<16384
+        assert 'text' not in {k for item in result['speech_edges'] for k in item}
+
+
+def test_operator_construction_scope_rejects_foreign_or_unbounded_identity():
+    from workflow_test_status import operational_snapshot
+    with sqlite3.connect(':memory:') as db:
+        for asset in ('other:short:1','request:short:0','request:short:9999999','request:short:1?token=private'):
+            with pytest.raises(ValueError,match='exact candidate'):
+                operational_snapshot(db,'request',{},construction_asset=asset)

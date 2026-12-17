@@ -425,7 +425,9 @@ def render_complete_clip(video, segment, output, renderer, aspect):
         try:
             if aspect == '9:16':
                 from autoclip_components.runtime import _CONTEXT
-                render_context=_CONTEXT.set(segment)
+                context={k:v for k,v in segment.items() if k!='caption_boundary_specification'}
+                if specification:context.update(caption_boundary_specification=specification,caption_units=specification['speech_units'])
+                render_context=_CONTEXT.set(context)
                 try:renderer(video,start,end-start,output)
                 finally:_CONTEXT.reset(render_context)
             else:

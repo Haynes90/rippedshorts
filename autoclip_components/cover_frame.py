@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 class CoverError(RuntimeError):pass
 
-def extract_frame_jpeg(video_path: Path, at_sec: float = 0.5, *, max_width: int = 1280) -> bytes:
+def extract_frame_jpeg(video_path: Path, at_sec: float = 0.5, *, max_width: int = 1280, strict: bool = False) -> bytes:
     """从视频截一帧 JPEG。发布兜底和参考帧都用它。"""
     from .runtime import get_ffmpeg_path
 
@@ -25,6 +25,10 @@ def extract_frame_jpeg(video_path: Path, at_sec: float = 0.5, *, max_width: int 
             str(out),
         ]
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=30)
+        if strict and (proc.returncode != 0 or not out.exists() or out.stat().st_size <= 0):
+            error=CoverError('The selected source frame could not be extracted; no frame-zero substitution was used')
+            error.diagnostics=dict(category='COVER_FRAME_UNAVAILABLE',stage='thumbnail_source_frame',retryable=False)
+            raise error
         if proc.returncode != 0 or not out.exists() or out.stat().st_size <= 0:
             cmd[cmd.index("-ss") + 1] = "0"
             proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=30)
