@@ -73,3 +73,23 @@ assert.equal(requests,0);assert.equal(initialized,1);assert.equal(player.current
     path=tmp_path/'preserve-nodes.cjs';path.write_text(harness,encoding='utf-8')
     result=subprocess.run(['node',str(path)],capture_output=True,text=True)
     assert result.returncode==0,result.stderr
+
+
+def test_maximum_mixed_gallery_has_inert_urls_and_no_copy_player_duplicates(review):
+    from html.parser import HTMLParser
+    from copy import deepcopy
+    from test_finished_clip_review import read_state,save_state
+    r=review;state=render_fixture(r);clip=state['result']['segments'][0];rendered=state['candidate_reviews']['0']
+    state['result']['segments']=[dict(deepcopy(clip),candidate_number=i+1) for i in range(20)]
+    state['candidate_reviews']={str(i):deepcopy(rendered) for i in range(20)}
+    state['topic_result']={'segments':[dict(deepcopy(clip),candidate_number=i+1) for i in range(20)]}
+    state['topic_reviews']={str(i):dict(status='rendered',segment_url=rendered['clip_url']) for i in range(20)}
+    save_state(r,state);before=read_state(r)
+    class Players(HTMLParser):
+        def __init__(self):super().__init__();self.rows=[]
+        def handle_starttag(self,tag,attrs):
+            if tag=='video':self.rows.append(dict(attrs))
+    parsed=Players();parsed.feed(r['client'].get('/review/'+r['token']).text)
+    assert len(parsed.rows)==40
+    assert all('src' not in row and row.get('data-preview-src') and row.get('preload')=='none' for row in parsed.rows)
+    assert read_state(r)==before

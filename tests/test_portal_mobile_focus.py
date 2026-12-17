@@ -135,3 +135,63 @@ def test_inactive_editor_focus_cannot_overwrite_active_clip_checkpoint(portal_se
         page.reload()
         expect(page.locator('.clip-card:visible')).to_have_attribute('data-asset','existing:short:2')
         assert read_state(r)==before;browser.close()
+
+
+def test_cold_gallery_loads_only_active_verified_media(portal_server):
+    """Hidden and duplicate publishing players must not start cold downloads."""
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls=portal_server;two_clips(r);before=read_state(r)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        page=browser.new_page(viewport={'width':390,'height':900});requested=[]
+        page.on('request',lambda request:requested.append(__import__('urllib.parse',fromlist=['unquote']).unquote(request.url)) if '/clip/' in request.url and '/media' in request.url else None)
+        page.goto(url,wait_until='load')
+        page.wait_for_function('document.querySelector(".clip-card:not([hidden]) > video").readyState>=2')
+        assert requested and all('/existing:short:1/media' in u for u in requested),requested
+        expect(page.locator('.clip-card[hidden] > video[src]')).to_have_count(0)
+        expect(page.locator('.asset video[src]')).to_have_count(0)
+        requested.clear();page.locator('[data-review-next]').click()
+        page.wait_for_function('document.querySelector(".clip-card:not([hidden]) > video").readyState>=2')
+        assert requested and all('/existing:short:2/media' in u for u in requested),requested
+        requested.clear();page.reload(wait_until='load')
+        expect(page.locator('.clip-card:visible')).to_have_attribute('data-asset','existing:short:2')
+        page.wait_for_function('document.querySelector(".clip-card:not([hidden]) > video").readyState>=2')
+        assert requested and all('/existing:short:2/media' in u for u in requested),requested
+        assert read_state(r)==before and calls==[]
+        browser.close()
+
+
+def test_inactive_verified_revision_waits_for_navigation(portal_server):
+    from playwright.sync_api import sync_playwright,expect
+    from urllib.parse import unquote
+    r,url,calls=portal_server;two_clips(r)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page()
+        requested=[];page.on('request',lambda q:requested.append(unquote(q.url)) if '/clip/' in q.url and '/media' in q.url else None)
+        page.goto(url,wait_until='load')
+        first=page.locator('.clip-card:visible > video');first.evaluate('(v)=>{v.muted=true;return v.play()}')
+        page.wait_for_function('document.querySelector(".clip-card:not([hidden]) > video").currentTime>.4')
+        first.evaluate('(v)=>v.pause()')
+        changed=read_state(r);changed['candidate_reviews']['1']['clip_url']='https://drive.google.com/file/d/exact_new_verified_fixture/view';save_state(r,changed)
+        requested.clear();data=page.evaluate('readClipReview()')
+        revision=next(c['media_revision'] for c in data['clips'] if c['asset_id']=='existing:short:2')
+        assert not any('/existing:short:2/media' in u for u in requested)
+        expect(page.locator('.clip-card[hidden] > video[src]')).to_have_count(0)
+        assert first.evaluate('(v)=>v.paused&&v.currentTime>=.4')
+        page.locator('[data-review-next]').click()
+        page.wait_for_function('document.querySelector(".clip-card:not([hidden]) > video").readyState>=2')
+        assert any('/existing:short:2/media?rev='+revision in u for u in requested)
+        active=page.locator('.clip-card:visible > video');active.evaluate('(v)=>{v.noReloads=0;v.addEventListener("loadstart",()=>v.noReloads++)}')
+        page.evaluate('readClipReview()');assert active.evaluate('(v)=>v.noReloads')==0
+        active.evaluate('(v)=>{v.muted=true;return v.play()}')
+        page.wait_for_function('document.querySelector(".clip-card:not([hidden]) > video").currentTime>.4')
+        active.evaluate('(v)=>v.pause()')
+        page.wait_for_function('Number(localStorage.getItem(previewPositionKey(reviewCard(activeReviewAsset))))>.4')
+        position=page.evaluate('Number(localStorage.getItem(previewPositionKey(reviewCard(activeReviewAsset))))')
+        page.reload(wait_until='load')
+        page.wait_for_function('document.querySelector(".clip-card:not([hidden]) > video").readyState>=2')
+        assert page.evaluate('Number(localStorage.getItem(previewPositionKey(reviewCard(activeReviewAsset))))')==position
+        expect(page.locator('.clip-card:visible [data-resume-preview]')).to_be_visible()
+        assert active.evaluate('(v)=>v.currentTime==0')  # iOS-safe explicit resume remains required.
+        assert read_state(r)==changed and calls==[]
+        browser.close()

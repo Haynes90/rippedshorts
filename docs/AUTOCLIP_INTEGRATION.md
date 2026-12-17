@@ -987,3 +987,30 @@ production ASR failure. The existing standard/global entrypoint now explicitly r
 source/job/artifact/window execution-manifest checks before credentials/cache/provider
 use; thirteen installation/discovery controls passed and the exact clarification
 was independently reviewed. Behavioral preflight tests are separate and still required.
+
+
+### Production source-contract release and cold gallery acceptance
+
+PR152 exact head2dc27591531eb3d7d6863c0a6ac1313c3a830eb7 passed all six gates
+(1408tests,40skips,60subtests;41Chromium/41WebKit). Deployed merge
+5efa96034622d5582df6b5e9cd39de99d759cb12 preserves94previews,13delegated
+Josh decisions/copy, collaborators, scheduling state and normal single-worker
+configuration. The existing main index is fresh at that revision. One bounded
+authenticated Short35 evidence read supports caption-only intended-speech
+migration at unchanged validated cuts; production render acceptance remains
+separate. Clean-source thumbnail54 visual acceptance remains separate.
+
+The next live canary exposed cold gallery fanout before any mutation: hidden
+and duplicate player URLs were admitted eagerly, and inactive revision refresh
+also started media requests. Scoped UI admission now loads only the selected
+card, preserves visited pause/seek state and defers inactive revised media.
+No backend media guard or upstream engine changed. The existing portal impact
+record and request-count/40clip/inactive-revision regressions track this defect;
+exact-head CI and controlled production verification remain required.
+
+The separate misbound ASR operation cannot support Short52/Highlight3 wording.
+Its consumed entrypoint is permanently closed before credentials/cache/network;
+independent14scope and5retirement cases pass. Original evidence is preserved.
+No second ASR request was made. Physical iPhone, remaining Josh dispositions,
+ScheduleMaster receipts, destination thumbnail delivery and fresh autonomous
+acceptance remain outstanding; no90percent reliability claim is made.

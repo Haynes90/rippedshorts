@@ -120,10 +120,14 @@ function refreshClipReview(d){
   const p=clipParts(item.asset_id);if(!p.card||clipSaves.has(item.asset_id)||clipStored(p.card).pending)continue;
   if(item.media_revision!==p.card.dataset.mediaRevision){
     // Retain unrelated copy inputs and historical decisions; require fresh media checks.
-    rememberClip(p);p.video?.pause();p.card.dataset.mediaRevision=item.media_revision;
+    rememberClip(p);p.video?.pause();if(typeof retainReviewPosition==='function')retainReviewPosition(p.card,p.video);p.card.dataset.mediaRevision=item.media_revision;
     p.card.dataset.mediaChanged='0';p.card.clipPending=null;
     if(p.playback)p.playback.checked=false;if(p.framing)p.framing.checked=false;
-    if(p.video){p.video.src='/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(item.asset_id)+'/media?rev='+encodeURIComponent(item.media_revision);p.video.load();}
+    if(p.video){
+      p.video.dataset.previewSrc='/api/ripped-shorts/review/'+TOKEN+'/clip/'+encodeURIComponent(item.asset_id)+'/media?rev='+encodeURIComponent(item.media_revision);
+      if(p.card.hidden){delete p.video.dataset.positionRevision;p.video.removeAttribute('src');p.video.load();}
+      else if(typeof admitReviewMedia==='function')admitReviewMedia(p.card);
+    }
     p.status.textContent='New verified revision ready. Review its video and audio before approving.';
    }
   p.card.dataset.frozen=item.frozen?'1':'0';
@@ -369,7 +373,7 @@ def finished_cards(items, token, *, statuses=()):
         asset = item['asset_id']; key = asset.replace(':','-'); decision = item['decision']
         video = '<p role="status">Finished video unavailable. Playback, approval and video editing require a playable preview.</p>'
         if item['finished']:
-            video = f'<video controls playsinline preload="metadata" style="width:100%;max-height:70vh" src="/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/media?rev={item["media_revision"][:12]}"></video>'
+            video = f'<video controls playsinline preload="none" style="width:100%;max-height:70vh" data-preview-src="/api/ripped-shorts/review/{token}/clip/{quote(asset,safe="")}/media?rev={item["media_revision"][:12]}"></video>'
         disabled = 'disabled' if item['frozen'] else ''
         unused = f'<button type="button" data-clip-action="unused" {disabled} onclick="clipDecision(\'{asset}\',\'unused\')">Leave unused</button>' if item.get('preview') else ''
         framing = f'<label><input type="checkbox" id="clip-framing-{key}" style="width:auto"> I approve this preview framing</label>' if item.get('preview') else ''
