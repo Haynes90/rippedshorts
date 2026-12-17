@@ -1355,7 +1355,7 @@ def _handoff_shorts_to_schedule_master(request_id: str, chat_id: str) -> bool:
         if creators:
             from creator_approval import validate_source_choices, suggestions
             try:
-                validate_source_choices(state.get('vid_title') or _state_vid_title(state),creators['creators'],suggestions(str(state.get('show_id') or '').upper(),str(state.get('youtube_channel_id') or '')))
+                validate_source_choices(state.get('vid_title') or _state_vid_title(state),creators.get('creators'),suggestions(str(state.get('show_id') or '').upper(),str(state.get('youtube_channel_id') or '')))
             except ValueError as exc:
                 send(chat_id,str(exc))
                 return False

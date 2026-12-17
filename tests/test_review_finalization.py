@@ -50,7 +50,7 @@ def test_held_clip_does_not_block_approved_unheld_sibling(editor,monkeypatch):
     s['website_clip_reviews']['existing:short:2']=copy.deepcopy(s['website_clip_reviews']['existing:short:1'])
     s['copy_drafts'].append(dict(s['copy_drafts'][0],asset_id='existing:short:2',editorial_hold=True))
     save_state(r,s)
-    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1))
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1,creators=[]))
     monkeypatch.setattr(r['tg'],'_notify_render_queue_complete',Mock())
     monkeypatch.setattr(r['tg'],'_log_copy_learning',Mock())
     monkeypatch.setattr(r['tg'],'send',Mock())
@@ -97,7 +97,7 @@ def test_empty_highlight_save_is_durable_but_never_copy_approval(editor,monkeypa
     response=r['client'].post(base+'/asset/0',json={'complete_post':'','video_title':'Repot a Birkin','copy_revision':item['copy_revision']})
     assert response.status_code==200
     assert read_state(r)['copy_drafts'][0]['copy_status']=='pending'
-    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1))
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1,creators=[]))
     notify=Mock();monkeypatch.setattr(r['tg'],'_notify_render_queue_complete',notify)
     assert r['client'].post(base+'/finish').status_code==409
     notify.assert_not_called()
@@ -142,7 +142,7 @@ def test_edited_highlight_is_never_regenerated(editor,monkeypatch):
 
 def test_final_approval_survives_telegram_failure_and_reconciles_receipt(editor,monkeypatch):
     r=editor;base='/api/ripped-shorts/review/'+r['token']
-    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1))
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1,creators=[]))
     monkeypatch.setattr(r['tg'],'_log_copy_learning',Mock(side_effect=RuntimeError('notification unavailable')))
     calls=[]
     def handoff(rid,chat):
@@ -164,7 +164,7 @@ def test_final_approval_survives_telegram_failure_and_reconciles_receipt(editor,
 
 def test_uncertain_handoff_never_claims_acceptance_or_loses_approval(editor,monkeypatch):
     r=editor;base='/api/ripped-shorts/review/'+r['token']
-    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1))
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1,creators=[]))
     monkeypatch.setattr(r['tg'],'_log_copy_learning',Mock())
     monkeypatch.setattr(r['tg'],'send',Mock())
     monkeypatch.setattr(r['tg'],'_notify_render_queue_complete',Mock(side_effect=TimeoutError('uncertain')))
@@ -182,7 +182,7 @@ def test_undecided_sibling_does_not_block_finalizing_approved_video(editor,monke
     s['candidate_reviews']['1']={'status':'rendered','clip_url':'https://drive.google.com/file/d/another_verified_asset/view'}
     s['copy_drafts'].append(dict(asset_id='existing:short:2',asset_type='9:16_SHORT',copy_status='pending',social_caption=''))
     save_state(r,s)
-    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1))
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='now',approval_revision=1,creators=[]))
     monkeypatch.setattr(r['tg'],'_log_copy_learning',Mock())
     monkeypatch.setattr(r['tg'],'send',Mock())
     handoff=Mock();monkeypatch.setattr(r['tg'],'_notify_render_queue_complete',handoff)
@@ -248,3 +248,13 @@ def test_existing_generator_receives_separate_highlight_transcripts(editor,monke
     assert 'Backfill gently' in result[0]['video_description']
     assert result[1]['video_title']=='How to Water Soil Without Floating Perlite'
     assert provider.call_count==1
+
+
+def test_malformed_retained_creator_approval_blocks_finish_without_losing_work(editor,monkeypatch):
+    r=editor;before=read_state(r)
+    monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approved_at='historical',approval_revision=1))
+    handoff=Mock();monkeypatch.setattr(r['tg'],'_notify_render_queue_complete',handoff)
+    response=r['client'].post('/api/ripped-shorts/review/'+r['token']+'/finish')
+    assert response.status_code==409 and 'Invalid creator selection' in response.json()['detail']
+    assert read_state(r)==before
+    handoff.assert_not_called()

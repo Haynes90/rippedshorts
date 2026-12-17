@@ -1448,7 +1448,7 @@ def finish_review(token: str):
         if not approved:
             raise HTTPException(status_code=409, detail="Confirm the featured creators once at the top of this page")
         try:
-            validate_source_choices(state.get('vid_title'),approved['creators'],suggestions(str(state.get('show_id') or '').upper(),str(state.get('youtube_channel_id') or '')))
+            validate_source_choices(state.get('vid_title'),approved.get('creators'),suggestions(str(state.get('show_id') or '').upper(),str(state.get('youtube_channel_id') or '')))
         except ValueError as exc:
             raise HTTPException(status_code=409,detail=str(exc)) from None
 
