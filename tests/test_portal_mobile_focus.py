@@ -69,6 +69,8 @@ def test_single_clip_entry_swipe_drafts_refresh_and_player_controls(portal_serve
         assert page.evaluate('activeReviewAsset')=='existing:short:2'
         expect(page.locator('.clip-card:visible')).to_have_count(1)
         page.locator('[data-review-previous]').click()
+        expect(page.locator('.clip-card:visible')).to_have_attribute('data-asset','existing:short:1')
+        page.wait_for_function("(()=>{const v=document.querySelector('.clip-card:not([hidden]) > video');return v?.paused&&Math.abs(v.currentTime-.6)<.2;})()")
         expect(page.locator('#caption-0')).to_have_value('Unsaved exact social caption 🌱')
         assert video.evaluate('(v)=>v.paused&&v.currentTime>=.4')
         assert restored_mode(page)=='blurred'
