@@ -66,8 +66,10 @@
     {
       "id": "P03",
       "capability": "Authoritative progress and candidate dispositions",
-      "intended_behavior": "Persisted current-media decisions determine progress; held and unreviewed are distinct.",
+      "intended_behavior": "Persisted current-media decisions determine progress; held and unreviewed are distinct. Ready notifications require current verified playable media.",
       "implementation": [
+        "review_navigation.py",
+        "finished_clip_review.py",
         "batch_progress.py"
       ],
       "upstream": [
@@ -80,6 +82,7 @@
       ],
       "acceptance_criteria": "Persisted current-media decisions determine progress; held and unreviewed are distinct. Gallery progress counted unavailable assets on older paths. Count only playable reviewed clips over playable clips, with the source title, expiry and brand collaborators above the same player.",
       "tests": [
+        "tests/test_telegram_website_only.py",
         "tests/test_finished_clip_review.py",
         "tests/test_operational_candidate_diagnostics.py",
         "tests/test_portal_studio.py",
@@ -92,7 +95,7 @@
         "Physical iPhone/Safari not verified",
         "Operator GET previously dropped retained failure categories and assessment IDs; bounded code-only regression added. Technical partial completion remains distinct from owner review."
       ],
-      "change_impact": "Gallery progress counted unavailable assets on older paths. Count only playable reviewed clips over playable clips, with the source title, expiry and brand collaborators above the same player."
+      "change_impact": "Gallery progress counted unavailable assets on older paths. Count only playable reviewed clips over playable clips, with the source title, expiry and brand collaborators above the same player. Ready notices use current portal proof in the existing outbox transaction; preserve uncertain receipts, prior message identity and legacy links. December 19: six new cases and 53 independent caller cases passed; CI and production release remain pending."
     },
     {
       "id": "P04",
