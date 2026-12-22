@@ -67,10 +67,10 @@ def reconcile_disputed(request_id, expected, *, actor, reason):
     return dict(receipt_id=audit_id,request_id=request_id,assets=list(expected),scheduling_started=False,publishing_started=False)
 
 
-def clips(request_id, state, comparisons=()):
+def clips(request_id, state, comparisons=(), *, db=None):
     result = []
     legacy_units = None
-    entries = (__import__('render_recovery').preview_items(request_id,state)
+    entries = (__import__('render_recovery').preview_items(request_id,state,db=db)
                if state.get('preview_first_version')==1 else selected_assets(request_id,state))
     for asset, lane, review, candidate in entries:
         check = candidate.get('completion_check') or {}
