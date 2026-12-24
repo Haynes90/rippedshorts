@@ -131,7 +131,7 @@
         "tests/test_autoclip_caption_contract.py"
       ],
       "last_verified_deployment": "b595e408b9265371000b77f8666f6fa5210e2ca6",
-      "verification_status": "Nine targeted caption revisions independently passed actual media/frame/browser acceptance at unchanged cuts/crop/style, including owner-confirmed burned Buddha palm; prior media retained. Physical iPhone and fresh-source acceptance remain pending/owner-paused.",
+      "verification_status": "Nine targeted caption revisions independently passed actual media/frame/browser acceptance at unchanged cuts/crop/style, including owner-confirmed burned Buddha palm; prior media retained. Physical iPhone and fresh-source acceptance remain pending/owner-paused. Local Windows WebKit metadata-admission regression proves stable player and adjacent navigation in both formats, natural website feedback save and preserved review/copy/scheduling state. Encoded fixture dimensions and selected-source identity are checked. New-head CI and production verification remain pending; this does not establish the old Linux lost-click cause.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified",

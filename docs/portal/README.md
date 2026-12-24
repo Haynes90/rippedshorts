@@ -393,3 +393,9 @@ issues resolved. Media, owner decisions and scheduling remain independent.
 The existing full application-contract CI job now admits top-level Python and
 all test changes; expensive media jobs retain their established path scope.
 Browser and physical-iPhone acceptance remain distinct from these checks.
+
+### Stable player geometry during metadata loading
+
+`clip_review_ui.finished_cards` reserves the authoritative 9:16 or 16:9 aspect ratio before lazy media admission. Existing responsive width, height limits, containment, controls and revision-bound URLs remain unchanged. No wrapper, renderer, navigation or approval logic changes. Baselines measured portrait player/navigation movement of256px and landscape movement of22px; the two-format local WebKit regression now passes exact player/navigation stability, actual media admission, natural website-feedback save and owner-state preservation.
+
+The native Studio fixture now serves independently checked landscape media instead of reusing a portrait clip. `tests/test_portal_studio.py::test_finished_player_keeps_geometry_when_metadata_arrives` checks encoded fixture size independently from browser metadata readiness, binds the selected asset/source URL and preserves real interaction assertions. It does not assume browser-reported pixel dimensions remain equal to coded dimensions. Other live validation text can still move lower controls; the original Linux report-click cause is not established by this correction. New-head CI, production and physical-device acceptance are separate gates. Rollback restores the prior template; no data migration or media regeneration is required.
