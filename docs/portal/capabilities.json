@@ -201,15 +201,16 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Required playback/framing/rejection reason, versioned durable acknowledgment, no inferred consent. Duplicate approval buttons diverged. Approve opens publishing details, Save & Next saves before moving. A changed revision requires fresh review. Unavailable, frozen and technical sessions cannot approve. Explicit authorized delegated editorial review discloses its evidence-assisted method, without claiming personal hearing; server binds the current request/asset/media/session. Audit references grant no authorization or technical proof. Direct owner default, technical-session denial and disputed-feedback exclusion remain protected.",
+      "acceptance_criteria": "Required playback/framing/rejection reason, versioned durable acknowledgment, no inferred consent. Duplicate approval buttons diverged. Approve opens publishing details, Save & Next saves before moving. A changed revision requires fresh review. Unavailable, frozen and technical sessions cannot approve. Explicit authorized delegated editorial review discloses its evidence-assisted method, without claiming personal hearing; server binds the current request/asset/media/session. Audit references grant no authorization or technical proof. Direct owner default, technical-session denial and disputed-feedback exclusion remain protected. Preview-first approval must include the exact current media_revision; missing, null, blank or stale revisions cannot write a decision. Legacy behavior is selected only by persisted workflow state.",
       "tests": [
         "tests/test_finished_clip_review.py",
         "tests/test_portal_mobile_focus.py",
         "tests/test_portal_studio.py",
-        "tests/test_autoclip_studio.py"
+        "tests/test_autoclip_studio.py",
+        "tests/test_preview_revision_authority.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Reject reasons and enabled Save Feedback & Next verified without submitting; isolated CI passed.",
+      "verification_status": "Local current-revision/legacy guards pass; independent, CI and deployed effectiveness recorded separately in the reliability register.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -277,7 +278,7 @@
     {
       "id": "P09",
       "capability": "Rejection flags and website feedback",
-      "intended_behavior": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only.",
+      "intended_behavior": "Technical choices were excluded and adjustment reporting competed with rejection. Reject → Reason → Save Feedback & Next records one flag. Keep technical words out of discovery prompts. Unused is independent. Report a Problem records website feedback only. New website problem reports atomically retain private evidence and a sanitized operational alert intent in the existing outbox.",
       "implementation": [
         "clip_review_ui.py"
       ],
@@ -294,10 +295,11 @@
         "tests/test_mobile_review_portal.py",
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
-        "tests/test_portal_studio.py"
+        "tests/test_portal_studio.py",
+        "tests/test_operational_incident_alerts.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
-      "verification_status": "PR 144 merged; all six exact-head CI jobs passed. Dec 15 independent qualification: Live reasons include poor audio, missing audio, playback, framing, captions and editorial defects. No production feedback submitted.",
+      "verification_status": "Mocked report-to-outbox/authorized alert, dedupe, unknown-send and operator-status regressions pass; no live alert claimed.",
       "limitations": [
         "No editorial decisions performed in production by technical acceptance",
         "Physical iPhone/Safari not verified"
@@ -604,9 +606,10 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "Actionable errors, retained input, reconcile uncertain commits, prevent duplicate submissions.",
+      "acceptance_criteria": "Actionable errors, retained input, reconcile uncertain commits, prevent duplicate submissions. Operational alert admission is committed before network I/O, globally rate-bound to at least 300 seconds, and never replays SENDING/UNCERTAIN. Alert acknowledgement does not resolve the incident.",
       "tests": [
-        "tests/test_review_copy_save.py"
+        "tests/test_review_copy_save.py",
+        "tests/test_operational_incident_alerts.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "Production read-only baseline inspected; isolated regression evidence required before release",

@@ -367,3 +367,29 @@ fresh/saved-host cases in `test_portal_browser.py`. Use the existing CI gates.
 Rollback uses the previous reviewed application revision; preserve amendment
 history and reconcile affected queued metadata before reverting consumer support.
 Do not delete proofs or restore old operational fields without an audited plan.
+
+## Recurrence controls and operational alerts
+
+Preview-first approval requires the exact current media revision as well as the
+existing playback, framing, optimistic-version and authorization checks. Legacy
+compatibility comes from saved workflow state, never from an omitted field.
+
+New portal problem reports retain their private evidence and alert intent in one
+SQLite transaction. The existing maintenance worker processes at most one alert
+per pass and no faster than 300 seconds (or its longer configured interval).
+Only the existing authorized request recipient receives fixed, content-free text
+with opaque request/incident references. No transcript, report text, review token,
+URL or raw exception is sent. There is no historical backfill. Newly observed
+review-notification failures use this same incident path; ordinary preparation
+is not an incident. This is bounded detection at those paths, not full-site
+continuous monitoring or permission to change content.
+
+A SENDING claim is durable before transmission. Missing acknowledgement,
+transport interruption or crash requires verification and is never blindly
+resent. COMPLETE means alert acknowledgement only. The existing doubly
+authenticated operator status exposes bounded incident state; it does not mark
+issues resolved. Media, owner decisions and scheduling remain independent.
+
+The existing full application-contract CI job now admits top-level Python and
+all test changes; expensive media jobs retain their established path scope.
+Browser and physical-iPhone acceptance remain distinct from these checks.

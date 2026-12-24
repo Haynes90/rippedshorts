@@ -237,6 +237,10 @@ def operational_snapshot(db, request_id, state, *, construction_asset=None):
         if base and not base.startswith(('https://','http://')):base='https://'+base
         if row and base:out['review_url']=base+'/review/'+row[0]+'?stage=final#final'
     if 'durable_outbox' in tables:
+        out['operational_incidents']=[]
+        for event in db.execute("SELECT event_id,state,updated_at FROM durable_outbox WHERE job_id=? AND destination='telegram_operational_incident' ORDER BY updated_at DESC LIMIT 10",(request_id,)):
+            out['operational_incidents'].append(dict(evidence_ref=event[0],state=event[1],
+                updated_at=event[2],alert_acknowledged=event[1]=='COMPLETE',issue_resolved=False))
         row=db.execute("SELECT state,receipt FROM durable_outbox WHERE job_id=? AND destination='telegram_review_navigation' ORDER BY updated_at DESC LIMIT 1",(request_id,)).fetchone()
         if row:
             receipt=json.loads(row[1] or '{}');out['review_notification']={'state':row[0],'message_id':receipt.get('message_id'),

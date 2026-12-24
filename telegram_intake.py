@@ -5462,6 +5462,7 @@ def _ripped_webhook_watchdog() -> None:
             _purge_expired_local_artifacts,
             _resume_stale_jobs,
             _queue_source_intelligence_sync,
+            __import__('review_navigation').deliver_incidents,
         ):
             try:
                 operation()
