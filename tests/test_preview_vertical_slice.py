@@ -76,7 +76,7 @@ def test_playable_before_selection_then_reuse_after_caption_edit_and_new_connect
             assert media.status_code==200 and media.content==p['blobs'][item['media_url'].split('/d/')[1].split('/')[0]]
         item=ready[0]
         assert client.post(base+'/clip/'+item['asset_id'],json={'choice':'approve','version':0}).status_code==409
-        selected=client.post(base+'/clip/'+item['asset_id'],json={'choice':'approve','version':0,'playback_verified':True,'framing_verified':True})
+        selected=client.post(base+'/clip/'+item['asset_id'],json={'choice':'approve','version':0,'playback_verified':True,'framing_verified':True,'media_revision':item['media_revision']})
         assert selected.status_code==200 and not selected.json()['scheduling_started']
     state=p['read']();state['copy_drafts']=[{'asset_id':item['asset_id'],'social_caption':'Owner copy change'}];p['write'](state)
     for lane in ('short','highlight'):recovery.generate_preview('request',lane,0,p['source'])
@@ -165,7 +165,8 @@ def test_actual_ffmpeg_to_retention_authenticated_playback_and_selection(preview
         media=client.get(base+'/clip/'+asset+'/media',headers={'Range':'bytes=0-127'})
         assert media.status_code==206 and len(media.content)==128
         assert client.get('/api/ripped-shorts/review/invalid/clip/'+asset+'/media').status_code==404
-        assert client.post(base+'/clip/'+asset,json={'choice':'approve','version':0,'playback_verified':True,'framing_verified':True}).status_code==200
+        current=next(c for c in client.get(base).json()['clips'] if c['asset_id']==asset)
+        assert client.post(base+'/clip/'+asset,json={'choice':'approve','version':0,'playback_verified':True,'framing_verified':True,'media_revision':current['media_revision']}).status_code==200
     assert recovery.generate_preview('request',lane,0,source)==clip
     assert render.call_count==1 and p['files'].create.call_count==1 and not p['read']().get('schedule_master')
     if os.getenv('PREVIEW_ACCEPTANCE_EXPORT_DIR'):

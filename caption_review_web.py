@@ -865,15 +865,19 @@ def candidate_source_media(token: str, asset_id: str, revision: str):
 
 @router.post('/api/ripped-shorts/review/{token}/problem')
 async def report_site_problem(token: str, request: Request):
-    from production_intelligence import record, identity
+    from production_intelligence import record, identity, database
     session = _session(token)
     body = await request.json()
     message = body.get('message') if isinstance(body,dict) else None
     if not isinstance(message,str) or not message.strip() or len(message)>2000:
         raise HTTPException(status_code=422,detail='Describe the website problem in up to 2000 characters')
     report = dict(request_id=session['request_id'],message=message.strip())
-    record('portal_problem', identity(['portal_problem',report]), report)
-    return {'saved':True}
+    evidence=identity(['portal_problem',report])
+    with database() as db:
+        record('portal_problem',evidence,report,db=db)
+        alert=__import__('review_navigation').queue_incident(str(session['request_id']),
+            'portal_review','OWNER_REPORTED',evidence,db=db)
+    return {'saved':True,'alert_status':alert['alert_status']}
 
 
 @router.post('/api/ripped-shorts/review/{token}/candidate/{asset_id}')

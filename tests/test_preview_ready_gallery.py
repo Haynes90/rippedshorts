@@ -62,7 +62,8 @@ def test_unresolved_sibling_does_not_block_selected_finished_copy(previews,monke
     p=previews;clip=recovery.generate_preview('request','short',0,p['source'])
     base='/api/ripped-shorts/review/'+p['token'];asset=clip['boundary_asset_id']
     with TestClient(p['app']) as client:
-        assert client.post(base+'/clip/'+asset,json={'choice':'approve','version':0,'playback_verified':True,'framing_verified':True}).status_code==200
+        current=next(c for c in client.get(base).json()['clips'] if c['asset_id']==asset)
+        assert client.post(base+'/clip/'+asset,json={'choice':'approve','version':0,'playback_verified':True,'framing_verified':True,'media_revision':current['media_revision']}).status_code==200
     s=p['read']();s['copy_drafts']=[dict(asset_id=asset,copy_status='approved',social_caption='Owner-approved copy',video_title='Approved title')];p['write'](s)
     import caption_review_web as web
     monkeypatch.setattr(__import__('creator_approval'),'approved_batch',lambda _:dict(approval_revision=1))

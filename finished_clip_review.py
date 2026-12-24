@@ -165,6 +165,9 @@ def save(request_id, asset_id, body, *, authorization=None):
             raise ValueError('Asset is missing or already submitted; existing approvals are frozen')
         if (state.get('vertical_edits') or {}).get(asset_id,{}).get('status') in {'pending','running'}:
             raise ValueError('A revised preview is processing. Your previous review is preserved; review the new media when ready')
+        if (state.get('preview_first_version')==1 and choice=='approve'
+                and (not isinstance(body.get('media_revision'),str) or not body['media_revision'].strip())):
+            raise ValueError('The current media revision is required. Refresh and review this preview before approving')
         if body.get('media_revision') is not None and body['media_revision'] != item['media_revision']:
             raise ValueError('This preview changed. Refresh and review its current media before saving')
         current = (state.get('website_clip_reviews') or {}).get(asset_id) or {}

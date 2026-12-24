@@ -91,7 +91,7 @@ def test_source_removal_preserves_real_gallery_copy_and_owner_review(processed):
             response=client.get(base+'/clip/'+clip['asset_id']+'/media')
             assert response.status_code==200 and response.content
         clip=data['clips'][0]
-        saved=client.post(base+'/clip/'+clip['asset_id'],json={'choice':'approve','version':0,'playback_verified':True,'framing_verified':True})
+        saved=client.post(base+'/clip/'+clip['asset_id'],json={'choice':'approve','version':0,'playback_verified':True,'framing_verified':True,'media_revision':clip['media_revision']})
         assert saved.status_code==200 and not saved.json()['scheduling_started']
         assert client.get(base).json()['preview_review_completed']==1
         assert not client.get(base).json()['schedule_requested']

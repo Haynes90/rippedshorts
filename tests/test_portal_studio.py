@@ -1,17 +1,34 @@
 """Original AutoClip editor through the real authenticated host API/SQLite ledger."""
 import copy,os,re
+import json
+from pathlib import Path
 from unittest.mock import Mock
 import pytest
-from test_portal_browser import portal_server,tone_media,editor,review
+from test_portal_browser import portal_server,tone_media,landscape_media,editor,review
 from test_finished_clip_review import read_state,save_state
 pytestmark=pytest.mark.skipif(os.getenv('PORTAL_BROWSER_TESTS')!='1',reason='Dedicated browser gate')
 
+FEEDBACK_TRACE = r'''(() => {
+let count=0;const rect=e=>{if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};
+const target=e=>e?{tag:e.tagName,id:e.id,cls:String(e.className||'').slice(0,80)}:null;
+function note(kind,event){if(count++>=350)return;const d=document.getElementById('site-report');
+console.debug('PORTAL_FEEDBACK_EVIDENCE '+JSON.stringify({kind,at:performance.now(),target:target(event?.target),x:event?.clientX,y:event?.clientY,
+path:event?.composedPath?.().slice(0,4).map(target),point:typeof event?.clientX==='number'?document.elementsFromPoint(event.clientX,event.clientY).slice(0,4).map(target):null,
+open:d?.open,summary:rect(d?.querySelector('summary')),textarea:rect(document.getElementById('site-message')),scrollY,editor:document.body?.dataset.editorActive,
+videos:[...document.querySelectorAll('.clip-card>video')].filter(v=>v.getClientRects().length).map(v=>({rect:rect(v),ready:v.readyState,width:v.videoWidth,height:v.videoHeight}))}));}
+for(const kind of ['pointerdown','pointerup','mousedown','mouseup','click','toggle','loadedmetadata','loadeddata'])document.addEventListener(kind,e=>note(kind,e),true);
+addEventListener('resize',e=>note('window-resize',e));
+addEventListener('DOMContentLoaded',()=>{const d=document.getElementById('site-report');if(d)new ResizeObserver(()=>note('report-resize')).observe(d);});
+})();'''
+
 @pytest.fixture
-def engine_portal(portal_server,monkeypatch,tone_media):
+def engine_portal(portal_server,monkeypatch,tone_media,landscape_media):
     import autoclip_project,studio_editor,imageio_ffmpeg
     monkeypatch.setenv('FFMPEG_BINARY',imageio_ffmpeg.get_ffmpeg_exe())
     from fastapi.responses import FileResponse
     r,url,calls=portal_server;s=read_state(r)
+    monkeypatch.setattr(r['web'],'_preview_response',lambda artifact:FileResponse(
+        landscape_media if artifact.get('drive_file_id')=='verified_horizontal_asset' else tone_media,media_type='video/mp4'))
     s['result']['segments'][0].update(start=0.,end=3.,duration=3.,words=[dict(start=0.,end=2.,text='Original complete thought.')])
     s['source_validation']={'source_sha256':__import__('hashlib').sha256(tone_media.read_bytes()).hexdigest()}
     save_state(r,s)
@@ -95,18 +112,106 @@ def test_studio_frozen_explanation_and_horizontal_isolation(engine_portal):
 @pytest.mark.parametrize('brand,width',[('TDOG',390),('TCB',1365),('AGAPE_CHURCH',390),('',360)])
 def test_gallery_draft_presentation_and_website_feedback(engine_portal,brand,width):
     from playwright.sync_api import sync_playwright,expect
-    r,url,calls,executor=engine_portal;s=read_state(r);s.update(show_id=brand,vid_title='');s['topic_result']={'segments':[copy.deepcopy(s['result']['segments'][0])]};s['topic_reviews']={'0':{'status':'rendered','segment_url':s['candidate_reviews']['0']['clip_url']}};save_state(r,s);before=read_state(r)
+    r,url,calls,executor=engine_portal;s=read_state(r);s.update(show_id=brand,vid_title='');s['topic_result']={'segments':[copy.deepcopy(s['result']['segments'][0])]};s['topic_reviews']={'0':{'status':'rendered','segment_url':'https://drive.google.com/file/d/verified_horizontal_asset/view'}};save_state(r,s);before=read_state(r)
     with sync_playwright() as pw:
-        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900});page.goto(url)
-        expect(page.locator('h1')).to_have_text('Untitled import');expect(page.get_by_role('button',name='Add Collaborator')).to_have_count(int(brand in {'TDOG','TCB'}))
-        frame=open_engine(page);frame.get_by_role('button',name='Source playback',exact=True).click();frame.get_by_role('button',name='Blurred full frame',exact=True).click()
-        expect(frame.get_by_role('button',name='Saved',exact=True)).to_be_visible(timeout=10000)
-        assert read_state(r)['autoclip_drafts']['existing:short:1']['draft']['layout']=='blur'
-        frame.get_by_role('button',name='Return to clip',exact=True).click();page.locator('[data-review-next]').click()
-        native=page.locator('.clip-card:visible');expect(native.locator('.pill')).to_have_text('16:9');expect(native.locator('[data-video-editor]')).to_have_count(0);expect(native.locator('[data-native-edit]')).to_be_disabled()
-        page.locator('#site-report summary').click();page.locator('#site-message').fill('Test website issue');page.get_by_role('button',name='Send website feedback').click();expect(page.locator('#site-report p')).to_have_text('Website feedback saved.')
-        for key in ('result','website_clip_reviews','copy_drafts'):assert read_state(r)[key]==before[key]
-        assert not calls and executor.submit.call_count==0;browser.close()
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900})
+        output=Path(os.environ['PORTAL_FEEDBACK_EVIDENCE_DIR']) if os.getenv('PORTAL_FEEDBACK_EVIDENCE_DIR') else None
+        events=[];failed=False
+        if output:
+            page.context.tracing.start(screenshots=True,snapshots=True,sources=False)
+            page.add_init_script(FEEDBACK_TRACE)
+            def console(message):
+                prefix='PORTAL_FEEDBACK_EVIDENCE '
+                if message.text.startswith(prefix) and len(events)<700:events.append(json.loads(message.text[len(prefix):]))
+            page.on('console',console)
+        try:
+            page.goto(url)
+            expect(page.locator('h1')).to_have_text('Untitled import');expect(page.get_by_role('button',name='Add Collaborator')).to_have_count(int(brand in {'TDOG','TCB'}))
+            frame=open_engine(page);frame.get_by_role('button',name='Source playback',exact=True).click();frame.get_by_role('button',name='Blurred full frame',exact=True).click()
+            expect(frame.get_by_role('button',name='Saved',exact=True)).to_be_visible(timeout=10000)
+            assert read_state(r)['autoclip_drafts']['existing:short:1']['draft']['layout']=='blur'
+            frame.get_by_role('button',name='Return to clip',exact=True).click();page.locator('[data-review-next]').click()
+            native=page.locator('.clip-card:visible');expect(native.locator('.pill')).to_have_text('16:9');expect(native.locator('[data-video-editor]')).to_have_count(0);expect(native.locator('[data-native-edit]')).to_be_disabled()
+            page.locator('#site-report summary').click();page.locator('#site-message').fill('Test website issue');page.get_by_role('button',name='Send website feedback').click();expect(page.locator('#site-report p')).to_have_text('Website feedback saved.')
+            for key in ('result','website_clip_reviews','copy_drafts'):assert read_state(r)[key]==before[key]
+            assert not calls and executor.submit.call_count==0
+        except BaseException:
+            failed=True
+            if output:
+                output.mkdir(parents=True,exist_ok=True)
+                name='feedback-'+(brand or 'unrouted')+'-'+str(width)
+                (output/(name+'.json')).write_text(json.dumps(events),encoding='utf-8')
+                try:
+                    page.screenshot(path=str(output/(name+'.png')),full_page=True)
+                    page.context.tracing.stop(path=str(output/(name+'.zip')))
+                except Exception as error:
+                    (output/(name+'-capture-error.txt')).write_text(type(error).__name__,encoding='utf-8')
+            raise
+        finally:
+            if output and not failed:page.context.tracing.stop()
+            browser.close()
+
+
+@pytest.mark.parametrize('format',['9:16','16:9'])
+def test_finished_player_keeps_geometry_when_metadata_arrives(engine_portal,monkeypatch,format):
+    import asyncio,threading
+    from fastapi.responses import JSONResponse
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls,executor=engine_portal;s=read_state(r)
+    s['topic_result']={'segments':[copy.deepcopy(s['result']['segments'][0])]}
+    s['topic_reviews']={'0':{'status':'rendered','segment_url':'https://drive.google.com/file/d/verified_horizontal_asset/view'}}
+    save_state(r,s);before=read_state(r)
+    clips=r['client'].get('/api/ripped-shorts/review/'+r['token']).json()['clips']
+    asset=next(c['asset_id'] for c in clips if c['format']==format)
+    # Delay the existing ASGI source boundary, not a browser URL-route guess.
+    started=threading.Event();release=threading.Event()
+    app=r['client'].app;original=app.middleware_stack;assert original is not None
+    async def media_boundary(scope,receive,send):
+        if scope['type']=='http' and scope.get('path','').endswith('/clip/'+asset+'/media'):
+            started.set()
+            if not await asyncio.to_thread(release.wait,8):
+                return await JSONResponse({'detail':'Isolated media admission deadline'},status_code=503)(scope,receive,send)
+        return await original(scope,receive,send)
+    monkeypatch.setattr(app,'middleware_stack',media_boundary)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        try:
+            page=browser.new_page(viewport={'width':390,'height':900})
+            # Local media bypasses Python route callbacks, so the independent
+            # ASGI event can arrive while this thread waits for admission.
+            page.route(re.compile(r'^https?://(?!127\.0\.0\.1:)'),lambda route:route.abort())
+            page.goto(url,wait_until='domcontentloaded')
+            if format=='16:9':page.locator('[data-review-next]').click()
+            card=page.locator('.clip-card:visible');expect(card.locator(':scope > p > .pill')).to_have_text(format)
+            assert started.wait(5),'Actual ASGI media request must be admitted before measuring'
+            video=card.locator(':scope > video');assert video.evaluate('v=>v.readyState')==0
+            expected_source=video.evaluate('v=>new URL(v.dataset.previewSrc,location.href).href')
+            geometry='''v=>({height:v.getBoundingClientRect().height,width:v.getBoundingClientRect().width,
+                navigation:document.querySelector('.review-navigation').getBoundingClientRect().top+scrollY,
+                report:document.querySelector('#site-report summary').getBoundingClientRect().top+scrollY})'''
+            initial=video.evaluate(geometry)
+            release.set()
+            page.wait_for_function('([v,url])=>v.currentSrc===url&&v.readyState>=HTMLMediaElement.HAVE_METADATA&&v.videoWidth>0&&v.videoHeight>0',arg=[video.element_handle(),expected_source],timeout=5000)
+            actual=video.evaluate(geometry)
+            # Existing live validation text can change the page below the card;
+            # metadata must not resize its player or move adjacent navigation.
+            print(json.dumps({'format':format,'before':initial,'after':actual,'browser_dimensions':video.evaluate('v=>[v.videoWidth,v.videoHeight]')}))
+            assert all(actual[k]==initial[k] for k in ('height','width','navigation')),{'format':format,'before':initial,'after':actual}
+            assert video.evaluate('v=>v.currentSrc')==expected_source
+            assert video.evaluate('v=>getComputedStyle(v).objectFit')=='contain'
+            assert actual['height']<=900*.48
+            page.locator('#site-report summary').click()
+            expect(page.locator('#site-report')).to_have_js_property('open',True)
+            page.locator('#site-message').fill('Delayed metadata layout regression')
+            page.get_by_role('button',name='Send website feedback').click()
+            expect(page.locator('#site-report p')).to_have_text('Website feedback saved.')
+            after=read_state(r)
+            for key in ('result','website_clip_reviews','copy_drafts'):assert after[key]==before[key]
+            assert calls==[] and executor.submit.call_count==0 and not after.get('schedule_requested_at')
+        finally:
+            release.set()
+            browser.close()
+
 
 def test_reject_reason_feedback_next_is_durable_without_scheduling(portal_server):
     from playwright.sync_api import sync_playwright,expect

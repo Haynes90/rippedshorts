@@ -1,5 +1,6 @@
 """Rendered portal tests: isolated SQLite, real browser, synthetic media, no providers."""
 import json
+import hashlib
 import os
 import socket
 import subprocess
@@ -20,8 +21,24 @@ pytestmark = pytest.mark.skipif(os.getenv('PORTAL_BROWSER_TESTS') != '1', reason
 @pytest.fixture(scope='session')
 def tone_media(tmp_path_factory):
     import imageio_ffmpeg
+    from contextlib import closing
     path=tmp_path_factory.mktemp('portal-media')/'preview.mp4'
     subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-y','-f','lavfi','-i','color=c=green:s=160x284:r=24','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','3','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',str(path)],check=True,capture_output=True)
+    with closing(imageio_ffmpeg.read_frames(str(path))) as frames:
+        assert next(frames)['source_size']==(160,284)
+    print(json.dumps({'fixture':'portrait','encoded_size':[160,284],'sha256':hashlib.sha256(path.read_bytes()).hexdigest()}))
+    return path
+
+
+@pytest.fixture(scope='session')
+def landscape_media(tone_media,tmp_path_factory):
+    import imageio_ffmpeg
+    from contextlib import closing
+    path=tmp_path_factory.mktemp('portal-landscape')/'preview.mp4'
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-y','-i',str(tone_media),'-vf','scale=320:180,setsar=1','-c:v','libx264','-pix_fmt','yuv420p','-c:a','copy','-movflags','+faststart',str(path)],check=True,capture_output=True)
+    with closing(imageio_ffmpeg.read_frames(str(path))) as frames:
+        assert next(frames)['source_size']==(320,180)
+    print(json.dumps({'fixture':'landscape','encoded_size':[320,180],'sha256':hashlib.sha256(path.read_bytes()).hexdigest()}))
     return path
 
 

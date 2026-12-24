@@ -2,6 +2,9 @@ name: Stored transcript render regression
 on:
   pull_request:
     paths:
+      # Full application regressions must cover notification-only edits too.
+      - '*.py'
+      - 'tests/**'
       - 'vertical_engine.py'
       - 'vertical_edits.py'
       - 'vertical_covers.py'
@@ -77,7 +80,48 @@ on:
 permissions:
   contents: read
 jobs:
+  changed-paths:
+    runs-on: ubuntu-latest
+    outputs:
+      media: ${{ steps.classify.outputs.media }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Preserve the existing expensive-media path scope
+        id: classify
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python - <<'PY'
+          import ast
+          import os
+          from pathlib import Path
+          import subprocess
+
+          # Reuse the original workflow paths; the two broad entries are for
+          # topic-contract only. Git glob pathspecs retain slash-aware matching.
+          workflow = Path('.github/workflows/stored-transcript-render.yml').read_text()
+          trigger = workflow.split('permissions:', 1)[0]
+          patterns = [ast.literal_eval(line.split('- ', 1)[1])
+                      for line in trigger.splitlines() if line.strip().startswith('- ')]
+          patterns = [pattern for pattern in patterns if pattern not in {'*.py', 'tests/**'}]
+          if not patterns:
+              raise SystemExit('Missing media path scope')
+          result = subprocess.run([
+              'git', 'diff', '--quiet',
+              os.environ['BASE_SHA'] + '...' + os.environ['HEAD_SHA'], '--',
+              *(':(glob)' + pattern for pattern in patterns),
+          ], check=False)
+          if result.returncode not in {0, 1}:
+              raise SystemExit(result.returncode)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('media=' + str(result.returncode == 1).lower() + '\n')
+          PY
   media-dependencies:
+    needs: changed-paths
+    if: needs.changed-paths.outputs.media == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -86,6 +130,8 @@ jobs:
       - name: Verify one OpenCV implementation and existing renderers
         run: docker run --rm --network none -e DATA_DIR=/tmp/isolated-media -e PYTHONPATH=/app ripped-shorts-media-acceptance python tests/verify_media_dependencies.py
   render:
+    needs: changed-paths
+    if: needs.changed-paths.outputs.media == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

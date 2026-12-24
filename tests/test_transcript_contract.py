@@ -12,6 +12,25 @@ def test_shared_transcript_ingress_changes_trigger_contract_ci():
         assert "      - '"+path+"'" in triggers,path
 
 
+def test_notification_and_future_python_edits_trigger_the_full_contract_suite():
+    import ast
+    import fnmatch
+    from pathlib import Path
+
+    workflow = (Path(__file__).resolve().parents[1] /
+                '.github/workflows/stored-transcript-render.yml').read_text()
+    trigger = workflow.split('permissions:', 1)[0]
+    paths = [ast.literal_eval(line.split('- ', 1)[1])
+             for line in trigger.splitlines() if line.strip().startswith('- ')]
+    for changed in ('review_navigation.py', 'future_notification.py',
+                    'tests/test_future_notification.py'):
+        assert any(fnmatch.fnmatchcase(changed, pattern) for pattern in paths), changed
+    # Broad admission must reach the full suite independently of the media gate.
+    contract_job = workflow.split('  topic-contract:', 1)[1]
+    assert '    if:' not in contract_job
+    assert 'python -m pytest tests ' in contract_job
+
+
 def retained_word(word,start,end,edge=False):
     measured=dict(word=word,start=start,end=end,provider_segment_end=edge)
     return dict(**measured,text=word,words=[measured],timing_basis='provider_word_timing')
