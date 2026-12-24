@@ -33,13 +33,24 @@ def notify(request_id, stage, revision='ready'):
         receipt = json.loads(previous['receipt'] or '{}') if previous else {}
         if previous and previous['state'] != 'COMPLETE':
             return {'status': 'verification_required'}  # never resend an uncertain send
-        if previous and receipt.get('url') == url and receipt.get('navigation_version') == 2:
+        state = json.loads(row['state_json'])
+        preview_first = state.get('preview_first_version') == 1
+        if preview_first:
+            # The portal's current-revision proof and outbox admission share this
+            # transaction. An uninitialized evidence ledger has no ready media.
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='intelligence_records'").fetchone():
+                return {'status': 'previews_not_ready'}
+            if not any(clip['finished'] for clip in __import__('finished_clip_review').clips(
+                    request_id, state, db=db)):
+                return {'status': 'previews_not_ready'}
+        if (previous and receipt.get('url') == url and receipt.get('navigation_version') == 2
+                and (not preview_first or receipt.get('verified_previews_ready') is True)):
             return {'status': 'already_delivered', 'message_id': receipt.get('message_id')}
         timestamp = tg.now()
         db.execute("INSERT INTO durable_outbox(event_id,job_id,destination,state,created_at,updated_at) VALUES (?,?,?,'SENDING',?,?) ON CONFLICT(event_id) DO UPDATE SET state='SENDING',updated_at=excluded.updated_at",
                    (event, request_id, 'telegram_review_navigation', timestamp, timestamp))
         chat_id = str(row['chat_id'])
-    payload = {'chat_id': chat_id, 'text': 'Your clips are ready for review. Open the website to watch, edit and approve them.',
+    payload = {'chat_id': chat_id, 'text': ('Verified previews are available. Open the website to watch, edit and approve them.' if preview_first else 'Your clips are ready for review. Open the website to watch, edit and approve them.'),
                'reply_markup': {'inline_keyboard': [[{'text': 'Review Clips', 'url': url}]]}}
     method = 'sendMessage'
     if receipt.get('message_id'):
@@ -56,7 +67,7 @@ def notify(request_id, stage, revision='ready'):
         return {'status': 'verification_required'}
     with closing(connect()) as db, db:
         db.execute("UPDATE durable_outbox SET state='COMPLETE',receipt=?,updated_at=? WHERE event_id=?",
-                   (json.dumps({'message_id': message_id, 'url': url, 'stage': stage, 'navigation_version':2}), tg.now(), event))
+                   (json.dumps({'message_id': message_id, 'url': url, 'stage': stage, 'navigation_version':2, 'verified_previews_ready':preview_first}), tg.now(), event))
     return {'status': 'delivered', 'message_id': message_id}
 
 
