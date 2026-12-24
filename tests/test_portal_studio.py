@@ -1,10 +1,25 @@
 """Original AutoClip editor through the real authenticated host API/SQLite ledger."""
 import copy,os,re
+import json
+from pathlib import Path
 from unittest.mock import Mock
 import pytest
 from test_portal_browser import portal_server,tone_media,editor,review
 from test_finished_clip_review import read_state,save_state
 pytestmark=pytest.mark.skipif(os.getenv('PORTAL_BROWSER_TESTS')!='1',reason='Dedicated browser gate')
+
+FEEDBACK_TRACE = r'''(() => {
+let count=0;const rect=e=>{if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};
+const target=e=>e?{tag:e.tagName,id:e.id,cls:String(e.className||'').slice(0,80)}:null;
+function note(kind,event){if(count++>=350)return;const d=document.getElementById('site-report');
+console.debug('PORTAL_FEEDBACK_EVIDENCE '+JSON.stringify({kind,at:performance.now(),target:target(event?.target),x:event?.clientX,y:event?.clientY,
+path:event?.composedPath?.().slice(0,4).map(target),point:typeof event?.clientX==='number'?document.elementsFromPoint(event.clientX,event.clientY).slice(0,4).map(target):null,
+open:d?.open,summary:rect(d?.querySelector('summary')),textarea:rect(document.getElementById('site-message')),scrollY,editor:document.body?.dataset.editorActive,
+videos:[...document.querySelectorAll('.clip-card>video')].filter(v=>v.getClientRects().length).map(v=>({rect:rect(v),ready:v.readyState,width:v.videoWidth,height:v.videoHeight}))}));}
+for(const kind of ['pointerdown','pointerup','mousedown','mouseup','click','toggle','loadedmetadata','loadeddata'])document.addEventListener(kind,e=>note(kind,e),true);
+addEventListener('resize',e=>note('window-resize',e));
+addEventListener('DOMContentLoaded',()=>{const d=document.getElementById('site-report');if(d)new ResizeObserver(()=>note('report-resize')).observe(d);});
+})();'''
 
 @pytest.fixture
 def engine_portal(portal_server,monkeypatch,tone_media):
@@ -97,16 +112,42 @@ def test_gallery_draft_presentation_and_website_feedback(engine_portal,brand,wid
     from playwright.sync_api import sync_playwright,expect
     r,url,calls,executor=engine_portal;s=read_state(r);s.update(show_id=brand,vid_title='');s['topic_result']={'segments':[copy.deepcopy(s['result']['segments'][0])]};s['topic_reviews']={'0':{'status':'rendered','segment_url':s['candidate_reviews']['0']['clip_url']}};save_state(r,s);before=read_state(r)
     with sync_playwright() as pw:
-        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900});page.goto(url)
-        expect(page.locator('h1')).to_have_text('Untitled import');expect(page.get_by_role('button',name='Add Collaborator')).to_have_count(int(brand in {'TDOG','TCB'}))
-        frame=open_engine(page);frame.get_by_role('button',name='Source playback',exact=True).click();frame.get_by_role('button',name='Blurred full frame',exact=True).click()
-        expect(frame.get_by_role('button',name='Saved',exact=True)).to_be_visible(timeout=10000)
-        assert read_state(r)['autoclip_drafts']['existing:short:1']['draft']['layout']=='blur'
-        frame.get_by_role('button',name='Return to clip',exact=True).click();page.locator('[data-review-next]').click()
-        native=page.locator('.clip-card:visible');expect(native.locator('.pill')).to_have_text('16:9');expect(native.locator('[data-video-editor]')).to_have_count(0);expect(native.locator('[data-native-edit]')).to_be_disabled()
-        page.locator('#site-report summary').click();page.locator('#site-message').fill('Test website issue');page.get_by_role('button',name='Send website feedback').click();expect(page.locator('#site-report p')).to_have_text('Website feedback saved.')
-        for key in ('result','website_clip_reviews','copy_drafts'):assert read_state(r)[key]==before[key]
-        assert not calls and executor.submit.call_count==0;browser.close()
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch();page=browser.new_page(viewport={'width':width,'height':900})
+        output=Path(os.environ['PORTAL_FEEDBACK_EVIDENCE_DIR']) if os.getenv('PORTAL_FEEDBACK_EVIDENCE_DIR') else None
+        events=[];failed=False
+        if output:
+            page.context.tracing.start(screenshots=True,snapshots=True,sources=False)
+            page.add_init_script(FEEDBACK_TRACE)
+            def console(message):
+                prefix='PORTAL_FEEDBACK_EVIDENCE '
+                if message.text.startswith(prefix) and len(events)<700:events.append(json.loads(message.text[len(prefix):]))
+            page.on('console',console)
+        try:
+            page.goto(url)
+            expect(page.locator('h1')).to_have_text('Untitled import');expect(page.get_by_role('button',name='Add Collaborator')).to_have_count(int(brand in {'TDOG','TCB'}))
+            frame=open_engine(page);frame.get_by_role('button',name='Source playback',exact=True).click();frame.get_by_role('button',name='Blurred full frame',exact=True).click()
+            expect(frame.get_by_role('button',name='Saved',exact=True)).to_be_visible(timeout=10000)
+            assert read_state(r)['autoclip_drafts']['existing:short:1']['draft']['layout']=='blur'
+            frame.get_by_role('button',name='Return to clip',exact=True).click();page.locator('[data-review-next]').click()
+            native=page.locator('.clip-card:visible');expect(native.locator('.pill')).to_have_text('16:9');expect(native.locator('[data-video-editor]')).to_have_count(0);expect(native.locator('[data-native-edit]')).to_be_disabled()
+            page.locator('#site-report summary').click();page.locator('#site-message').fill('Test website issue');page.get_by_role('button',name='Send website feedback').click();expect(page.locator('#site-report p')).to_have_text('Website feedback saved.')
+            for key in ('result','website_clip_reviews','copy_drafts'):assert read_state(r)[key]==before[key]
+            assert not calls and executor.submit.call_count==0
+        except BaseException:
+            failed=True
+            if output:
+                output.mkdir(parents=True,exist_ok=True)
+                name='feedback-'+(brand or 'unrouted')+'-'+str(width)
+                (output/(name+'.json')).write_text(json.dumps(events),encoding='utf-8')
+                try:
+                    page.screenshot(path=str(output/(name+'.png')),full_page=True)
+                    page.context.tracing.stop(path=str(output/(name+'.zip')))
+                except Exception as error:
+                    (output/(name+'-capture-error.txt')).write_text(type(error).__name__,encoding='utf-8')
+            raise
+        finally:
+            if output and not failed:page.context.tracing.stop()
+            browser.close()
 
 def test_reject_reason_feedback_next_is_durable_without_scheduling(portal_server):
     from playwright.sync_api import sync_playwright,expect

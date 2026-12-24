@@ -59,10 +59,13 @@ jobs:
           DATA_DIR: ${{ runner.temp }}/portal-data
           PORTAL_BROWSER_TESTS: '1'
           PORTAL_BROWSER: ${{ matrix.browser }}
+          PORTAL_FEEDBACK_EVIDENCE_DIR: ${{ runner.temp }}/portal-feedback-evidence
         run: python -m pytest tests/test_portal_browser.py tests/test_portal_mobile_focus.py tests/test_portal_studio.py tests/test_portal_capabilities.py tests/test_autoclip_frontend_contract.py -vv --junitxml=portal-${{ matrix.browser }}.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: portal-${{ matrix.browser }}-results
-          path: portal-${{ matrix.browser }}.xml
+          path: |
+            portal-${{ matrix.browser }}.xml
+            ${{ runner.temp }}/portal-feedback-evidence/
           retention-days: 7
