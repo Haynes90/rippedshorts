@@ -394,6 +394,12 @@ The existing full application-contract CI job now admits top-level Python and
 all test changes; expensive media jobs retain their established path scope.
 Browser and physical-iPhone acceptance remain distinct from these checks.
 
+### Instagram Reel audience choice
+
+The existing 9:16 publishing fields include Regular Reel (default) and Trial Reel. This setting affects Instagram only. Trial is bound to the saved copy revision, approved handoff and durable outbox; stale tabs and submitted assets cannot change it. The last saved choice and unsaved local edits survive refresh. Copy regeneration cannot reset the audience choice. Native 16:9 has no Trial control. Captions, collaborators, media, approvals and schedules retain their existing contracts.
+
+Trial uses manual sharing to followers in Instagram and depends on destination eligibility. It does not remove collaborator invitations or silently fall back to Regular on provider rejection. Local real-browser save/refresh checks passed at desktop and mobile widths; this is not live publishing or physical-iPhone acceptance. Source/consumer contract and mocked-provider tests use no production writes. Release gates remain separate.
+
 ### Stable player geometry during metadata loading
 
 `clip_review_ui.finished_cards` reserves the authoritative 9:16 or 16:9 aspect ratio before lazy media admission. Existing responsive width, height limits, containment, controls and revision-bound URLs remain unchanged. No wrapper, renderer, navigation or approval logic changes. Baselines measured portrait player/navigation movement of256px and landscape movement of22px; the two-format local WebKit regression now passes exact player/navigation stability, actual media admission, natural website-feedback save and owner-state preservation.
