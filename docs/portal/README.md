@@ -396,6 +396,25 @@ Browser and physical-iPhone acceptance remain distinct from these checks.
 
 ### Instagram Reel audience choice
 
+Project settings can opt into Trial → Regular alternation for unreviewed 9:16
+Shorts. Each project starts its own sequence. Saved assignments persist by asset
+identity; later clips append and do not change earlier choices. Individual
+Regular/Trial overrides consume their normal sequence position. Choose Automatic
+to return an editable clip to its assigned choice. Saving untouched automatic copy
+does not create an override. Saved owner choices and submitted copy stay unchanged;
+native16:9 does not consume a sequence position. Legacy projects remain manual
+with Regular as the default. No production data migration is performed.
+
+The existing request JSON stores the versioned project policy and assignments.
+`caption_checkpoints.assign_reel_modes` resolves concrete modes when project
+choices are saved or an approved preview first receives a copy draft. The existing
+copy revision, outbox and ScheduleMaster contract receive only REGULAR/TRIAL.
+Project saves use a transaction and revision comparison against current copy and
+submission state. They neither approve clips nor create scheduling or render work.
+Regression references: `tests/test_instagram_trial_reels.py` and the project
+alternation desktop/mobile case in `tests/test_portal_browser.py`. Controlled
+deployment and live Trial/provider eligibility remain separate acceptance gates.
+
 The existing 9:16 publishing fields include Regular Reel (default) and Trial Reel. This setting affects Instagram only. Trial is bound to the saved copy revision, approved handoff and durable outbox; stale tabs and submitted assets cannot change it. The last saved choice and unsaved local edits survive refresh. Copy regeneration cannot reset the audience choice. Native 16:9 has no Trial control. Captions, collaborators, media, approvals and schedules retain their existing contracts.
 
 Trial uses manual sharing to followers in Instagram and depends on destination eligibility. It does not remove collaborator invitations or silently fall back to Regular on provider rejection. Local real-browser save/refresh checks passed at desktop and mobile widths; this is not live publishing or physical-iPhone acceptance. Source/consumer contract and mocked-provider tests use no production writes. Release gates remain separate.

@@ -240,6 +240,8 @@ def save(request_id, asset_id, body, *, authorization=None):
                 'video_title':selected.get('title') or '', 'video_description':'',
                 'hashtags':'','copy_status':'pending','user_edited':False})
             copy_added=True
+        if copy_added:
+            __import__('caption_checkpoints').assign_reel_modes(state)
         state['clip_review_ui_version'] = 2
         db.execute('UPDATE telegram_requests SET state_json=?,updated_at=? WHERE request_id=?',
                    (json.dumps(state), decision['decided_at'], request_id))

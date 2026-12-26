@@ -227,6 +227,9 @@ def _payload_for_session(token: str) -> dict[str, Any]:
                 "social_caption": str(draft.get("social_caption") or ""),
                 "video_title": str(draft.get("video_title") or ""),
                 "instagram_reel_mode": draft.get('instagram_reel_mode', 'REGULAR'),
+                "instagram_reel_automatic": (state.get('instagram_reel_policy') or {}).get('mode') == 'ALTERNATE',
+                "instagram_reel_mode_override": str(draft.get('asset_id') or '') in ((state.get('instagram_reel_policy') or {}).get('overrides') or {}),
+                "instagram_reel_automatic_mode": __import__('caption_checkpoints').automatic_reel_mode(state, draft.get('asset_id')),
                 "video_description": str(draft.get("video_description") or ""),
                 "hashtags": str(draft.get("hashtags") or ""),
                 "complete_post": complete_post(draft),
@@ -295,6 +298,8 @@ def _payload_for_session(token: str) -> dict[str, Any]:
     return {
         "request_id": request_id,
         "review_read_only": dict(session).get('purpose','owner_review')=='technical_validation',
+        "instagram_reel_policy": (state.get('instagram_reel_policy') or {}).get('mode', 'MANUAL'),
+        "instagram_reel_policy_revision": __import__('caption_checkpoints').reel_policy_revision(state),
         "website_first": website,
         "candidates": candidates,
         "candidate_total": len(candidates),
@@ -361,7 +366,7 @@ def _card_html(item: dict[str, Any], token: str, *, include_preview: bool = True
           <label>Complete caption, including hashtags — social media publishing</label>
           <textarea id="caption-{index}" rows="10">{html.escape(item["complete_post"])}</textarea>
           <label for="reel-mode-{index}">Instagram Reel</label>
-          <select id="reel-mode-{index}"><option value="REGULAR" {'selected' if item.get('instagram_reel_mode','REGULAR')=='REGULAR' else ''}>Regular Reel</option><option value="TRIAL" {'selected' if item.get('instagram_reel_mode')=='TRIAL' else ''}>Trial Reel</option></select>
+          <select id="reel-mode-{index}" data-automatic-mode="{item.get('instagram_reel_automatic_mode','REGULAR')}">{('<option value="AUTO" '+('selected' if not item.get('instagram_reel_mode_override') else '')+'>Automatic — '+item.get('instagram_reel_automatic_mode','REGULAR').title()+'</option>') if item.get('instagram_reel_automatic') else ''}<option value="REGULAR" {'selected' if item.get('instagram_reel_mode','REGULAR')=='REGULAR' and (not item.get('instagram_reel_automatic') or item.get('instagram_reel_mode_override')) else ''}>Regular Reel</option><option value="TRIAL" {'selected' if item.get('instagram_reel_mode')=='TRIAL' and (not item.get('instagram_reel_automatic') or item.get('instagram_reel_mode_override')) else ''}>Trial Reel</option></select>
           <p>Trial is shown to non-followers first, subject to Instagram eligibility. Share it with followers manually in Instagram. Other platforms and collaborator selections stay unchanged.</p>
         """
     else:
@@ -471,6 +476,12 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
   </section>
 
   <details id="batch-publishing" open><summary>Collaborators — whole batch</summary>{creator_section}</details>
+  <details id="reel-project-settings"><summary>Instagram Reel choices — this project</summary>
+    <label for="reel-project-policy">Default choices for unreviewed Shorts</label>
+    <select id="reel-project-policy"><option value="MANUAL" {'selected' if payload.get('instagram_reel_policy')!='ALTERNATE' else ''}>Choose each Reel (Regular by default)</option><option value="ALTERNATE" {'selected' if payload.get('instagram_reel_policy')=='ALTERNATE' else ''}>Alternate Trial → Regular</option></select>
+    <p>Saved choices and submitted clips stay unchanged. Each Short can override the project choice.</p>
+    <button type="button" onclick="saveReelPolicy(this)" {'disabled' if payload.get('review_read_only') else ''}>Save project choices</button><p id="reel-policy-status" role="status"></p>
+  </details>
   <div class="review-controls"><div class="progress">
     <div class="progressbar"><div id="bar"></div></div>
     <div class="progress-text" id="progressText"></div>
@@ -584,6 +595,15 @@ async function requestCover(button,asset) {{
   }}catch(error){{button.textContent='Cover not confirmed: '+error.message;}}
   finally{{button.disabled=false;}}
 }}
+async function saveReelPolicy(button) {{
+  const status=document.getElementById('reel-policy-status');
+  if(document.querySelectorAll('#assets .asset').length&&Array.from(document.querySelectorAll('#assets .asset')).some(card=>{{const saved=(state.items||[]).find(i=>i.index===Number(card.dataset.index));return saved&&!sameCopy(bodyFor(saved.index),saved);}})){{status.textContent='Save your clip edits before changing project choices.';return;}}
+  button.disabled=true;
+  try{{const response=await fetch(`/api/ripped-shorts/review/${{TOKEN}}/reel-policy`,{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{mode:document.getElementById('reel-project-policy').value,revision:state.instagram_reel_policy_revision}})}});
+    const result=await response.json();if(!response.ok)throw new Error(result.detail||'Project choices were not confirmed');
+    location.reload();
+  }}catch(error){{status.textContent=error.message+' Refresh to confirm saved project choices before retrying.';}}finally{{button.disabled=false;}}
+}}
 function bodyFor(index, action='save') {{
   const card = document.getElementById(`asset-${{index}}`);
   const type = card.dataset.type;
@@ -592,7 +612,9 @@ function bodyFor(index, action='save') {{
     selection_feedback:document.getElementById('feedback-'+index)?.value||''}};
   if (type === '9:16_SHORT') {{
     body.video_title=document.getElementById(`title-${{index}}`).value;
-    body.instagram_reel_mode=document.getElementById('reel-mode-'+index)?.value||'REGULAR';
+    const reelMode=document.getElementById('reel-mode-'+index);
+    body.instagram_reel_mode=reelMode?.value==='AUTO'?reelMode.dataset.automaticMode:(reelMode?.value||'REGULAR');
+    if(reelMode?.querySelector('option[value="AUTO"]'))body.instagram_reel_mode_override=reelMode.value!=='AUTO';
     const cover=document.getElementById('thumbnail-'+index);
     if(cover)body.thumbnail_receipt_id=cover.checked&&cover.dataset.title===body.video_title?cover.value:'';
     body.complete_post = document.getElementById(`caption-${{index}}`).value;
@@ -608,7 +630,7 @@ function draftKey(index) {{return 'ripped-copy:'+TOKEN+':'+document.getElementBy
 function rememberDraft(index) {{try{{localStorage.setItem(draftKey(index),JSON.stringify(bodyFor(index)));}}catch(_){{}}}}
 function clearDraft(index) {{try{{localStorage.removeItem(draftKey(index));}}catch(_){{}}}}
 // Native horizontal requests omit the unsupported cover; an empty read field is the same absence.
-function sameCopy(a,b) {{return (a.instagram_reel_mode||'REGULAR')===(b.instagram_reel_mode||'REGULAR')&&['complete_post','video_title','favorite','editorial_hold','selection_feedback','thumbnail_receipt_id'].every(k=>!(k in b)||a[k]===b[k]||(k==='thumbnail_receipt_id'&&a[k]===undefined&&b[k]===''));}}
+function sameCopy(a,b) {{return (a.instagram_reel_mode||'REGULAR')===(b.instagram_reel_mode||'REGULAR')&&(!('instagram_reel_mode_override' in a)||a.instagram_reel_mode_override===(b.instagram_reel_mode_override===true))&&['complete_post','video_title','favorite','editorial_hold','selection_feedback','thumbnail_receipt_id'].every(k=>!(k in b)||a[k]===b[k]||(k==='thumbnail_receipt_id'&&a[k]===undefined&&b[k]===''));}}
 async function reviewJson(response) {{
   const text=await response.text();let data;
   try{{data=JSON.parse(text);}}catch(_){{throw new Error('HTTP '+response.status+': save response was not JSON; checking the saved copy.');}}
@@ -626,7 +648,7 @@ function applyReviewState(data) {{
       const text=document.getElementById((item.asset_type==='9:16_SHORT'?'caption-':'description-')+item.index);
       if(text)text.value=item.complete_post||'';
       const title=document.getElementById('title-'+item.index);if(title)title.value=item.video_title||'';
-      const mode=document.getElementById('reel-mode-'+item.index);if(mode)mode.value=item.instagram_reel_mode||'REGULAR';
+      const mode=document.getElementById('reel-mode-'+item.index);if(mode)mode.value=item.instagram_reel_automatic&&!item.instagram_reel_mode_override?'AUTO':(item.instagram_reel_mode||'REGULAR');
       const cover=document.getElementById('thumbnail-'+item.index);if(cover){{cover.value=item.cover_receipt_id||'';cover.dataset.title=item.video_title||'';cover.checked=!!item.thumbnail_receipt_id;cover.disabled=!item.cover_ready;}}
       const favorite=document.getElementById('favorite-'+item.index);if(favorite)favorite.checked=item.favorite===true;
       const hold=document.getElementById('hold-'+item.index);if(hold)hold.checked=item.editorial_hold===true;
@@ -698,7 +720,7 @@ function initializeCopyCards() {{document.querySelectorAll('.asset[data-index]')
   const restore=()=>{{
     document.getElementById((card.dataset.type==='9:16_SHORT'?'caption-':'description-')+index).value=cached.complete_post;
     if('video_title' in cached)document.getElementById('title-'+index).value=cached.video_title;
-    const mode=document.getElementById('reel-mode-'+index);if(mode)mode.value=cached.instagram_reel_mode||'REGULAR';
+    const mode=document.getElementById('reel-mode-'+index);if(mode)mode.value=cached.instagram_reel_mode_override===false?'AUTO':(cached.instagram_reel_mode||'REGULAR');
     const cover=document.getElementById('thumbnail-'+index);if(cover&&'thumbnail_receipt_id' in cached)cover.checked=!!cached.thumbnail_receipt_id&&cover.value===cached.thumbnail_receipt_id;
     document.getElementById('favorite-'+index).checked=cached.favorite===true;
     document.getElementById('hold-'+index).checked=cached.editorial_hold===true;
@@ -821,6 +843,32 @@ def review_data(token: str, asset_id: str | None = None):
     return {'request_id':payload['request_id'],'asset_id':asset_id,
             'clip_html':__import__('clip_review_ui').finished_cards([clip],token).split('<script>')[0],
             'copy_html':_card_html(item,token,include_preview=not clip.get('finished')) if item else ''}
+
+
+@router.post('/api/ripped-shorts/review/{token}/reel-policy')
+async def save_reel_policy(token: str, request: Request):
+    from caption_checkpoints import reel_policy_revision, assign_reel_modes
+    session = _session(token)
+    body = await request.json()
+    if not isinstance(body, dict) or body.get('mode') not in ('MANUAL', 'ALTERNATE'):
+        raise HTTPException(status_code=400, detail='Choose per-Reel or alternating project choices')
+    request_id = str(session['request_id'])
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        row = db.execute('SELECT state_json FROM telegram_requests WHERE request_id=?', (request_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail='Project not found')
+        state = json.loads(row['state_json'])
+        if body.get('revision') != reel_policy_revision(state):
+            raise HTTPException(status_code=409, detail='Project copy or choices changed; refresh before saving')
+        policy = state.setdefault('instagram_reel_policy', {'version':1, 'assignments':{}, 'overrides':{}})
+        if policy.get('version') != 1:
+            raise HTTPException(status_code=409, detail='Project choices version is unsupported')
+        policy.update(mode=body['mode'], saved_at=_iso(_now()))
+        assign_reel_modes(state)
+        db.execute('UPDATE telegram_requests SET state_json=?, updated_at=? WHERE request_id=?',
+                   (json.dumps(state), _iso(_now()), request_id))
+    return {'status':'saved', 'revision':reel_policy_revision(state)}
 
 
 # Range requests for seven cards must not rehash the same unchanged source.
@@ -1114,6 +1162,14 @@ async def save_review_asset(token: str, index: int, request: Request):
             raise HTTPException(status_code=400, detail='Choose Regular or Trial for an Instagram Reel')
         if body.get('copy_revision') != editor_revision(draft):
             raise HTTPException(status_code=409, detail='Saved publishing settings changed; reconcile before saving')
+    if 'instagram_reel_mode_override' in body:
+        if type(body['instagram_reel_mode_override']) is not bool or 'instagram_reel_mode' not in body:
+            raise HTTPException(status_code=400, detail='Reel override must accompany a concrete Reel choice')
+        if body['instagram_reel_mode_override'] is False:
+            policy = state.get('instagram_reel_policy') or {}
+            if (policy.get('mode') != 'ALTERNATE' or draft['asset_id'] not in (policy.get('assignments') or {})
+                    or body['instagram_reel_mode'] != __import__('caption_checkpoints').automatic_reel_mode(state, draft['asset_id'])):
+                raise HTTPException(status_code=409, detail='Automatic Reel choice changed; refresh before saving')
     if 'thumbnail_receipt_id' in body and (not isinstance(body['thumbnail_receipt_id'],str) or body.get('copy_revision')!=editor_revision(draft)):
         raise HTTPException(status_code=409,detail='Cover selection changed; reload and reconcile your saved copy before saving.')
     if 'complete_post' in body:
@@ -1238,6 +1294,14 @@ async def save_review_asset(token: str, index: int, request: Request):
             audit=dict(request_id=request_id,asset_id=draft['asset_id'],thumbnail=draft.get('thumbnail'),selected=draft.get('thumbnail_enabled'),source='owner_website',session_sha256=hashlib.sha256(token.encode()).hexdigest(),at=draft['web_review_saved_at'])
             record('thumbnail_selection','thumbnail-selection:'+identity(audit),audit,db=db)
         latest_drafts[matching]=draft
+        if 'instagram_reel_mode' in body and (current.get('instagram_reel_policy') or {}).get('mode') == 'ALTERNATE':
+            overrides=current['instagram_reel_policy'].setdefault('overrides', {})
+            if body.get('instagram_reel_mode_override') is False:
+                if body['instagram_reel_mode'] != __import__('caption_checkpoints').automatic_reel_mode(current, draft['asset_id']):
+                    raise HTTPException(status_code=409, detail='Automatic Reel choice changed while saving')
+                overrides.pop(draft['asset_id'], None)
+            else:
+                overrides[draft['asset_id']]=body['instagram_reel_mode']
         current['copy_drafts']=latest_drafts
         current['copy_review_index']=matching
         if body.get('playback_verified') is True:
