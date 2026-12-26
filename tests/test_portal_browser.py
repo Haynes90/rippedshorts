@@ -112,9 +112,12 @@ def test_project_reel_alternation_and_individual_override(portal_server,width):
         page.goto(url,wait_until='domcontentloaded')
         page.locator('#reel-project-settings summary').click()
         page.locator('#reel-project-policy').select_option('ALTERNATE')
+        page.evaluate('window.reelPolicyNavigationCheckpoint="same-document"')
         page.get_by_role('button',name='Save project choices',exact=True).click()
         selector=page.locator('#reel-mode-0')
         expect(selector).to_have_value('AUTO')
+        expect(page.locator('#reel-policy-status')).to_have_text('Project choices saved.')
+        assert page.evaluate('window.reelPolicyNavigationCheckpoint')=='same-document'
         assert read_state(r)['copy_drafts'][0]['instagram_reel_mode']=='TRIAL'
         # Saving automatic copy must not turn it into a manual override.
         page.locator('#asset-0').get_by_role('button',name='Save',exact=True).click()
@@ -126,6 +129,13 @@ def test_project_reel_alternation_and_individual_override(portal_server,width):
         page.reload(wait_until='domcontentloaded')
         expect(selector).to_have_value('REGULAR')
         assert read_state(r)['instagram_reel_policy']['overrides']=={'existing:short:1':'REGULAR'}
+        page.locator('#caption-0').fill('Preserve this unsaved owner edit')
+        page.locator('#reel-project-settings summary').click()
+        page.locator('#reel-project-policy').select_option('MANUAL')
+        page.get_by_role('button',name='Save project choices',exact=True).click()
+        expect(page.locator('#reel-policy-status')).to_have_text('Save your clip edits before changing project choices.')
+        expect(page.locator('#caption-0')).to_have_value('Preserve this unsaved owner edit')
+        assert read_state(r)['instagram_reel_policy']['mode']=='ALTERNATE'
         assert read_state(r)['website_clip_reviews']==original['website_clip_reviews']
         assert not calls and not read_state(r).get('schedule_requested_at')
         browser.close()

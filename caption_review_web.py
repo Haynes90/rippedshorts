@@ -597,11 +597,11 @@ async function requestCover(button,asset) {{
 }}
 async function saveReelPolicy(button) {{
   const status=document.getElementById('reel-policy-status');
-  if(document.querySelectorAll('#assets .asset').length&&Array.from(document.querySelectorAll('#assets .asset')).some(card=>{{const saved=(state.items||[]).find(i=>i.index===Number(card.dataset.index));return saved&&!sameCopy(bodyFor(saved.index),saved);}})){{status.textContent='Save your clip edits before changing project choices.';return;}}
+  if(Array.from(document.querySelectorAll('.asset[data-index]')).some(card=>{{const saved=(state.items||[]).find(i=>i.index===Number(card.dataset.index));return saved&&!sameCopy(bodyFor(saved.index),saved);}})){{status.textContent='Save your clip edits before changing project choices.';return;}}
   button.disabled=true;
   try{{const response=await fetch(`/api/ripped-shorts/review/${{TOKEN}}/reel-policy`,{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{mode:document.getElementById('reel-project-policy').value,revision:state.instagram_reel_policy_revision}})}});
     const result=await response.json();if(!response.ok)throw new Error(result.detail||'Project choices were not confirmed');
-    location.reload();
+    await refreshReviewState();status.textContent='Project choices saved.';
   }}catch(error){{status.textContent=error.message+' Refresh to confirm saved project choices before retrying.';}}finally{{button.disabled=false;}}
 }}
 function bodyFor(index, action='save') {{
@@ -648,7 +648,15 @@ function applyReviewState(data) {{
       const text=document.getElementById((item.asset_type==='9:16_SHORT'?'caption-':'description-')+item.index);
       if(text)text.value=item.complete_post||'';
       const title=document.getElementById('title-'+item.index);if(title)title.value=item.video_title||'';
-      const mode=document.getElementById('reel-mode-'+item.index);if(mode)mode.value=item.instagram_reel_automatic&&!item.instagram_reel_mode_override?'AUTO':(item.instagram_reel_mode||'REGULAR');
+      const mode=document.getElementById('reel-mode-'+item.index);if(mode){{
+        let automatic=mode.querySelector('option[value="AUTO"]');
+        if(item.instagram_reel_automatic){{
+          if(!automatic){{automatic=document.createElement('option');automatic.value='AUTO';mode.prepend(automatic);}}
+          mode.dataset.automaticMode=item.instagram_reel_automatic_mode;
+          automatic.textContent='Automatic — '+item.instagram_reel_automatic_mode;
+        }}else if(automatic)automatic.remove();
+        mode.value=item.instagram_reel_automatic&&!item.instagram_reel_mode_override?'AUTO':(item.instagram_reel_mode||'REGULAR');
+      }}
       const cover=document.getElementById('thumbnail-'+item.index);if(cover){{cover.value=item.cover_receipt_id||'';cover.dataset.title=item.video_title||'';cover.checked=!!item.thumbnail_receipt_id;cover.disabled=!item.cover_ready;}}
       const favorite=document.getElementById('favorite-'+item.index);if(favorite)favorite.checked=item.favorite===true;
       const hold=document.getElementById('hold-'+item.index);if(hold)hold.checked=item.editorial_hold===true;
@@ -1285,6 +1293,8 @@ async def save_review_asset(token: str, index: int, request: Request):
             raise HTTPException(status_code=409,detail='Clip changed or was submitted while editing; refresh review')
         if ('complete_post' in body or 'thumbnail_receipt_id' in body or 'instagram_reel_mode' in body) and body['copy_revision'] != editor_revision(latest_drafts[matching]):
             raise HTTPException(status_code=409,detail='Saved copy changed while editing; your text is retained. Refresh before saving.')
+        if body.get('instagram_reel_mode_override') is False and (current.get('instagram_reel_policy') or {}).get('mode') != 'ALTERNATE':
+            raise HTTPException(status_code=409,detail='Project choices changed while saving; refresh before saving')
         if draft.get('thumbnail_enabled'):
             checked=__import__('vertical_covers').selected_cover(request_id,current,draft,draft['thumbnail']['receipt_id'],db=db)
             if checked!=draft['thumbnail']:raise HTTPException(status_code=409,detail='Cover receipt changed; refresh before saving')
