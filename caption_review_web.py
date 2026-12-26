@@ -226,6 +226,7 @@ def _payload_for_session(token: str) -> dict[str, Any]:
                 "candidate_number": int(draft.get("candidate_number") or index + 1),
                 "social_caption": str(draft.get("social_caption") or ""),
                 "video_title": str(draft.get("video_title") or ""),
+                "instagram_reel_mode": draft.get('instagram_reel_mode', 'REGULAR'),
                 "video_description": str(draft.get("video_description") or ""),
                 "hashtags": str(draft.get("hashtags") or ""),
                 "complete_post": complete_post(draft),
@@ -359,6 +360,9 @@ def _card_html(item: dict[str, Any], token: str, *, include_preview: bool = True
           <input id="title-{index}" maxlength="100" value="{html.escape(item["video_title"])}">
           <label>Complete caption, including hashtags — social media publishing</label>
           <textarea id="caption-{index}" rows="10">{html.escape(item["complete_post"])}</textarea>
+          <label for="reel-mode-{index}">Instagram Reel</label>
+          <select id="reel-mode-{index}"><option value="REGULAR" {'selected' if item.get('instagram_reel_mode','REGULAR')=='REGULAR' else ''}>Regular Reel</option><option value="TRIAL" {'selected' if item.get('instagram_reel_mode')=='TRIAL' else ''}>Trial Reel</option></select>
+          <p>Trial is shown to non-followers first, subject to Instagram eligibility. Share it with followers manually in Instagram. Other platforms and collaborator selections stay unchanged.</p>
         """
     else:
         fields = f"""
@@ -588,6 +592,7 @@ function bodyFor(index, action='save') {{
     selection_feedback:document.getElementById('feedback-'+index)?.value||''}};
   if (type === '9:16_SHORT') {{
     body.video_title=document.getElementById(`title-${{index}}`).value;
+    body.instagram_reel_mode=document.getElementById('reel-mode-'+index)?.value||'REGULAR';
     const cover=document.getElementById('thumbnail-'+index);
     if(cover)body.thumbnail_receipt_id=cover.checked&&cover.dataset.title===body.video_title?cover.value:'';
     body.complete_post = document.getElementById(`caption-${{index}}`).value;
@@ -603,7 +608,7 @@ function draftKey(index) {{return 'ripped-copy:'+TOKEN+':'+document.getElementBy
 function rememberDraft(index) {{try{{localStorage.setItem(draftKey(index),JSON.stringify(bodyFor(index)));}}catch(_){{}}}}
 function clearDraft(index) {{try{{localStorage.removeItem(draftKey(index));}}catch(_){{}}}}
 // Native horizontal requests omit the unsupported cover; an empty read field is the same absence.
-function sameCopy(a,b) {{return ['complete_post','video_title','favorite','editorial_hold','selection_feedback','thumbnail_receipt_id'].every(k=>!(k in b)||a[k]===b[k]||(k==='thumbnail_receipt_id'&&a[k]===undefined&&b[k]===''));}}
+function sameCopy(a,b) {{return (a.instagram_reel_mode||'REGULAR')===(b.instagram_reel_mode||'REGULAR')&&['complete_post','video_title','favorite','editorial_hold','selection_feedback','thumbnail_receipt_id'].every(k=>!(k in b)||a[k]===b[k]||(k==='thumbnail_receipt_id'&&a[k]===undefined&&b[k]===''));}}
 async function reviewJson(response) {{
   const text=await response.text();let data;
   try{{data=JSON.parse(text);}}catch(_){{throw new Error('HTTP '+response.status+': save response was not JSON; checking the saved copy.');}}
@@ -621,6 +626,7 @@ function applyReviewState(data) {{
       const text=document.getElementById((item.asset_type==='9:16_SHORT'?'caption-':'description-')+item.index);
       if(text)text.value=item.complete_post||'';
       const title=document.getElementById('title-'+item.index);if(title)title.value=item.video_title||'';
+      const mode=document.getElementById('reel-mode-'+item.index);if(mode)mode.value=item.instagram_reel_mode||'REGULAR';
       const cover=document.getElementById('thumbnail-'+item.index);if(cover){{cover.value=item.cover_receipt_id||'';cover.dataset.title=item.video_title||'';cover.checked=!!item.thumbnail_receipt_id;cover.disabled=!item.cover_ready;}}
       const favorite=document.getElementById('favorite-'+item.index);if(favorite)favorite.checked=item.favorite===true;
       const hold=document.getElementById('hold-'+item.index);if(hold)hold.checked=item.editorial_hold===true;
@@ -692,6 +698,7 @@ function initializeCopyCards() {{document.querySelectorAll('.asset[data-index]')
   const restore=()=>{{
     document.getElementById((card.dataset.type==='9:16_SHORT'?'caption-':'description-')+index).value=cached.complete_post;
     if('video_title' in cached)document.getElementById('title-'+index).value=cached.video_title;
+    const mode=document.getElementById('reel-mode-'+index);if(mode)mode.value=cached.instagram_reel_mode||'REGULAR';
     const cover=document.getElementById('thumbnail-'+index);if(cover&&'thumbnail_receipt_id' in cached)cover.checked=!!cached.thumbnail_receipt_id&&cover.value===cached.thumbnail_receipt_id;
     document.getElementById('favorite-'+index).checked=cached.favorite===true;
     document.getElementById('hold-'+index).checked=cached.editorial_hold===true;
@@ -1101,6 +1108,12 @@ async def save_review_asset(token: str, index: int, request: Request):
     body = await request.json()
     action = str(body.get("action") or "save").lower()
     draft = dict(drafts[index])
+    if 'instagram_reel_mode' in body:
+        if (body['instagram_reel_mode'] not in ('REGULAR', 'TRIAL')
+                or draft.get('asset_type') != '9:16_SHORT'):
+            raise HTTPException(status_code=400, detail='Choose Regular or Trial for an Instagram Reel')
+        if body.get('copy_revision') != editor_revision(draft):
+            raise HTTPException(status_code=409, detail='Saved publishing settings changed; reconcile before saving')
     if 'thumbnail_receipt_id' in body and (not isinstance(body['thumbnail_receipt_id'],str) or body.get('copy_revision')!=editor_revision(draft)):
         raise HTTPException(status_code=409,detail='Cover selection changed; reload and reconcile your saved copy before saving.')
     if 'complete_post' in body:
@@ -1110,6 +1123,8 @@ async def save_review_asset(token: str, index: int, request: Request):
             raise HTTPException(status_code=409,detail='Saved copy changed; your unsaved text is retained. Refresh and reconcile before saving.')
     from batch_progress import copy_frozen
     if copy_frozen(state,str(draft.get('asset_id') or '')):
+        if body.get('instagram_reel_mode', draft.get('instagram_reel_mode', 'REGULAR')) != draft.get('instagram_reel_mode', 'REGULAR'):
+            raise HTTPException(status_code=409, detail='Submitted Instagram Reel mode is frozen')
         if 'thumbnail_receipt_id' in body and body['thumbnail_receipt_id']!=((draft.get('thumbnail') or {}).get('receipt_id','') if draft.get('thumbnail_enabled') else ''):
             raise HTTPException(status_code=409,detail='Submitted thumbnail approval is frozen')
         from caption_checkpoints import complete_post
@@ -1135,6 +1150,10 @@ async def save_review_asset(token: str, index: int, request: Request):
     asset_type = str(draft.get("asset_type") or "")
     previous_title=str(draft.get('video_title') or '')
     changed = False
+    if 'instagram_reel_mode' in body:
+        changed = body['instagram_reel_mode'] != draft.get('instagram_reel_mode', 'REGULAR')
+        if body['instagram_reel_mode'] == 'TRIAL':draft['instagram_reel_mode'] = 'TRIAL'
+        else:draft.pop('instagram_reel_mode', None)
 
     if 'complete_post' in body:
         import re
@@ -1208,7 +1227,7 @@ async def save_review_asset(token: str, index: int, request: Request):
         matching=next((i for i,d in enumerate(latest_drafts) if d.get('asset_id')==draft.get('asset_id')),None)
         if matching is None or copy_frozen(current,str(draft.get('asset_id') or '')):
             raise HTTPException(status_code=409,detail='Clip changed or was submitted while editing; refresh review')
-        if ('complete_post' in body or 'thumbnail_receipt_id' in body) and body['copy_revision'] != editor_revision(latest_drafts[matching]):
+        if ('complete_post' in body or 'thumbnail_receipt_id' in body or 'instagram_reel_mode' in body) and body['copy_revision'] != editor_revision(latest_drafts[matching]):
             raise HTTPException(status_code=409,detail='Saved copy changed while editing; your text is retained. Refresh before saving.')
         if draft.get('thumbnail_enabled'):
             checked=__import__('vertical_covers').selected_cover(request_id,current,draft,draft['thumbnail']['receipt_id'],db=db)
@@ -1298,6 +1317,8 @@ def regenerate_review_asset(token: str, index: int, missing_only: bool = False):
     else:
         fresh=generate()
     if short_title_only:fresh={**old,'video_title':fresh.get('video_title','')}
+    if old.get('instagram_reel_mode') == 'TRIAL':fresh['instagram_reel_mode'] = 'TRIAL'
+    else:fresh.pop('instagram_reel_mode', None)
     fresh["ai_social_caption"] = fresh.get("social_caption", "")
     if not short_title_only:
         fresh.pop('post_editor_version',None)

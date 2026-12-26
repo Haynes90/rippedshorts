@@ -70,6 +70,33 @@ def portal_server(editor,monkeypatch,tone_media):
 
 
 @pytest.mark.parametrize('width',[1365,390])
+def test_instagram_reel_mode_save_refresh_and_unsaved_recovery(portal_server,width):
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls=portal_server
+    original=read_state(r)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        page=browser.new_page(viewport={'width':width,'height':900})
+        page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort())
+        page.goto(url,wait_until='domcontentloaded')
+        selector=page.locator('#reel-mode-0')
+        expect(selector).to_have_value('REGULAR')
+        selector.select_option('TRIAL')
+        # Existing Save handler must carry the audience choice, not just caption text.
+        page.locator('#asset-0').get_by_role('button',name='Save',exact=True).click()
+        expect(page.locator('#saved-0')).to_contain_text('Saved')
+        page.reload(wait_until='domcontentloaded')
+        expect(selector).to_have_value('TRIAL')
+        selector.select_option('REGULAR')
+        page.reload(wait_until='domcontentloaded')
+        expect(selector).to_have_value('REGULAR')
+        assert read_state(r)['copy_drafts'][0]['instagram_reel_mode']=='TRIAL'
+        assert read_state(r)['website_clip_reviews']==original['website_clip_reviews']
+        assert not calls and not read_state(r).get('schedule_requested_at')
+        browser.close()
+
+
+@pytest.mark.parametrize('width',[1365,390])
 def test_rendered_copy_save_refresh_fault_reconciliation_and_finish(portal_server,width,tmp_path):
     from playwright.sync_api import sync_playwright,expect
     r,url,calls=portal_server

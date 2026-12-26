@@ -321,13 +321,14 @@
         "approved copy and creator revisions",
         "existing ScheduleMaster outbox/receipt"
       ],
-      "acceptance_criteria": "One exact editable post; correct highlight title, clip-specific copy, no overwritten human wording.",
+      "acceptance_criteria": "One exact editable post; correct highlight title, clip-specific copy, no overwritten human wording. Instagram Regular/Trial choice is approval-bound and survives refresh/outbox recovery. Submitted mode is frozen. Regular preserves legacy hashes; Trial does not change schedules or collaborators.",
       "tests": [
         "tests/test_review_copy_save.py",
         "tests/test_portal_mobile_focus.py",
         "tests/test_autoclip_studio.py",
         "tests/test_portal_studio.py",
-        "tests/test_autoclip_upper_cover.py"
+        "tests/test_autoclip_upper_cover.py",
+        "tests/test_instagram_trial_reels.py"
       ],
       "last_verified_deployment": "a97908f69cbafc78ac2a9e7b59bbd2a6a89c14ae",
       "verification_status": "25 genuine delegated clip approvals and publishing copy saved/read back. Pre-Finish guard reproduced clean-copy stale-state ingress; minimal shared fix and clean/dirty mobile/desktop tests pass, exact release/live finalization pending in existing PR/reliability records.",
@@ -342,7 +343,8 @@
         "source_pin": "45eea05a804e602d0da72098438de5039577762a",
         "one_existing_cover_queue": true,
         "historical_overlay_and_native_16_9_preserved": true
-      }
+      },
+      "instagram_trial_verification": "Local API/contract tests and rendered WebKit desktop/mobile selector save/refresh passed. No live Trial publication; destination eligibility and physical iPhone remain unverified."
     },
     {
       "id": "P11",

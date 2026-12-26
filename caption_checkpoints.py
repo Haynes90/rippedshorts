@@ -21,6 +21,7 @@ def complete_post(draft):
 def editor_revision(draft):
     values = [draft.get(k) for k in ('asset_id','social_caption','video_title','video_description','hashtags','post_text','post_editor_version','web_review_saved_at','copy_status','editorial_hold')]
     if 'thumbnail' in draft:values.extend([draft.get('thumbnail'),draft.get('thumbnail_enabled')])
+    if draft.get('instagram_reel_mode', 'REGULAR') != 'REGULAR':values.append({'instagram_reel_mode':draft['instagram_reel_mode']})
     return hashlib.sha256(json.dumps(values,ensure_ascii=False).encode()).hexdigest()
 
 
@@ -38,6 +39,11 @@ def transport_copy(asset, draft=None):
     """The single editor already includes its hashtags; never append them twice."""
     draft = draft or asset
     result=dict(asset)
+    mode = draft.get('instagram_reel_mode', 'REGULAR')
+    if mode not in {'REGULAR', 'TRIAL'}:
+        raise ValueError('Invalid Instagram Reel mode')
+    if mode == 'TRIAL':result['instagram_reel_mode'] = mode
+    else:result.pop('instagram_reel_mode', None)
     if draft.get('thumbnail_enabled') and draft.get('thumbnail'):
         result.update(thumbnail=draft['thumbnail'],media_revision=draft['thumbnail']['media_revision'])
     else:result.pop('thumbnail',None)
