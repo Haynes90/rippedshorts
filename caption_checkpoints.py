@@ -25,6 +25,52 @@ def editor_revision(draft):
     return hashlib.sha256(json.dumps(values,ensure_ascii=False).encode()).hexdigest()
 
 
+def reel_policy_revision(state):
+    """Compare project settings and saved copy atomically, without a new authority."""
+    values = [state.get('instagram_reel_policy'), state.get('copy_drafts'),
+              state.get('schedule_master')]
+    return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+
+
+def assign_reel_modes(state):
+    """Append stable project-local slots; never revise saved or submitted copy."""
+    from batch_progress import copy_frozen
+    policy = state.get('instagram_reel_policy') or {}
+    if policy.get('version') != 1 or policy.get('mode') != 'ALTERNATE':
+        return
+    assignments = policy.setdefault('assignments', {})
+    overrides = policy.setdefault('overrides', {})
+    drafts = [d for d in state.get('copy_drafts') or []
+              if d.get('asset_type') == '9:16_SHORT' and d.get('asset_id')]
+    # Existing assignments are immutable. New clips append, even if discovered
+    # with an earlier historical number; overrides still consume their own slot.
+    def order(draft):
+        suffix = str(draft['asset_id']).rsplit(':', 1)[-1]
+        return (int(suffix) if suffix.isdigit() else 0, str(draft['asset_id']))
+
+    for draft in sorted(drafts, key=order):
+        asset = draft['asset_id']
+        if asset in assignments:
+            continue
+        slot = len(assignments)
+        assignments[asset] = slot
+        if (copy_frozen(state, asset) or draft.get('web_review_saved_at')
+                or draft.get('user_edited') or draft.get('copy_status') in {'approved', 'edited'}
+                or 'instagram_reel_mode' in draft):
+            overrides[asset] = draft.get('instagram_reel_mode', 'REGULAR')
+            continue
+        if slot % 2 == 0:
+            draft['instagram_reel_mode'] = 'TRIAL'
+        else:
+            draft.pop('instagram_reel_mode', None)
+
+
+def automatic_reel_mode(state, asset_id):
+    policy = state.get('instagram_reel_policy') or {}
+    slot = (policy.get('assignments') or {}).get(asset_id)
+    return 'TRIAL' if isinstance(slot, int) and slot % 2 == 0 else 'REGULAR'
+
+
 def missing_copy_fields(draft):
     """Technical completeness only; never infer editorial approval from text."""
     missing = []

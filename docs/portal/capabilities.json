@@ -344,6 +344,7 @@
         "one_existing_cover_queue": true,
         "historical_overlay_and_native_16_9_preserved": true
       },
+      "instagram_project_alternation": "Opt-in per-project Trial/Regular sequence, stable asset assignments and individual overrides; saved choices, native16:9 and submitted copy preserved. Local regression and independent verification precede exact-head CI and production acceptance.",
       "instagram_trial_verification": "Local API/contract tests and rendered WebKit desktop/mobile selector save/refresh passed. No live Trial publication; destination eligibility and physical iPhone remain unverified."
     },
     {

@@ -61,3 +61,94 @@ def test_horizontal_has_no_mode_control_and_rejects_trial(editor):
     assert 'id="reel-mode-0"' not in r['client'].get('/review/' + r['token']).text
     assert r['client'].post(base + '/asset/0', json={'instagram_reel_mode':'TRIAL', 'copy_revision':item['copy_revision']}).status_code == 400
     assert read_state(r) == before
+
+
+def project(rid='one'):
+    return {'copy_drafts':[{'asset_id':f'{rid}:short:{i}', 'asset_type':'9:16_SHORT',
+                           'copy_status':'pending'} for i in range(1, 5)],
+            'instagram_reel_policy':{'version':1, 'mode':'ALTERNATE'}}
+
+
+def test_project_alternation_resets_stays_stable_and_appends():
+    from caption_checkpoints import assign_reel_modes
+    first, second = project(), project('two')
+    horizontal = {'asset_id':'one:highlight:1', 'asset_type':'16:9_HIGHLIGHT'}
+    first['copy_drafts'].insert(1, horizontal)
+    for state in (first, second):
+        assign_reel_modes(state)
+        assert [d.get('instagram_reel_mode','REGULAR') for d in state['copy_drafts'] if d['asset_type']=='9:16_SHORT'] == ['TRIAL','REGULAR','TRIAL','REGULAR']
+    assert horizontal == {'asset_id':'one:highlight:1', 'asset_type':'16:9_HIGHLIGHT'}
+    before = json.loads(json.dumps(first))
+    first['copy_drafts'].reverse()
+    assign_reel_modes(first)
+    assert first['instagram_reel_policy'] == before['instagram_reel_policy']
+    assert sorted(first['copy_drafts'],key=lambda d:d['asset_id']) == sorted(before['copy_drafts'],key=lambda d:d['asset_id'])
+    first['copy_drafts'].append({'asset_id':'one:short:0', 'asset_type':'9:16_SHORT'})
+    assign_reel_modes(first)
+    assert first['copy_drafts'][-1]['instagram_reel_mode']=='TRIAL'
+    assert first['instagram_reel_policy']['assignments']['one:short:0']==4
+    assert second['instagram_reel_policy']['assignments']['two:short:1']==0
+
+
+@pytest.mark.parametrize('protected', [{'copy_status':'approved'}, {'web_review_saved_at':'owner-save'},
+                                    {'user_edited':True}, {'instagram_reel_mode':'REGULAR'},
+                                    {'instagram_reel_mode':'TRIAL'}, {'frozen':True}])
+def test_alternation_preserves_saved_choices_and_their_slots(protected):
+    from caption_checkpoints import assign_reel_modes, transport_copy
+    state=project()
+    if protected.get('frozen'):
+        state['schedule_master']={'shorts_status':'accepted','shorts_response':{'asset_group_ids':['one:short:1']}}
+    else:
+        state['copy_drafts'][0].update(protected)
+    saved=dict(state['copy_drafts'][0])
+    wire=transport_copy(saved)
+    assign_reel_modes(state)
+    assert state['copy_drafts'][0]==saved and transport_copy(saved)==wire
+    assert state['copy_drafts'][1].get('instagram_reel_mode','REGULAR')=='REGULAR'
+    assert state['copy_drafts'][2]['instagram_reel_mode']=='TRIAL'
+    assert 'instagram_reel_policy' not in transport_copy(state['copy_drafts'][2])
+
+
+def test_project_policy_save_override_automatic_and_conflict(editor):
+    r=editor;state=read_state(r)
+    state['copy_drafts'][0]['copy_status']='pending'
+    state['copy_drafts'][0].pop('web_review_saved_at',None)
+    state['copy_drafts'][0].pop('user_edited',None)
+    save_state(r,state)
+    base='/api/ripped-shorts/review/'+r['token']
+    payload=r['client'].get(base).json()
+    revision=payload['instagram_reel_policy_revision']
+    assert r['client'].post(base+'/reel-policy',json={'mode':'ALTERNATE','revision':revision}).status_code==200
+    saved=read_state(r)
+    assert saved['copy_drafts'][0]['instagram_reel_mode']=='TRIAL'
+    assert saved['website_clip_reviews']==state['website_clip_reviews']
+    assert saved['result']==state['result'] and not saved.get('schedule_requested_at')
+    assert r['client'].post(base+'/reel-policy',json={'mode':'MANUAL','revision':revision}).status_code==409
+    item=r['client'].get(base).json()['items'][0]
+    assert item['instagram_reel_automatic'] and not item['instagram_reel_mode_override']
+    assert r['client'].post(base+'/asset/0',json={'instagram_reel_mode':'TRIAL','instagram_reel_mode_override':False,'copy_revision':item['copy_revision']}).status_code==200
+    assert not read_state(r)['instagram_reel_policy']['overrides']
+    item=r['client'].get(base).json()['items'][0]
+    assert r['client'].post(base+'/asset/0',json={'instagram_reel_mode':'REGULAR','copy_revision':item['copy_revision']}).status_code==200
+    assert read_state(r)['instagram_reel_policy']['overrides']=={'existing:short:1':'REGULAR'}
+    item=r['client'].get(base).json()['items'][0]
+    assert r['client'].post(base+'/asset/0',json={'instagram_reel_mode':'TRIAL','instagram_reel_mode_override':False,'copy_revision':item['copy_revision']}).status_code==200
+    assert not read_state(r)['instagram_reel_policy']['overrides']
+    assert 'value="AUTO" selected' in r['client'].get('/review/'+r['token']).text
+
+
+@pytest.mark.parametrize('mode',[None,False,'TRIAL',{},'alternate'])
+def test_project_policy_invalid_input_preserves_state(editor,mode):
+    before=read_state(editor)
+    response=editor['client'].post('/api/ripped-shorts/review/'+editor['token']+'/reel-policy',json={'mode':mode})
+    assert response.status_code==400 and read_state(editor)==before
+
+
+def test_project_policy_technical_session_and_invalid_override_are_read_only(editor):
+    r=editor;before=read_state(r);base='/api/ripped-shorts/review/'+r['token']
+    payload=r['client'].get(base).json()
+    assert r['client'].post(base+'/reel-policy',headers={'x-ripped-review-purpose':'technical_validation'},json={
+        'mode':'ALTERNATE','revision':payload['instagram_reel_policy_revision']}).status_code==403
+    assert r['client'].post(base+'/asset/0',json={'instagram_reel_mode':'REGULAR',
+        'instagram_reel_mode_override':False,'copy_revision':payload['items'][0]['copy_revision']}).status_code==409
+    assert read_state(r)==before

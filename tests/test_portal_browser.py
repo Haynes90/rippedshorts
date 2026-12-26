@@ -97,6 +97,51 @@ def test_instagram_reel_mode_save_refresh_and_unsaved_recovery(portal_server,wid
 
 
 @pytest.mark.parametrize('width',[1365,390])
+def test_project_reel_alternation_and_individual_override(portal_server,width):
+    from playwright.sync_api import sync_playwright,expect
+    r,url,calls=portal_server
+    original=read_state(r)
+    original['copy_drafts'][0]['copy_status']='pending'
+    original['copy_drafts'][0].pop('web_review_saved_at',None)
+    original['copy_drafts'][0].pop('user_edited',None)
+    save_state(r,original)
+    with sync_playwright() as pw:
+        browser=getattr(pw,os.getenv('PORTAL_BROWSER','chromium')).launch()
+        page=browser.new_page(viewport={'width':width,'height':900})
+        page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort())
+        page.goto(url,wait_until='domcontentloaded')
+        page.locator('#reel-project-settings summary').click()
+        page.locator('#reel-project-policy').select_option('ALTERNATE')
+        page.evaluate('window.reelPolicyNavigationCheckpoint="same-document"')
+        page.get_by_role('button',name='Save project choices',exact=True).click()
+        selector=page.locator('#reel-mode-0')
+        expect(selector).to_have_value('AUTO')
+        expect(page.locator('#reel-policy-status')).to_have_text('Project choices saved.')
+        assert page.evaluate('window.reelPolicyNavigationCheckpoint')=='same-document'
+        assert read_state(r)['copy_drafts'][0]['instagram_reel_mode']=='TRIAL'
+        # Saving automatic copy must not turn it into a manual override.
+        page.locator('#asset-0').get_by_role('button',name='Save',exact=True).click()
+        expect(page.locator('#saved-0')).to_contain_text('Saved')
+        assert read_state(r)['instagram_reel_policy']['overrides']=={}
+        selector.select_option('REGULAR')
+        page.locator('#asset-0').get_by_role('button',name='Save',exact=True).click()
+        expect(page.locator('#saved-0')).to_contain_text('Saved')
+        page.reload(wait_until='domcontentloaded')
+        expect(selector).to_have_value('REGULAR')
+        assert read_state(r)['instagram_reel_policy']['overrides']=={'existing:short:1':'REGULAR'}
+        page.locator('#caption-0').fill('Preserve this unsaved owner edit')
+        page.locator('#reel-project-settings summary').click()
+        page.locator('#reel-project-policy').select_option('MANUAL')
+        page.get_by_role('button',name='Save project choices',exact=True).click()
+        expect(page.locator('#reel-policy-status')).to_have_text('Save your clip edits before changing project choices.')
+        expect(page.locator('#caption-0')).to_have_value('Preserve this unsaved owner edit')
+        assert read_state(r)['instagram_reel_policy']['mode']=='ALTERNATE'
+        assert read_state(r)['website_clip_reviews']==original['website_clip_reviews']
+        assert not calls and not read_state(r).get('schedule_requested_at')
+        browser.close()
+
+
+@pytest.mark.parametrize('width',[1365,390])
 def test_rendered_copy_save_refresh_fault_reconciliation_and_finish(portal_server,width,tmp_path):
     from playwright.sync_api import sync_playwright,expect
     r,url,calls=portal_server
