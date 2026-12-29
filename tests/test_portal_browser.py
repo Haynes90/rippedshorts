@@ -96,9 +96,13 @@ def test_instagram_reel_mode_save_refresh_and_unsaved_recovery(portal_server,wid
         browser.close()
 
 
-@pytest.mark.parametrize('width',[1365,390])
-def test_project_reel_alternation_and_individual_override(portal_server,width):
+@pytest.mark.parametrize('policy_mode,automatic,override,width',[
+    ('ALTERNATE','TRIAL','REGULAR',1365),('ALTERNATE','TRIAL','REGULAR',390),
+    ('RANDOM','REGULAR','TRIAL',1365),('RANDOM','REGULAR','TRIAL',360),
+    ('RANDOM','REGULAR','TRIAL',390),('RANDOM','REGULAR','TRIAL',430)])
+def test_project_reel_alternation_and_individual_override(portal_server,width,monkeypatch,policy_mode,automatic,override):
     from playwright.sync_api import sync_playwright,expect
+    monkeypatch.setattr('secrets.choice',lambda _:'REGULAR')
     r,url,calls=portal_server
     original=read_state(r)
     original['copy_drafts'][0]['copy_status']='pending'
@@ -111,31 +115,35 @@ def test_project_reel_alternation_and_individual_override(portal_server,width):
         page.route('**/*',lambda route:route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort())
         page.goto(url,wait_until='domcontentloaded')
         page.locator('#reel-project-settings summary').click()
-        page.locator('#reel-project-policy').select_option('ALTERNATE')
+        page.locator('#reel-project-policy').select_option(policy_mode)
         page.evaluate('window.reelPolicyNavigationCheckpoint="same-document"')
         page.get_by_role('button',name='Save project choices',exact=True).click()
         selector=page.locator('#reel-mode-0')
         expect(selector).to_have_value('AUTO')
         expect(page.locator('#reel-policy-status')).to_have_text('Project choices saved.')
         assert page.evaluate('window.reelPolicyNavigationCheckpoint')=='same-document'
-        assert read_state(r)['copy_drafts'][0]['instagram_reel_mode']=='TRIAL'
+        assert read_state(r)['copy_drafts'][0].get('instagram_reel_mode','REGULAR')==automatic
         # Saving automatic copy must not turn it into a manual override.
-        page.locator('#asset-0').get_by_role('button',name='Save',exact=True).click()
+        with page.expect_response(lambda response:response.request.method=='POST' and response.url.endswith('/asset/0')) as saved:
+            page.locator('#asset-0').get_by_role('button',name='Save',exact=True).click()
+        assert saved.value.status==200
         expect(page.locator('#saved-0')).to_contain_text('Saved')
         assert read_state(r)['instagram_reel_policy']['overrides']=={}
-        selector.select_option('REGULAR')
-        page.locator('#asset-0').get_by_role('button',name='Save',exact=True).click()
+        selector.select_option(override)
+        with page.expect_response(lambda response:response.request.method=='POST' and response.url.endswith('/asset/0')) as saved:
+            page.locator('#asset-0').get_by_role('button',name='Save',exact=True).click()
+        assert saved.value.status==200
         expect(page.locator('#saved-0')).to_contain_text('Saved')
         page.reload(wait_until='domcontentloaded')
-        expect(selector).to_have_value('REGULAR')
-        assert read_state(r)['instagram_reel_policy']['overrides']=={'existing:short:1':'REGULAR'}
+        expect(selector).to_have_value(override)
+        assert read_state(r)['instagram_reel_policy']['overrides']=={'existing:short:1':override}
         page.locator('#caption-0').fill('Preserve this unsaved owner edit')
         page.locator('#reel-project-settings summary').click()
         page.locator('#reel-project-policy').select_option('MANUAL')
         page.get_by_role('button',name='Save project choices',exact=True).click()
         expect(page.locator('#reel-policy-status')).to_have_text('Save your clip edits before changing project choices.')
         expect(page.locator('#caption-0')).to_have_value('Preserve this unsaved owner edit')
-        assert read_state(r)['instagram_reel_policy']['mode']=='ALTERNATE'
+        assert read_state(r)['instagram_reel_policy']['mode']==policy_mode
         assert read_state(r)['website_clip_reviews']==original['website_clip_reviews']
         assert not calls and not read_state(r).get('schedule_requested_at')
         browser.close()
