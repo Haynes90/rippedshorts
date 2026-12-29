@@ -396,8 +396,11 @@ Browser and physical-iPhone acceptance remain distinct from these checks.
 
 ### Instagram Reel audience choice
 
-Project settings can opt into Trial → Regular alternation for unreviewed 9:16
-Shorts. Each project starts its own sequence. Saved assignments persist by asset
+Project settings offer Manual, Trial → Regular alternation, or Randomize Trial /
+Regular for new unreviewed 9:16 Shorts. Randomize makes one independent choice per
+new asset and stores it; refresh, reordering and later policy changes do not reroll
+existing choices. It does not impose a quota or promise an equal split. Each project
+has its own assignments. Saved assignments persist by asset
 identity; later clips append and do not change earlier choices. Individual
 Regular/Trial overrides consume their normal sequence position. Choose Automatic
 to return an editable clip to its assigned choice. Saving untouched automatic copy
@@ -405,14 +408,17 @@ does not create an override. Saved owner choices and submitted copy stay unchang
 native16:9 does not consume a sequence position. Legacy projects remain manual
 with Regular as the default. No production data migration is performed.
 
-The existing request JSON stores the versioned project policy and assignments.
+The existing version1 request JSON stores the project policy, assignments, overrides
+and optional `random_modes` map. Legacy alternating slots keep their parity-based
+choices. Switching policies preserves all existing assignments and affects only
+new unassigned assets. No random policy value is sent to a publishing provider.
 `caption_checkpoints.assign_reel_modes` resolves concrete modes when project
 choices are saved or an approved preview first receives a copy draft. The existing
 copy revision, outbox and ScheduleMaster contract receive only REGULAR/TRIAL.
 Project saves use a transaction and revision comparison against current copy and
 submission state. They neither approve clips nor create scheduling or render work.
-Regression references: `tests/test_instagram_trial_reels.py` and the project
-alternation desktop/mobile case in `tests/test_portal_browser.py`. Controlled
+Regression references: `tests/test_instagram_trial_reels.py` and the
+project-policy desktop/mobile cases in `tests/test_portal_browser.py`. Controlled
 deployment and live Trial/provider eligibility remain separate acceptance gates.
 
 The existing 9:16 publishing fields include Regular Reel (default) and Trial Reel. This setting affects Instagram only. Trial is bound to the saved copy revision, approved handoff and durable outbox; stale tabs and submitted assets cannot change it. The last saved choice and unsaved local edits survive refresh. Copy regeneration cannot reset the audience choice. Native 16:9 has no Trial control. Captions, collaborators, media, approvals and schedules retain their existing contracts.

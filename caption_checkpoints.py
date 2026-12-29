@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import re
+import secrets
 
 
 def complete_post(draft):
@@ -36,7 +37,7 @@ def assign_reel_modes(state):
     """Append stable project-local slots; never revise saved or submitted copy."""
     from batch_progress import copy_frozen
     policy = state.get('instagram_reel_policy') or {}
-    if policy.get('version') != 1 or policy.get('mode') != 'ALTERNATE':
+    if policy.get('version') != 1 or policy.get('mode') not in {'ALTERNATE', 'RANDOM'}:
         return
     assignments = policy.setdefault('assignments', {})
     overrides = policy.setdefault('overrides', {})
@@ -59,7 +60,9 @@ def assign_reel_modes(state):
                 or 'instagram_reel_mode' in draft):
             overrides[asset] = draft.get('instagram_reel_mode', 'REGULAR')
             continue
-        if slot % 2 == 0:
+        if policy['mode'] == 'RANDOM':
+            policy.setdefault('random_modes', {})[asset] = secrets.choice(('TRIAL', 'REGULAR'))
+        if automatic_reel_mode(state, asset) == 'TRIAL':
             draft['instagram_reel_mode'] = 'TRIAL'
         else:
             draft.pop('instagram_reel_mode', None)
@@ -67,6 +70,9 @@ def assign_reel_modes(state):
 
 def automatic_reel_mode(state, asset_id):
     policy = state.get('instagram_reel_policy') or {}
+    chosen = (policy.get('random_modes') or {}).get(asset_id)
+    if chosen in ('TRIAL', 'REGULAR'):
+        return chosen
     slot = (policy.get('assignments') or {}).get(asset_id)
     return 'TRIAL' if isinstance(slot, int) and slot % 2 == 0 else 'REGULAR'
 

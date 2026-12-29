@@ -227,7 +227,7 @@ def _payload_for_session(token: str) -> dict[str, Any]:
                 "social_caption": str(draft.get("social_caption") or ""),
                 "video_title": str(draft.get("video_title") or ""),
                 "instagram_reel_mode": draft.get('instagram_reel_mode', 'REGULAR'),
-                "instagram_reel_automatic": (state.get('instagram_reel_policy') or {}).get('mode') == 'ALTERNATE',
+                "instagram_reel_automatic": (state.get('instagram_reel_policy') or {}).get('mode') in ('ALTERNATE', 'RANDOM'),
                 "instagram_reel_mode_override": str(draft.get('asset_id') or '') in ((state.get('instagram_reel_policy') or {}).get('overrides') or {}),
                 "instagram_reel_automatic_mode": __import__('caption_checkpoints').automatic_reel_mode(state, draft.get('asset_id')),
                 "video_description": str(draft.get("video_description") or ""),
@@ -478,8 +478,8 @@ button {{ border:0; border-radius:12px; padding:12px 8px; font-weight:700; font-
   <details id="batch-publishing" open><summary>Collaborators — whole batch</summary>{creator_section}</details>
   <details id="reel-project-settings"><summary>Instagram Reel choices — this project</summary>
     <label for="reel-project-policy">Default choices for unreviewed Shorts</label>
-    <select id="reel-project-policy"><option value="MANUAL" {'selected' if payload.get('instagram_reel_policy')!='ALTERNATE' else ''}>Choose each Reel (Regular by default)</option><option value="ALTERNATE" {'selected' if payload.get('instagram_reel_policy')=='ALTERNATE' else ''}>Alternate Trial → Regular</option></select>
-    <p>Saved choices and submitted clips stay unchanged. Each Short can override the project choice.</p>
+    <select id="reel-project-policy"><option value="MANUAL" {'selected' if payload.get('instagram_reel_policy') not in ('ALTERNATE','RANDOM') else ''}>Choose each Reel (Regular by default)</option><option value="ALTERNATE" {'selected' if payload.get('instagram_reel_policy')=='ALTERNATE' else ''}>Alternate Trial → Regular</option><option value="RANDOM" {'selected' if payload.get('instagram_reel_policy')=='RANDOM' else ''}>Randomize Trial / Regular</option></select>
+    <p>Random choices are saved once for new Shorts. Saved choices and submitted clips stay unchanged. Each Short can override the project choice.</p>
     <button type="button" onclick="saveReelPolicy(this)" {'disabled' if payload.get('review_read_only') else ''}>Save project choices</button><p id="reel-policy-status" role="status"></p>
   </details>
   <div class="review-controls"><div class="progress">
@@ -858,8 +858,8 @@ async def save_reel_policy(token: str, request: Request):
     from caption_checkpoints import reel_policy_revision, assign_reel_modes
     session = _session(token)
     body = await request.json()
-    if not isinstance(body, dict) or body.get('mode') not in ('MANUAL', 'ALTERNATE'):
-        raise HTTPException(status_code=400, detail='Choose per-Reel or alternating project choices')
+    if not isinstance(body, dict) or body.get('mode') not in ('MANUAL', 'ALTERNATE', 'RANDOM'):
+        raise HTTPException(status_code=400, detail='Choose Manual, Alternate or Randomize project choices')
     request_id = str(session['request_id'])
     with connect() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -1175,7 +1175,7 @@ async def save_review_asset(token: str, index: int, request: Request):
             raise HTTPException(status_code=400, detail='Reel override must accompany a concrete Reel choice')
         if body['instagram_reel_mode_override'] is False:
             policy = state.get('instagram_reel_policy') or {}
-            if (policy.get('mode') != 'ALTERNATE' or draft['asset_id'] not in (policy.get('assignments') or {})
+            if (policy.get('mode') not in ('ALTERNATE', 'RANDOM') or draft['asset_id'] not in (policy.get('assignments') or {})
                     or body['instagram_reel_mode'] != __import__('caption_checkpoints').automatic_reel_mode(state, draft['asset_id'])):
                 raise HTTPException(status_code=409, detail='Automatic Reel choice changed; refresh before saving')
     if 'thumbnail_receipt_id' in body and (not isinstance(body['thumbnail_receipt_id'],str) or body.get('copy_revision')!=editor_revision(draft)):
@@ -1293,7 +1293,7 @@ async def save_review_asset(token: str, index: int, request: Request):
             raise HTTPException(status_code=409,detail='Clip changed or was submitted while editing; refresh review')
         if ('complete_post' in body or 'thumbnail_receipt_id' in body or 'instagram_reel_mode' in body) and body['copy_revision'] != editor_revision(latest_drafts[matching]):
             raise HTTPException(status_code=409,detail='Saved copy changed while editing; your text is retained. Refresh before saving.')
-        if body.get('instagram_reel_mode_override') is False and (current.get('instagram_reel_policy') or {}).get('mode') != 'ALTERNATE':
+        if body.get('instagram_reel_mode_override') is False and (current.get('instagram_reel_policy') or {}).get('mode') not in ('ALTERNATE', 'RANDOM'):
             raise HTTPException(status_code=409,detail='Project choices changed while saving; refresh before saving')
         if draft.get('thumbnail_enabled'):
             checked=__import__('vertical_covers').selected_cover(request_id,current,draft,draft['thumbnail']['receipt_id'],db=db)
@@ -1304,7 +1304,7 @@ async def save_review_asset(token: str, index: int, request: Request):
             audit=dict(request_id=request_id,asset_id=draft['asset_id'],thumbnail=draft.get('thumbnail'),selected=draft.get('thumbnail_enabled'),source='owner_website',session_sha256=hashlib.sha256(token.encode()).hexdigest(),at=draft['web_review_saved_at'])
             record('thumbnail_selection','thumbnail-selection:'+identity(audit),audit,db=db)
         latest_drafts[matching]=draft
-        if 'instagram_reel_mode' in body and (current.get('instagram_reel_policy') or {}).get('mode') == 'ALTERNATE':
+        if 'instagram_reel_mode' in body and (current.get('instagram_reel_policy') or {}).get('mode') in ('ALTERNATE', 'RANDOM'):
             overrides=current['instagram_reel_policy'].setdefault('overrides', {})
             if body.get('instagram_reel_mode_override') is False:
                 if body['instagram_reel_mode'] != __import__('caption_checkpoints').automatic_reel_mode(current, draft['asset_id']):
